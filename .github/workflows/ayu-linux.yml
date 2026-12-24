@@ -1,0 +1,139 @@
+name: AyuGram Linux
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'ci-**'
+    paths-ignore:
+      - '**.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ayu-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/telegramdesktop/tdesktop/centos_env@sha256:7580a4cdcc8196a6a1477298581a98e142ef88a9f4223e9fc8c8826864a9ae6e
+
+jobs:
+  app:
+    name: AyuGram
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Check secrets
+        env:
+          API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+        run: |
+          if [ -z "$API_ID" ] || [ -z "$API_HASH" ]; then
+            echo '::error::Set TDESKTOP_API_ID and TDESKTOP_API_HASH repository secrets.'
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          echo "::notice::Free: $(df -h --output=avail / | tail -1 | tr -d ' '), memory: $(free -h | awk '/Mem:/ {print $2}'), cores: $(nproc)"
+
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: linux-ccache-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: linux-ccache-v1-
+
+      - name: Prepare build script
+        run: |
+          mkdir -p "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/work"
+          cat > "$RUNNER_TEMP/work/build.sh" <<'EOF'
+          #!/bin/bash
+          set -e
+          export CFLAGS="$CFLAGS -fpch-preprocess" CXXFLAGS="$CXXFLAGS -fpch-preprocess"
+          ccache -M 2G > /dev/null
+          ccache -z > /dev/null
+          code=0
+          timeout "$LIMIT" /usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
+            -D CMAKE_CONFIGURATION_TYPES=Release \
+            -D TDESKTOP_API_ID="$(echo "$API_ID" | tr -d '[:space:]')" \
+            -D TDESKTOP_API_HASH="$(echo "$API_HASH" | tr -d '[:space:]')" \
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
+            -D AYU_COMMUNITY_BUILD="$COMMUNITY" > /work/build.log 2>&1 || code=$?
+          ccache -s | head -12
+          if [ $code -ne 0 ]; then
+            exit $code
+          fi
+          mkdir -p "/work/$NAME/AyuGram"
+          strip -o "/work/$NAME/AyuGram/AyuGram" /usr/src/tdesktop/out/Release/AyuGram
+          tar -C "/work/$NAME" -cJf "/work/$NAME/AyuGram-linux-x64.tar.xz" AyuGram
+          EOF
+          cat > "$RUNNER_TEMP/work/run.sh" <<'EOF'
+          #!/bin/bash
+          code=0
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/usr/src/tdesktop" \
+            -v "$RUNNER_TEMP/ccache:/var/cache/ccache" \
+            -v "$RUNNER_TEMP/work:/work" \
+            -e API_ID -e API_HASH -e NAME -e COMMUNITY -e LIMIT \
+            -e KEEP_GOING=1 \
+            -e CMAKE_BUILD_PARALLEL_LEVEL="$(nproc)" \
+            -e CCACHE_SLOPPINESS=pch_defines,time_macros \
+            "$IMAGE" \
+            env -u CCACHE_DISABLE bash /work/build.sh || code=$?
+          progress=$(grep -oE '^\[[0-9]+/[0-9]+\]' "$RUNNER_TEMP/work/build.log" | tail -1)
+          echo "::notice::$NAME edition progress: ${progress:-none}"
+          if [ $code -eq 124 ]; then
+            echo '::error::Build did not fit into the time limit, run the workflow again.'
+          elif [ $code -ne 0 ]; then
+            python3 .github/scripts/annotate.py errors "$RUNNER_TEMP/work/build.log"
+          fi
+          exit $code
+          EOF
+
+      - name: Build community edition
+        id: community
+        env:
+          API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          NAME: community
+          COMMUNITY: 'ON'
+          LIMIT: 285m
+        run: bash "$RUNNER_TEMP/work/run.sh"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AyuGram-linux-community
+          path: ${{ runner.temp }}/work/community/AyuGram-linux-x64.tar.xz
+          retention-days: 7
+
+      - name: Build regular edition
+        env:
+          API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          NAME: regular
+          COMMUNITY: 'OFF'
+          LIMIT: 40m
+        run: bash "$RUNNER_TEMP/work/run.sh"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AyuGram-linux-regular
+          path: ${{ runner.temp }}/work/regular/AyuGram-linux-x64.tar.xz
+          retention-days: 7
+
+      - name: Save compiler cache
+        if: always() && steps.community.outcome != 'skipped'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: linux-ccache-v1-${{ github.run_id }}-${{ github.run_attempt }}

@@ -144,9 +144,8 @@ jobs:
         if: always() && steps.ready.outputs.cache-hit != 'true' && steps.build.outcome != 'skipped'
         shell: bash
         run: |
-          cd "$USERPROFILE/TBuild/Libraries/win64"
-          find . '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path './tlottie/*' -o -path './wallet-engine/*' ')' ! -path '*/target/*' ')' ')' -type f ')' -o '(' -type d -empty ! -path './tlottie/*' ! -path './wallet-engine/*' ')' ')' -delete || true
-          du -sh . ../../ThirdParty || true
+          bash "$TBUILD/tdesktop/Telegram/build/libraries_prune.sh" "$USERPROFILE/TBuild/Libraries/win64" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' || true
+          du -sh "$USERPROFILE/TBuild/Libraries/win64" "$USERPROFILE/TBuild/ThirdParty" || true
 
       - name: Save ready libraries
         if: steps.build.outputs.done == 'true'
@@ -251,7 +250,6 @@ jobs:
           key: out-v2-${{ steps.key.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             out-v2-${{ steps.key.outputs.value }}-
-            out-ninja-${{ steps.key.outputs.value }}-45682190254-
 
       - name: Restore source timestamps
         run: python "$env:TBUILD\tdesktop\.github\scripts\source_mtime.py" restore "$env:TBUILD\tdesktop"
