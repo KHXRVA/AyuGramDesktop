@@ -5,8 +5,6 @@ on:
   push:
     branches:
       - 'ci-**'
-    paths-ignore:
-      - '**.md'
 
 permissions:
   contents: read
