@@ -50,6 +50,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_basic.h"
 #include "styles/style_dialogs.h"
 
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+
+
 namespace Window {
 namespace {
 
@@ -126,8 +130,12 @@ constexpr auto kAskedKey = std::string_view("windows_state.asked");
 	switch (data.type) {
 	case SeparateType::Primary:
 		return SeparateId(not_null(&session->account()));
-	case SeparateType::Archive:
 	case SeparateType::News:
+		if (AyuSettings::getInstance().hideNews()) {
+			return SeparateId(nullptr);
+		}
+		return SeparateId(data.type, session);
+	case SeparateType::Archive:
 		return SeparateId(data.type, session);
 	case SeparateType::Chat:
 		return windowThread

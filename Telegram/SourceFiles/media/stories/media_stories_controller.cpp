@@ -65,6 +65,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QPainter>
 #include <QtGui/QWindow>
 
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+
+
 namespace Media::Stories {
 namespace {
 
@@ -911,7 +915,10 @@ void Controller::show(
 	_repostView = validateRepostView(story);
 	_captionText = story->caption();
 	const auto music = story->music();
-	_musicDisc = (!unsupported && music && music->song())
+	_musicDisc = (!unsupported
+		&& music
+		&& music->song()
+		&& !AyuSettings::getInstance().hideStoriesMusic())
 		? std::make_unique<MusicDisc>(this, music, storyId)
 		: nullptr;
 	_contentFaded = false;

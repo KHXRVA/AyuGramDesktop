@@ -23,6 +23,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
 
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+
+
 namespace Api {
 namespace {
 
@@ -235,6 +239,9 @@ constexpr auto kVisitBackgroundTimeout = 5 * 60 * crl::time(1000);
 } // namespace
 
 bool NewsAvailable(not_null<Main::Session*> session) {
+	if (AyuSettings::getInstance().hideNews()) {
+		return false;
+	}
 	const auto value = session->appConfig().get<QString>(
 		u"news_feed"_q,
 		u"enabled"_q);
@@ -247,7 +254,8 @@ rpl::producer<bool> NewsAvailableValue(not_null<Main::Session*> session) {
 	const auto weak = base::make_weak(session);
 	return rpl::merge(
 		session->appConfig().value(),
-		Data::AmPremiumValue(session) | rpl::to_empty
+		Data::AmPremiumValue(session) | rpl::to_empty,
+		AyuSettings::getInstance().hideNewsChanges() | rpl::to_empty
 	) | rpl::take_while([=] {
 		return weak != nullptr;
 	}) | rpl::map([=] {
@@ -259,14 +267,7 @@ bool UsesNewsSubscription(not_null<PeerData*> peer) {
 	return peer->isBroadcast() && NewsAvailable(&peer->session());
 }
 
-bool CloseNewsOnError(
-		not_null<Main::Session*> session,
-		const MTP::Error &error) {
-	const auto &type = error.type();
-	if (type != u"ACCESS_DENIED"_q
-		&& type != u"PREMIUM_ACCOUNT_REQUIRED"_q) {
-		return false;
-	}
+void CloseNews(not_null<Main::Session*> session) {
 	if (const auto section = Dialogs::FindNewsSection(session)) {
 		crl::on_main(section, [=] {
 			const auto controller = section->controller();
@@ -277,6 +278,17 @@ bool CloseNewsOnError(
 			}
 		});
 	}
+}
+
+bool CloseNewsOnError(
+		not_null<Main::Session*> session,
+		const MTP::Error &error) {
+	const auto &type = error.type();
+	if (type != u"ACCESS_DENIED"_q
+		&& type != u"PREMIUM_ACCOUNT_REQUIRED"_q) {
+		return false;
+	}
+	CloseNews(session);
 	return true;
 }
 
@@ -353,6 +365,9 @@ void NewsFeed::requestForYou(int limit) {
 
 void NewsFeed::requestAds(Fn<void(Data::SponsoredForNews&&)> done) {
 	if (_adsRequestId || _adsFinished || !_query.isEmpty()) {
+		return;
+	} else if (AyuSettings::getInstance().disableAds()) {
+		_adsFinished = true;
 		return;
 	}
 	using Flag = MTPfeed_getSponsoredMessages::Flag;

@@ -28,6 +28,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QDateTime>
 #include <QtCore/QLocale>
 
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+
+
 namespace Speech {
 namespace {
 
@@ -221,7 +225,7 @@ Store &Catalog::store() const {
 }
 
 bool Catalog::supported(not_null<Main::Session*> session) const {
-	if (!_source || _empty) {
+	if (!_source || _empty || AyuSettings::getInstance().hideDictation()) {
 		return false;
 	}
 	const auto gate = session->appConfig().speechToText();
@@ -254,6 +258,7 @@ rpl::producer<bool> Catalog::supportedValue(
 		rpl::merge(
 			strong->appConfig().refreshed(),
 			Data::AmPremiumValue(strong) | rpl::to_empty,
+			AyuSettings::getInstance().hideDictationChanges() | rpl::to_empty,
 			_updates.events()
 		) | rpl::on_next([=] {
 			if (state->started) {

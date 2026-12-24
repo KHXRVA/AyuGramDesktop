@@ -16,6 +16,7 @@
 #include "ayu/ui/settings/settings_ayu_utils.h"
 #include "ayu/ui/settings/settings_main.h"
 #include "inline_bots/bot_attach_web_view.h"
+#include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
@@ -295,6 +296,10 @@ void BuildDrawerElements(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 			.setter = &AyuSettings::setShowBotsInDrawer,
 			.icon = { &st::menuIconBot },
 		});
+	}
+	if (controller
+		&& (HasDrawerBots(controller)
+			|| controller->session().appConfig().walletAvailable())) {
 		ayu.addSettingToggle({
 			.id = u"ayu/hideWalletInDrawer"_q,
 			.title = tr::ayu_SettingsHideWalletInDrawer(),
@@ -303,6 +308,13 @@ void BuildDrawerElements(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 			.icon = { &st::menuIconEarn },
 		});
 	}
+	ayu.addSettingToggle({
+		.id = u"ayu/hideNews"_q,
+		.title = tr::ayu_HideNews(),
+		.getter = &AyuSettings::hideNews,
+		.setter = &AyuSettings::setHideNews,
+		.icon = { &st::menuIconNews },
+	});
 
 	ayu.addSettingToggle({
 		.id = u"ayu/showNewGroupInDrawer"_q,

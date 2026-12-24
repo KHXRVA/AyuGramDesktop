@@ -46,6 +46,7 @@ struct NewsFeedPage {
 [[nodiscard]] bool NewsAvailable(not_null<Main::Session*> session);
 [[nodiscard]] rpl::producer<bool> NewsAvailableValue(
 	not_null<Main::Session*> session);
+void CloseNews(not_null<Main::Session*> session);
 [[nodiscard]] bool UsesNewsSubscription(not_null<PeerData*> peer);
 bool CloseNewsOnError(
 	not_null<Main::Session*> session,

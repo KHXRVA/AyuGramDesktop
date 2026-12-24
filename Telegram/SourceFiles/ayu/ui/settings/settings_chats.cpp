@@ -190,6 +190,24 @@ void BuildGroupsAndChannels(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 		.setter = &AyuSettings::setDisableBotWidgets,
 	});
 	ayu.addSettingToggle({
+		.id = u"ayu/autoRunWidgets"_q,
+		.title = tr::ayu_AutoRunWidgets(),
+		.getter = &AyuSettings::autoRunWidgets,
+		.setter = &AyuSettings::setAutoRunWidgets,
+	});
+	ayu.addSettingToggle({
+		.id = u"ayu/hideDictation"_q,
+		.title = tr::ayu_HideDictation(),
+		.getter = &AyuSettings::hideDictation,
+		.setter = &AyuSettings::setHideDictation,
+	});
+	ayu.addSettingToggle({
+		.id = u"ayu/hideStoriesMusic"_q,
+		.title = tr::ayu_HideStoriesMusic(),
+		.getter = &AyuSettings::hideStoriesMusic,
+		.setter = &AyuSettings::setHideStoriesMusic,
+	});
+	ayu.addSettingToggle({
 		.id = u"ayu/showMessageShot"_q,
 		.title = tr::ayu_SettingsShowMessageShot(),
 		.getter = &AyuSettings::showMessageShot,

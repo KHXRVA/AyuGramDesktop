@@ -105,6 +105,7 @@ NewsSettings::NewsSettings(not_null<ApiWrap*> api)
 			_refreshTimer.callEach(kRefreshEach);
 		} else {
 			_refreshTimer.cancel();
+			CloseNews(_session);
 		}
 	}, _lifetime);
 }

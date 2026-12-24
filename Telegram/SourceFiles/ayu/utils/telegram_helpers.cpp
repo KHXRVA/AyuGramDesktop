@@ -319,10 +319,14 @@ not_null<PeerData*> widgetOwner(not_null<const HistoryItem*> item) {
 	return item->from();
 }
 
-bool isWidgetAllowed(not_null<const HistoryItem*> item) {
+bool isWidgetAllowed(not_null<PeerData*> owner) {
 	const auto &settings = AyuSettings::getInstance();
 	return !settings.disableBotWidgets()
-		|| settings.isWidgetAllowed(getDialogIdFromPeer(widgetOwner(item)));
+		|| settings.isWidgetAllowed(getDialogIdFromPeer(owner));
+}
+
+bool isWidgetAllowed(not_null<const HistoryItem*> item) {
+	return isWidgetAllowed(widgetOwner(item));
 }
 
 bool isMessageHidden(const not_null<HistoryItem*> item) {

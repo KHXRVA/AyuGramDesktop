@@ -366,6 +366,7 @@ public:
 	[[nodiscard]] ChannelBottomButton channelBottomButton() const { return _channelBottomButton.current(); }
 	[[nodiscard]] bool quickAdminShortcuts() const { return _quickAdminShortcuts.current(); }
 	[[nodiscard]] bool disableGreetingSticker() const { return _disableGreetingSticker.current(); }
+	[[nodiscard]] bool autoRunWidgets() const { return _autoRunWidgets.current(); }
 	[[nodiscard]] PeerIdDisplay showPeerId() const { return _showPeerId.current(); }
 	[[nodiscard]] bool showMessageSeconds() const { return _showMessageSeconds.current(); }
 	[[nodiscard]] bool showMessageShot() const { return _showMessageShot.current(); }
@@ -402,6 +403,9 @@ public:
 	void addFirstMessageOnlyDialog(int64 dialogId);
 	void removeFirstMessageOnlyDialog(int64 dialogId);
 	[[nodiscard]] bool hideWalletInDrawer() const { return _hideWalletInDrawer.current(); }
+	[[nodiscard]] bool hideNews() const { return _hideNews.current(); }
+	[[nodiscard]] bool hideDictation() const { return _hideDictation.current(); }
+	[[nodiscard]] bool hideStoriesMusic() const { return _hideStoriesMusic.current(); }
 	[[nodiscard]] const QString &customAppName() const { return _customAppName.current(); }
 	[[nodiscard]] QString effectiveAppName() const;
 	[[nodiscard]] QString effectiveAppNameFull() const;
@@ -429,6 +433,9 @@ public:
 	void setSaveDeletedStickers(bool val);
 	void setSaveDeletedFiles(bool val);
 	void setHideWalletInDrawer(bool val);
+	void setHideNews(bool val);
+	void setHideDictation(bool val);
+	void setHideStoriesMusic(bool val);
 	void setCustomAppName(const QString &val);
 	void setRoundVideoSize(int val);
 	void setPinnedReactionsInChats(bool val);
@@ -439,6 +446,13 @@ public:
 	[[nodiscard]] rpl::producer<bool> saveDeletedInCommentsValue() const { return _saveDeletedInComments.value(); }
 	[[nodiscard]] rpl::producer<bool> hideWalletInDrawerValue() const { return _hideWalletInDrawer.value(); }
 	[[nodiscard]] rpl::producer<bool> hideWalletInDrawerChanges() const { return _hideWalletInDrawer.changes(); }
+	[[nodiscard]] rpl::producer<bool> disableBotWidgetsChanges() const { return _disableBotWidgets.changes(); }
+	[[nodiscard]] rpl::producer<bool> hideNewsValue() const { return _hideNews.value(); }
+	[[nodiscard]] rpl::producer<bool> hideNewsChanges() const { return _hideNews.changes(); }
+	[[nodiscard]] rpl::producer<bool> hideDictationValue() const { return _hideDictation.value(); }
+	[[nodiscard]] rpl::producer<bool> hideDictationChanges() const { return _hideDictation.changes(); }
+	[[nodiscard]] rpl::producer<bool> hideStoriesMusicValue() const { return _hideStoriesMusic.value(); }
+	[[nodiscard]] rpl::producer<bool> hideStoriesMusicChanges() const { return _hideStoriesMusic.changes(); }
 	[[nodiscard]] rpl::producer<QString> customAppNameValue() const { return _customAppName.value(); }
 	[[nodiscard]] rpl::producer<QString> customAppNameChanges() const { return _customAppName.changes(); }
 	[[nodiscard]] rpl::producer<int> roundVideoSizeValue() const { return _roundVideoSize.value(); }
@@ -524,6 +538,7 @@ public:
 	void setChannelBottomButton(ChannelBottomButton val);
 	void setQuickAdminShortcuts(bool val);
 	void setDisableGreetingSticker(bool val);
+	void setAutoRunWidgets(bool val);
 	void setShowPeerId(PeerIdDisplay val);
 	void setShowMessageSeconds(bool val);
 	void setShowMessageShot(bool val);
@@ -684,6 +699,8 @@ public:
 	[[nodiscard]] rpl::producer<bool> quickAdminShortcutsChanges() const { return _quickAdminShortcuts.changes(); }
 	[[nodiscard]] rpl::producer<bool> disableGreetingStickerValue() const { return _disableGreetingSticker.value(); }
 	[[nodiscard]] rpl::producer<bool> disableGreetingStickerChanges() const { return _disableGreetingSticker.changes(); }
+	[[nodiscard]] rpl::producer<bool> autoRunWidgetsValue() const { return _autoRunWidgets.value(); }
+	[[nodiscard]] rpl::producer<bool> autoRunWidgetsChanges() const { return _autoRunWidgets.changes(); }
 	[[nodiscard]] rpl::producer<PeerIdDisplay> showPeerIdValue() const { return _showPeerId.value(); }
 	[[nodiscard]] rpl::producer<PeerIdDisplay> showPeerIdChanges() const { return _showPeerId.changes(); }
 	[[nodiscard]] rpl::producer<bool> showMessageSecondsValue() const { return _showMessageSeconds.value(); }
@@ -800,6 +817,7 @@ private:
 	rpl::variable<ChannelBottomButton> _channelBottomButton = ChannelBottomButton::DiscussWithFallback;
 	rpl::variable<bool> _quickAdminShortcuts = true;
 	rpl::variable<bool> _disableGreetingSticker = false;
+	rpl::variable<bool> _autoRunWidgets = false;
 	rpl::variable<PeerIdDisplay> _showPeerId = PeerIdDisplay::BotApi;
 	rpl::variable<bool> _showMessageSeconds = false;
 	rpl::variable<bool> _showMessageShot = true;
@@ -830,6 +848,9 @@ private:
 	std::unordered_set<int64> _firstMessageOnlyDialogs;
 	std::unordered_set<int64> _widgetAllowedDialogs;
 	rpl::variable<bool> _hideWalletInDrawer = false;
+	rpl::variable<bool> _hideNews = false;
+	rpl::variable<bool> _hideDictation = false;
+	rpl::variable<bool> _hideStoriesMusic = false;
 	rpl::variable<QString> _customAppName;
 	rpl::variable<int> _roundVideoSize = 100;
 	rpl::variable<bool> _pinnedReactionsInChats = false;

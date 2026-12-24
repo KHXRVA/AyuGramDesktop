@@ -1267,6 +1267,30 @@ void AyuSettings::setHideWalletInDrawer(bool val) {
 	save();
 }
 
+void AyuSettings::setAutoRunWidgets(bool val) {
+	if (_autoRunWidgets.current() == val) return;
+	_autoRunWidgets = val;
+	save();
+}
+
+void AyuSettings::setHideNews(bool val) {
+	if (_hideNews.current() == val) return;
+	_hideNews = val;
+	save();
+}
+
+void AyuSettings::setHideDictation(bool val) {
+	if (_hideDictation.current() == val) return;
+	_hideDictation = val;
+	save();
+}
+
+void AyuSettings::setHideStoriesMusic(bool val) {
+	if (_hideStoriesMusic.current() == val) return;
+	_hideStoriesMusic = val;
+	save();
+}
+
 void AyuSettings::setCustomAppName(const QString &val) {
 	const auto trimmed = val.trimmed().left(32);
 	if (_customAppName.current() == trimmed) return;
@@ -1469,6 +1493,10 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"firstMessageOnlyDialogs", s._firstMessageOnlyDialogs},
 		{"widgetAllowedDialogs", s._widgetAllowedDialogs},
 		{"hideWalletInDrawer", s._hideWalletInDrawer.current()},
+		{"autoRunWidgets", s._autoRunWidgets.current()},
+		{"hideNews", s._hideNews.current()},
+		{"hideDictation", s._hideDictation.current()},
+		{"hideStoriesMusic", s._hideStoriesMusic.current()},
 		{"customAppName", s._customAppName.current()},
 		{"roundVideoSize", s._roundVideoSize.current()},
 		{"pinnedReactionsInChats", s._pinnedReactionsInChats.current()},
@@ -1600,6 +1628,10 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._firstMessageOnlyDialogs = j.value("firstMessageOnlyDialogs", defaults._firstMessageOnlyDialogs);
 	s._widgetAllowedDialogs = j.value("widgetAllowedDialogs", defaults._widgetAllowedDialogs);
 	s._hideWalletInDrawer = j.value("hideWalletInDrawer", defaults._hideWalletInDrawer.current());
+	s._autoRunWidgets = j.value("autoRunWidgets", defaults._autoRunWidgets.current());
+	s._hideNews = j.value("hideNews", defaults._hideNews.current());
+	s._hideDictation = j.value("hideDictation", defaults._hideDictation.current());
+	s._hideStoriesMusic = j.value("hideStoriesMusic", defaults._hideStoriesMusic.current());
 	s._customAppName = j.value("customAppName", defaults._customAppName.current());
 	s._roundVideoSize = std::clamp(j.value("roundVideoSize", defaults._roundVideoSize.current()), 100, 300);
 	s._pinnedReactionsInChats = j.value("pinnedReactionsInChats", defaults._pinnedReactionsInChats.current());

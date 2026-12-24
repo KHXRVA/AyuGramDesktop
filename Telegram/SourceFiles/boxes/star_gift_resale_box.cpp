@@ -40,6 +40,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtWidgets/QApplication>
 
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+
+
 namespace Ui {
 namespace {
 
@@ -795,7 +799,9 @@ void AddResaleGiftsList(
 			const auto onchain = Data::UniqueGiftOnchainPurchase(*gift.unique);
 			if (forCraft
 				&& (state->acceptedOnchainSlugs.contains(gift.unique->slug)
-					|| HiddenInCraftList(session, *gift.unique))) {
+					|| HiddenInCraftList(session, *gift.unique)
+					|| (onchain
+						&& AyuSettings::getInstance().hideWalletInDrawer()))) {
 				continue;
 			}
 			result.list.push_back(Info::PeerGifts::GiftTypeStars{

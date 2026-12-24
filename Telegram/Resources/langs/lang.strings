@@ -9832,6 +9832,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_HideReactionsInPrivateChats" = "Private Chats";
 "ayu_QuickAdminShortcuts" = "Quick Admin Shortcuts";
 "ayu_DisableGreetingSticker" = "Disable Greeting Sticker";
+"ayu_AutoRunWidgets" = "Run Widgets Automatically";
+"ayu_RunWidget" = "Run Widget";
 "ayu_TranslationProvider" = "Translation Provider";
 "ayu_LinksHeader" = "Links";
 "ayu_LinksChannel" = "Channel";
@@ -10209,7 +10211,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_ContextClearDeletedSelected" = "Clear deleted in selected";
 "ayu_ClearDeletedSelectedText#one" = "Clear saved deleted messages in {count} chat?";
 "ayu_ClearDeletedSelectedText#other" = "Clear saved deleted messages in {count} chats?";
-"ayu_SettingsHideWalletInDrawer" = "Hide Wallet";
+"ayu_SettingsHideWalletInDrawer" = "Hide Wallet and Money";
+"ayu_HideNews" = "Hide News";
+"ayu_HideDictation" = "Disable dictation";
+"ayu_HideStoriesMusic" = "Hide music in stories";
 "ayu_SettingsCustomAppName" = "Custom app name";
 "ayu_SettingsCustomAppNameHint" = "Shown in the window title and on the login screen. Leave empty for AyuGram.";
 "ayu_SettingsCustomAppNamePlaceholder" = "AyuGram";
