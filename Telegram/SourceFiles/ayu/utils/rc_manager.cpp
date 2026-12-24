@@ -6,6 +6,9 @@
 // Copyright @Radolyn, 2026
 #include "ayu/utils/rc_manager.h"
 
+#include <QtCore/QUrl>
+#include <QtNetwork/QNetworkRequest>
+
 #include <QJsonArray>
 #include <qjsondocument.h>
 #include <QTimer>

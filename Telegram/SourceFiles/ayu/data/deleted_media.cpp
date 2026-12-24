@@ -6,6 +6,8 @@
 // Copyright @Radolyn, 2026
 #include "ayu/data/deleted_media.h"
 
+#include <QtCore/QMimeData>
+
 #include "ayu/ayu_settings.h"
 #include "ayu/data/ayu_database.h"
 

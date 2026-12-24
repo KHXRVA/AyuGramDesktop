@@ -6,6 +6,8 @@
 // Copyright @Radolyn, 2026
 #include "ayu/features/forward/ayu_forward.h"
 
+#include <QtCore/QFile>
+
 #include "apiwrap.h"
 #include "lang_auto.h"
 #include "ayu/features/forward/ayu_forward_rich.h"

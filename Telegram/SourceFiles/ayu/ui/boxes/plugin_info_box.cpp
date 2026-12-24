@@ -6,6 +6,8 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/boxes/plugin_info_box.h"
 
+#include <QtCore/QUrl>
+
 #include "apiwrap.h"
 #include "ayu/ayu_url_handlers.h"
 #include "core/file_utilities.h"

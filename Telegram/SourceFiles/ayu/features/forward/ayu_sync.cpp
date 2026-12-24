@@ -6,6 +6,9 @@
 // Copyright @Radolyn, 2026
 #include "ayu/features/forward/ayu_sync.h"
 
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+
 #include "api/api_common.h"
 #include "api/api_sending.h"
 #include "apiwrap.h"

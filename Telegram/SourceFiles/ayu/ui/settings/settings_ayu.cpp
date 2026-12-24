@@ -85,7 +85,7 @@ struct AccountUserpicGeometry {
 	};
 }
 
-void PaintAccountOutline(Painter &p, QRect outer) {
+void PaintAccountOutline(QPainter &p, QRect outer) {
 	const auto line = st::mainMenuAccountLine;
 	const auto shift = st::lineWidth + (line * 0.5);
 	const auto rect = QRectF(outer).marginsRemoved(QMarginsF(
@@ -110,7 +110,6 @@ public:
 		bool active,
 		Fn<void()> callback)
 	: ItemBase(parent, st)
-	, _dummyAction(Ui::CreateChild<QAction>(parent.get()))
 	, _user(user)
 	, _active(active)
 	, _st(st)
@@ -128,20 +127,19 @@ public:
 
 		paintRequest(
 		) | rpl::on_next([=] {
-			paint(Painter(this));
+			paint(QPainter(this));
 		}, lifetime());
 
 		enableMouseSelecting();
 	}
 
-	not_null<QAction*> action() const override { return _dummyAction; }
 	bool isEnabled() const override { return true; }
 
 protected:
 	int contentHeight() const override { return _height; }
 
 private:
-	void paint(Painter &&p) {
+	void paint(QPainter &&p) {
 		const auto selected = isSelected();
 		if (selected && _st.itemBgOver->c.alpha() < 255) {
 			p.fillRect(0, 0, width(), _height, _st.itemBg);
@@ -173,7 +171,6 @@ private:
 			width());
 	}
 
-	const not_null<QAction*> _dummyAction;
 	UserData *_user = nullptr;
 	mutable Ui::PeerUserpicView _userpicView;
 	const bool _active = false;
@@ -191,7 +188,6 @@ public:
 		bool active,
 		Fn<void()> callback)
 	: ItemBase(parent, st)
-	, _dummyAction(Ui::CreateChild<QAction>(parent.get()))
 	, _active(active)
 	, _st(st)
 	, _height(st::defaultWhoRead.photoSkip * 2 + st::defaultWhoRead.photoSize) {
@@ -208,20 +204,19 @@ public:
 
 		paintRequest(
 		) | rpl::on_next([=] {
-			paint(Painter(this));
+			paint(QPainter(this));
 		}, lifetime());
 
 		enableMouseSelecting();
 	}
 
-	not_null<QAction*> action() const override { return _dummyAction; }
 	bool isEnabled() const override { return true; }
 
 protected:
 	int contentHeight() const override { return _height; }
 
 private:
-	void paint(Painter &&p) {
+	void paint(QPainter &&p) {
 		const auto selected = isSelected();
 		if (selected && _st.itemBgOver->c.alpha() < 255) {
 			p.fillRect(0, 0, width(), _height, _st.itemBg);
@@ -264,7 +259,6 @@ private:
 			width());
 	}
 
-	const not_null<QAction*> _dummyAction;
 	const bool _active = false;
 	const style::Menu &_st;
 	Ui::Text::String _text;

@@ -6,6 +6,9 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ayu_lang.h"
 
+#include <QtCore/QUrl>
+#include <QtNetwork/QNetworkRequest>
+
 #include "ayu/ayu_lang_local.h"
 
 #include "qjsondocument.h"

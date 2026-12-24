@@ -6,6 +6,9 @@
 // Copyright @Radolyn, 2026
 #include "ayu/utils/telegram_helpers.h"
 
+#include <QtCore/QRegularExpression>
+#include <QtCore/QUrl>
+
 #include "apiwrap.h"
 #include "lang_auto.h"
 #include "api/api_common.h"

@@ -6,6 +6,8 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/utils/itunes_search.h"
 
+#include <QtCore/QUrl>
+
 #include <QtCore/QCache>
 #include <QtCore/QEventLoop>
 #include <QtCore/QJsonArray>

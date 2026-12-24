@@ -6,6 +6,8 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/boxes/message_shot_box.h"
 
+#include <QtGui/QClipboard>
+
 #include "lang_auto.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/ui/boxes/theme_selector_box.h"

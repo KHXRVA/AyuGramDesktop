@@ -121,9 +121,9 @@ private:
 	int drawPremiumEmojiStatus(QPainter &p, const Descriptor &descriptor);
 	int drawPremiumStar(QPainter &p, const Descriptor &descriptor);
 
-	int drawExteraCustom(Painter &p, const Descriptor &descriptor);
-	int drawExteraOfficial(Painter &p, const Descriptor &descriptor);
-	int drawExteraSupporter(Painter &p, const Descriptor &descriptor);
+	int drawExteraCustom(QPainter &p, const Descriptor &descriptor);
+	int drawExteraOfficial(QPainter &p, const Descriptor &descriptor);
+	int drawExteraSupporter(QPainter &p, const Descriptor &descriptor);
 
 	std::unique_ptr<EmojiStatus> _emojiStatus;
 	std::unique_ptr<EmojiStatus> _exteraCustomStatus;

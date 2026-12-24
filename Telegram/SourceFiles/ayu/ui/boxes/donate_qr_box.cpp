@@ -6,6 +6,8 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/boxes/donate_qr_box.h"
 
+#include <QtGui/QPainterPath>
+
 #include "lang_auto.h"
 #include "qr/qr_generate.h"
 #include "styles/style_boxes.h"

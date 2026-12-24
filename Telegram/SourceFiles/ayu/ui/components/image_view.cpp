@@ -6,6 +6,8 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/components/image_view.h"
 
+#include <QtGui/QPainterPath>
+
 #include "ayu/features/message_shot/message_shot.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "styles/style_ayu_styles.h"
@@ -104,7 +106,7 @@ QImage ImageView::getImage() const {
 }
 
 void ImageView::paintEvent(QPaintEvent *e) {
-	Painter p(this);
+	QPainter p(this);
 
 	const auto brush = QBrush(AyuFeatures::MessageShot::makeDefaultBackgroundColor());
 

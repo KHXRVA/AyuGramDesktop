@@ -191,7 +191,7 @@ QImage addPadding(const QImage &original) {
 	paddedImage.setDevicePixelRatio(style::DevicePixelRatio());
 	paddedImage.fill(Qt::transparent);
 
-	Painter painter(&paddedImage);
+	QPainter painter(&paddedImage);
 	painter.drawImage(st::messageShotPadding, st::messageShotPadding, original);
 	painter.end();
 
@@ -546,7 +546,7 @@ void PaintBackground(
 }
 
 void PaintShotUserpic(
-		Painter &p,
+		QPainter &p,
 		not_null<HistoryItem*> message,
 		base::flat_map<not_null<PeerData*>, Ui::PeerUserpicView> &userpics,
 		int x,
@@ -564,7 +564,7 @@ void PaintShotUserpic(
 	if (!from && !info) {
 		return;
 	}
-	const auto paintOriginal = [&](Painter &q, int px, int py) {
+	const auto paintOriginal = [&](QPainter &q, int px, int py) {
 		if (from) {
 			Dialogs::Ui::PaintUserpic(
 				q,
@@ -608,7 +608,7 @@ void PaintShotUserpic(
 	image.setDevicePixelRatio(ratio);
 	image.fill(Qt::transparent);
 	{
-		auto q = Painter(&image);
+		auto q = QPainter(&image);
 		paintOriginal(q, 0, 0);
 	}
 	image = BlurImage(std::move(image), size * ratio / 4);
@@ -782,7 +782,7 @@ void Make(not_null<QWidget*> box, const ShotConfig &config, const Fn<void(QImage
 				true);
 
 			{
-				Painter p(&image);
+				QPainter p(&image);
 				view->draw(p, context);
 
 				const auto displayUserpic = view->displayFromPhoto() || message->isPost();

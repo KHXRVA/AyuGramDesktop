@@ -6,6 +6,9 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/ayu_logo.h"
 
+#include <QtCore/QFile>
+#include <QtGui/QPainterPath>
+
 #include "ayu/ayu_settings.h"
 #include "styles/style_ayu_styles.h"
 #include "ui/rect.h"

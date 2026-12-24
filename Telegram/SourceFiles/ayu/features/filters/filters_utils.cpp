@@ -6,6 +6,9 @@
 // Copyright @Radolyn, 2026
 #include "ayu/features/filters/filters_utils.h"
 
+#include <QtCore/QUrl>
+#include <QtNetwork/QNetworkRequest>
+
 #include "apiwrap.h"
 #include "lang_auto.h"
 #include "ayu/ayu_settings.h"
