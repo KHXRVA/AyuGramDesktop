@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ui/effects/ripple_animation.h"
 #include "ui/widgets/side_bar_button.h"
+
 #include "styles/style_dialogs.h"
 #include "styles/style_widgets.h"
 
@@ -198,8 +199,12 @@ int ChatsFiltersTabs::calculateLockedFromX() const {
 }
 
 void ChatsFiltersTabs::setLockedFrom(int index) {
+	if (_lockedFrom == index) {
+		return;
+	}
 	_lockedFrom = index;
 	_lockedFromX = calculateLockedFromX();
+	update();
 	if (!index) {
 		_paletteLifetime.destroy();
 		return;

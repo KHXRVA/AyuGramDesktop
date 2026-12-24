@@ -134,6 +134,7 @@ using FormatPointer = std::unique_ptr<AVFormatContext, FormatDeleter>;
 
 struct FormatSettings {
 	bool ignoreEditList = false;
+	bool seekable = true; // false: seek only reports the size
 };
 
 [[nodiscard]] FormatPointer MakeFormatPointer(
@@ -172,11 +173,21 @@ struct CodecDeleter {
 using CodecPointer = std::unique_ptr<AVCodecContext, CodecDeleter>;
 
 struct CodecDescriptor {
-	not_null<AVStream*> stream;
+	not_null<const AVCodecParameters*> parameters;
+	AVRational timeBase = {};
 	bool hwAllowed = false;
 	int64_t videoMaxArea = 0;
 };
 [[nodiscard]] CodecPointer MakeCodecPointer(CodecDescriptor descriptor);
+
+struct CodecParametersDeleter {
+	void operator()(AVCodecParameters *value);
+};
+using CodecParametersPointer = std::unique_ptr<
+	AVCodecParameters,
+	CodecParametersDeleter>;
+[[nodiscard]] CodecParametersPointer CopyCodecParameters(
+	not_null<const AVCodecParameters*> parameters);
 
 struct FrameDeleter {
 	void operator()(AVFrame *value);

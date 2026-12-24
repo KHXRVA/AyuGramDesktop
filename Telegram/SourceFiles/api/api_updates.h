@@ -7,8 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
-#include "data/data_pts_waiter.h"
 #include "base/timer.h"
+#include "data/data_pts_waiter.h"
 
 class ApiWrap;
 class History;
@@ -147,6 +147,7 @@ private:
 		const MTPVector<MTPUpdate> &other,
 		bool skipScheduledCheck = false);
 	void applyGroupCallParticipantUpdates(const MTPUpdates &updates);
+	void rememberDroppedMessages(const MTPUpdates &updates);
 
 	bool whenGetDiffChanged(
 		ChannelData *channel,
@@ -184,6 +185,8 @@ private:
 	base::Timer _onlineTimer;
 
 	PtsWaiter _ptsWaiter;
+	std::optional<
+		base::flat_map<PeerId, int32>> _droppedBeforeState{ std::in_place };
 
 	base::flat_map<not_null<ChannelData*>, crl::time> _whenGetDiffByPts;
 	base::flat_map<not_null<ChannelData*>, crl::time> _whenGetDiffAfterFail;

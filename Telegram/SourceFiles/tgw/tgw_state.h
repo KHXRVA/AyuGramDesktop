@@ -22,6 +22,9 @@ void RefreshCarrierViews();
 void ApplyStateUpdate(
 	not_null<Main::Session*> session,
 	const MTPDupdateMessageWidgetData &data);
+void ApplyStateUpdate(
+	not_null<Main::Session*> session,
+	const MTPDupdateBotProfileWidgetData &data);
 void WatchersChanged();
 
 } // namespace Tgw

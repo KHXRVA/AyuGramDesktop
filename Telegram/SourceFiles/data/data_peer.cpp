@@ -7,53 +7,53 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_peer.h"
 
+#include "api/api_chat_participants.h"
 #include "api/api_sensitive_content.h"
-#include "data/data_user.h"
+#include "apiwrap.h"
+#include "base/crc32hash.h"
+#include "base/unixtime.h"
+#include "core/application.h"
+#include "core/click_handler_types.h"
+#include "data/data_changes.h"
+#include "data/data_channel.h"
 #include "data/data_chat.h"
 #include "data/data_chat_participant_status.h"
-#include "data/data_channel.h"
-#include "data/data_changes.h"
+#include "data/data_cloud_themes.h"
 #include "data/data_emoji_statuses.h"
-#include "data/data_message_reaction_id.h"
-#include "data/data_photo.h"
+#include "data/data_file_origin.h"
 #include "data/data_folder.h"
 #include "data/data_forum.h"
 #include "data/data_forum_topic.h"
+#include "data/data_histories.h"
+#include "data/data_history_messages.h"
+#include "data/data_message_reaction_id.h"
+#include "data/data_photo.h"
+#include "data/data_replies_list.h"
 #include "data/data_saved_messages.h"
 #include "data/data_session.h"
-#include "data/data_file_origin.h"
-#include "data/data_histories.h"
-#include "data/data_cloud_themes.h"
-#include "base/unixtime.h"
-#include "base/crc32hash.h"
+#include "data/data_user.h"
+#include "history/view/history_view_element.h"
+#include "history/history.h"
+#include "history/history_item.h"
 #include "lang/lang_keys.h"
-#include "apiwrap.h"
-#include "api/api_chat_participants.h"
-#include "ui/boxes/confirm_box.h"
+#include "main/main_app_config.h"
+#include "main/main_domain.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
-#include "main/main_domain.h"
-#include "main/main_app_config.h"
 #include "mtproto/mtproto_config.h"
-#include "core/application.h"
-#include "core/click_handler_types.h"
-#include "window/notifications_manager.h"
-#include "window/window_session_controller.h"
-#include "window/main_window.h" // Window::LogoNoMargin.
-#include "ui/image/image.h"
-#include "ui/chat/chat_style.h"
-#include "ui/empty_userpic.h"
-#include "ui/text/text_options.h"
-#include "ui/painter.h"
-#include "ui/unread_badge.h"
-#include "ui/ui_utility.h"
-#include "history/history.h"
-#include "history/view/history_view_element.h"
-#include "history/history_item.h"
 #include "storage/file_download.h"
 #include "storage/storage_account.h"
 #include "storage/storage_facade.h"
 #include "storage/storage_shared_media.h"
+#include "ui/chat/chat_style.h"
+#include "ui/empty_userpic.h"
+#include "ui/ui_utility.h"
+#include "ui/unread_badge.h"
+#include "window/main_window.h" // Window::LogoNoMargin.
+#include "window/notifications_manager.h"
+#include "window/window_session_controller.h"
+
+#include <QtGui/QPainter>
 
 // AyuGram includes
 #include "ayu/ui/ayu_userpic.h"
@@ -301,12 +301,6 @@ void PeerData::updateNameDelayed(
 	invalidateEmptyUserpic();
 
 	auto flags = UpdateFlag::None | UpdateFlag::None;
-	auto oldFirstLetters = base::flat_set<QChar>();
-	const auto nameUpdated = (_nameVersion++ > 1);
-	if (nameUpdated) {
-		oldFirstLetters = nameFirstLetters();
-		flags |= UpdateFlag::Name;
-	}
 	if (isUser()) {
 		if (asUser()->editableUsername() != newUsername) {
 			asUser()->setUsername(newUsername);
@@ -324,13 +318,43 @@ void PeerData::updateNameDelayed(
 			flags |= UpdateFlag::Username;
 		}
 	}
-	fillNames();
-	if (nameUpdated) {
-		session().changes().nameUpdated(this, std::move(oldFirstLetters));
+	if (_nameVersion > 1) {
+		refreshNameWords();
+		flags |= UpdateFlag::Name;
+	} else {
+		++_nameVersion;
+		fillNames();
 	}
 	if (flags) {
 		session().changes().peerUpdated(this, flags);
 	}
+}
+
+void PeerData::updateUsernames(
+		Data::UsernamesInfo &info,
+		const Data::Usernames &newUsernames) {
+	const auto was = info;
+	info.setUsernames(newUsernames);
+	if (info.usernames() == was.usernames()
+		&& info.editableUsername() == was.editableUsername()) {
+		return;
+	}
+	auto flags = UpdateFlag::Usernames | UpdateFlag::None;
+	if (info.username() != was.username()) {
+		flags |= UpdateFlag::Username;
+		if (_nameVersion > 1) {
+			refreshNameWords();
+			flags |= UpdateFlag::Name;
+		}
+	}
+	session().changes().peerUpdated(this, flags);
+}
+
+void PeerData::refreshNameWords() {
+	++_nameVersion;
+	auto oldFirstLetters = base::take(_nameFirstLetters);
+	fillNames();
+	session().changes().nameUpdated(this, std::move(oldFirstLetters));
 }
 
 not_null<Ui::EmptyUserpic*> PeerData::ensureEmptyUserpic() const {
@@ -507,7 +531,7 @@ QImage PeerData::GenerateUserpicImage(
 		QImage::Format_ARGB32_Premultiplied);
 	result.fill(Qt::transparent);
 
-	Painter p(&result);
+	auto p = QPainter(&result);
 	if (radius == 0) {
 		peer->ensureEmptyUserpic()->paintSquare(p, 0, 0, size, size);
 	} else if (radius) {
@@ -754,12 +778,24 @@ bool PeerData::canEditMessagesIndefinitely() const {
 	Unexpected("Peer type in PeerData::canEditMessagesIndefinitely.");
 }
 
-bool PeerData::canExportChatHistory() const {
+bool PeerData::canExportChatHistory(const Data::ForumTopic *topic) const {
 	if (isRepliesChat() || isVerifyCodes() || !allowsForwarding()) {
 		return false;
 	} else if (const auto channel = asChannel()) {
-		if (!channel->amIn() && channel->invitePeekExpires()) {
+		if (!channel->amParticipant() && channel->invitePeekExpires()) {
 			return false;
+		} else if (!topic && channel->isForum()) {
+			return true;
+		}
+	}
+	if (topic) {
+		if (topic->creating() || input().type() != mtpc_inputPeerChannel) {
+			return false;
+		}
+		const auto last = topic->lastServerMessage();
+		if ((last && !last->isService())
+			|| topic->replies()->hasNonServiceMessage()) {
+			return true;
 		}
 	}
 	for (const auto &block : _owner->history(id)->blocks) {
@@ -767,6 +803,15 @@ bool PeerData::canExportChatHistory() const {
 			if (!message->data()->isService()) {
 				return true;
 			}
+		}
+	}
+	if (const auto messages = _owner->history(id)->maybeMessages()) {
+		const auto ordinary = [&](MsgId msgId) {
+			const auto item = _owner->message(id, msgId);
+			return item && item->isRegular() && !item->isService();
+		};
+		if (messages->anyOf(ordinary)) {
+			return true;
 		}
 	}
 	if (const auto from = migrateFrom()) {
@@ -895,6 +940,7 @@ void PeerData::setBarSettings(const MTPPeerSettings &data) {
 				? _owner->user(data.vbot_owner_id()->v).get()
 				: nullptr;
 		}
+		setSpamMarked(data.is_spam());
 		using Flag = PeerBarSetting;
 		setBarSettings((data.is_add_contact() ? Flag::AddContact : Flag())
 			| (data.is_autoarchived() ? Flag::AutoArchived : Flag())
@@ -917,7 +963,8 @@ void PeerData::setBarSettings(const MTPPeerSettings &data) {
 			| (data.is_business_bot_can_reply()
 				? Flag::BusinessBotCanReply
 				: Flag())
-			| (data.vbot_inviter_id() ? Flag::HasBotInviter : Flag()));
+			| (data.vbot_inviter_id() ? Flag::HasBotInviter : Flag())
+			| (data.is_spam() ? Flag::Spam : Flag()));
 		if (_barSettings.current() == wasSettings
 			&& (wasBotInviter != botInviter() || wasBotOwner != botOwner())) {
 			session().changes().peerUpdated(this, UpdateFlag::BarSettings);
@@ -951,6 +998,26 @@ void PeerData::setBarSettings(PeerBarSettings which) {
 	if (_barSettings.current() != wasSettings) {
 		session().changes().peerUpdated(this, UpdateFlag::BarSettings);
 	}
+}
+
+bool PeerData::isSpamMarked() const {
+	return _spamMarked != 0;
+}
+
+void PeerData::setSpamMarked(bool marked) {
+	if (isSpamMarked() != marked) {
+		_spamMarked = marked ? 1 : 0;
+		_notSpamRequestId = 0;
+		session().changes().peerUpdated(this, UpdateFlag::SpamMark);
+	}
+}
+
+mtpRequestId PeerData::notSpamRequestId() const {
+	return _notSpamRequestId;
+}
+
+void PeerData::setNotSpamRequestId(mtpRequestId requestId) {
+	_notSpamRequestId = requestId;
 }
 
 int PeerData::paysPerMessage() const {

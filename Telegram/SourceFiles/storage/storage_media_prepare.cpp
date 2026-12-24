@@ -7,20 +7,20 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "storage/storage_media_prepare.h"
 
+#include "core/crash_reports.h"
+#include "core/mime_type.h"
 #include "data/data_document.h"
-#include "editor/photo_editor_common.h"
 #include "editor/scene/scene.h"
 #include "editor/scene/scene_item_sticker.h"
+#include "editor/photo_editor_common.h"
 #include "ffmpeg/ffmpeg_bytes_io_wrap.h"
 #include "ffmpeg/ffmpeg_utility.h"
+#include "lang/lang_keys.h"
 #include "media/audio/media_audio.h"
 #include "platform/platform_file_utilities.h"
-#include "lang/lang_keys.h"
 #include "storage/localimageloader.h"
-#include "core/mime_type.h"
-#include "ui/image/image_prepare.h"
 #include "ui/chat/attach/attach_prepare.h"
-#include "core/crash_reports.h"
+#include "ui/image/image_prepare.h"
 
 #include <QtCore/QSemaphore>
 #include <QtCore/QMimeData>
@@ -179,7 +179,8 @@ bool ValidatePhotoEditorMediaDragData(
 			const auto mime = MimeTypeForFile(QFileInfo(file)).name();
 			return (composeAnimated && FileLoadTask::IsVideoFile(file, mime))
 				|| (composeSound && IsAudioFile(file, mime))
-				|| (FileIsImage(file, mime) && QImageReader(file).canRead());
+				|| (FileIsImage(file, mime)
+					&& !Images::DetectFormat(file).isEmpty());
 		}
 	}
 
@@ -234,9 +235,10 @@ PhotoEditorMedia ReadPhotoEditorMedia(
 void ReadPhotoEditorMediaAsync(
 		const QString &path,
 		const QByteArray &content,
-		Fn<void(PhotoEditorMedia&&)> done) {
+		Fn<void(PhotoEditorMedia&&)> done,
+		std::optional<int64> maxSize) {
 	crl::async([=] {
-		auto media = ReadPhotoEditorMedia(path, content);
+		auto media = ReadPhotoEditorMedia(path, content, maxSize);
 		crl::on_main([=, media = std::move(media)]() mutable {
 			done(std::move(media));
 		});
@@ -321,7 +323,7 @@ MimeDataState ComputeMimeDataState(const QMimeData *data) {
 				const auto mime = MimeTypeForFile(info).name();
 				if (mime == u"image/gif"_q
 					|| !FileIsImage(file, mime)
-					|| !QImageReader(file).canRead()) {
+					|| Images::DetectFormat(file).isEmpty()) {
 					allAreSmallImages = false;
 				}
 			}
@@ -611,6 +613,19 @@ void UpdateImageDetails(
 	file.preview.setDevicePixelRatio(style::DevicePixelRatio());
 }
 
+std::vector<not_null<DocumentData*>> ExtractStickersFromScene(
+		const Editor::Scene &scene) {
+	const auto allItems = scene.items();
+
+	return ranges::views::all(
+		allItems
+	) | ranges::views::filter([](const Editor::Scene::ItemPtr &i) {
+		return i->isVisible() && (i->type() == Editor::ItemSticker::Type);
+	}) | ranges::views::transform([](const Editor::Scene::ItemPtr &i) {
+		return static_cast<Editor::ItemSticker*>(i.get())->sticker();
+	}) | ranges::to_vector;
+}
+
 bool ApplyModifications(PreparedList &list, bool composeAnimated) {
 	auto applied = false;
 	const auto apply = [&](PreparedFile &file, QSize strictSize = {}) {
@@ -660,13 +675,8 @@ bool ApplyModifications(PreparedList &list, bool composeAnimated) {
 			image->modifications);
 		if (file.animationJob) {
 			auto &ids = file.animationJob->attachedStickerIds;
-			for (const auto &item : scene->items()) {
-				if (item->isVisible()
-					&& (item->type() == Editor::ItemSticker::Type)) {
-					const auto sticker
-						= static_cast<Editor::ItemSticker*>(item.get());
-					ids.push_back(sticker->sticker()->id);
-				}
+			for (const auto &document : ExtractStickersFromScene(*scene)) {
+				ids.push_back(document->id);
 			}
 			image->modifications = Editor::PhotoModifications();
 		}

@@ -7,10 +7,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/transfer_gift_box.h"
 
-#include "apiwrap.h"
 #include "api/api_cloud_password.h"
 #include "api/api_credits.h"
 #include "api/api_text_entities.h"
+#include "apiwrap.h"
 #include "base/call_delayed.h"
 #include "base/unixtime.h"
 #include "boxes/filters/edit_filter_chats_list.h" // CreatePe...tionSubtitle.
@@ -63,6 +63,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "wallet/wallet_panel.h"
 #include "wallet/wallet_session.h"
 #include "window/window_session_controller.h"
+
 #include "styles/style_boxes.h" // peerListSingleRow.
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -501,15 +502,6 @@ void ExportOnBlockchain(
 	});
 }
 
-[[nodiscard]] bool ListedGift(
-		const Gram::NftItem &item,
-		const std::shared_ptr<Data::UniqueGift> &gift) {
-	return Wallet::UniqueGiftMatchesAddress(gift, item.address)
-		|| (item.kind == Gram::NftKind::TelegramGift
-			&& !item.key.isEmpty()
-			&& !item.key.compare(gift->slug, Qt::CaseInsensitive));
-}
-
 [[nodiscard]] rpl::producer<TextWithEntities> CollectiblesPathText() {
 	return rpl::single(
 		rpl::empty
@@ -878,7 +870,7 @@ void MoveToWalletBox(
 		-> PaintRoundImageCallback override {
 			const auto toWallet = _toWallet;
 			return [=](
-					Painter &p,
+					QPainter &p,
 					int x,
 					int y,
 					int outerWidth,
@@ -1088,7 +1080,11 @@ void TransferGift(
 			const MTPUpdates *updates) {
 		if (result == Payments::CheckoutResult::Free) {
 			Assert(!skipPaymentForm);
-			TransferGift(window, to, gift, savedId, done, true);
+			if (const auto strong = weak.get()) {
+				TransferGift(strong, to, gift, savedId, done, true);
+			} else {
+				done(Payments::CheckoutResult::Cancelled);
+			}
 			return;
 		}
 		done(result);
@@ -1217,6 +1213,7 @@ void BuyResaleGift(
 			purchase.recipient->owner().notifyGiftUpdate({
 				.slug = purchase.slug,
 				.action = Data::GiftUpdate::Action::ResaleChange,
+				.offSale = true,
 			});
 			Ui::ShowResaleGiftBoughtToast(
 				show,
@@ -1431,7 +1428,7 @@ object_ptr<Ui::GenericBox> MakeResaleGiftPriceChangeBox(
 }
 
 void PaintGiftMoveUserpic(
-		Painter &p,
+		QPainter &p,
 		int x,
 		int y,
 		int outerWidth,
@@ -1444,7 +1441,7 @@ void PaintGiftMoveUserpic(
 		{ 0., st::historyPeerSavedMessagesBg->c },
 		{ 1., st::historyPeerSavedMessagesBg2->c }
 	});
-	PainterHighQualityEnabler hq(p);
+	auto hq = PainterHighQualityEnabler(p);
 	p.setBrush(bg);
 	p.setPen(Qt::NoPen);
 	p.drawEllipse(x, y, size, size);
@@ -1542,6 +1539,15 @@ TextWithEntities WalletCollectiblesPath() {
 		tr::marked);
 }
 
+bool ListedGift(
+		const Gram::NftItem &item,
+		const std::shared_ptr<Data::UniqueGift> &gift) {
+	return Wallet::UniqueGiftMatchesAddress(gift, item.address)
+		|| (item.kind == Gram::NftKind::TelegramGift
+			&& !item.key.isEmpty()
+			&& !item.key.compare(gift->slug, Qt::CaseInsensitive));
+}
+
 void RequestWithGiftPassword(
 		not_null<Window::SessionController*> window,
 		not_null<Ui::BoxContent*> confirmation,
@@ -1582,6 +1588,7 @@ void ShowTransferToBox(
 			}
 			state->sent = true;
 			const auto weak = base::make_weak(box);
+			const auto weakController = base::make_weak(controller);
 			const auto done = [=](Payments::CheckoutResult result) {
 				if (result == Payments::CheckoutResult::Cancelled) {
 					closeParentBox();
@@ -1592,7 +1599,9 @@ void ShowTransferToBox(
 					state->sent = false;
 				} else {
 					if (savedId.isUser()) {
-						controller->showPeerHistory(peer);
+						if (const auto strong = weakController.get()) {
+							strong->showPeerHistory(peer);
+						}
 					}
 					closeParentBox();
 					if (const auto strong = weak.get()) {

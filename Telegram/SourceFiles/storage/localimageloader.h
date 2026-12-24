@@ -7,8 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
-#include "base/variant.h"
 #include "api/api_common.h"
+#include "base/variant.h"
 
 #include <memory>
 
@@ -298,6 +298,7 @@ public:
 
 	struct ProcessArgs {
 		bool generateGoodThumbnail = true;
+		bool allowVideoTranscode = true;
 	};
 	void process(ProcessArgs &&args);
 
@@ -339,6 +340,7 @@ private:
 	QByteArray _content;
 	std::unique_ptr<FileLoadTask> _videoCover;
 	std::unique_ptr<Ui::PreparedFileInformation> _information;
+	std::vector<MTPInputDocument> _attachedStickers;
 	crl::time _duration = 0;
 	VoiceWaveform _waveform;
 	SendMediaType _type;
@@ -346,6 +348,7 @@ private:
 	TextWithTags _caption;
 	bool _spoiler = false;
 	bool _forceFile = false;
+	bool _invalidVoiceFile = false;
 	bool _sendLargePhotos = false;
 	std::shared_ptr<Media::Encode::Job> _animationJob;
 	bool _animationAsGif = true;

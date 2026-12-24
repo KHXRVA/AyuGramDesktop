@@ -23,22 +23,23 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "history/view/media/history_view_sticker_player.h"
-#include "lang/lang_keys.h"
 #include "info/channel_statistics/earn/earn_icons.h"
+#include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "overview/overview_checkbox.h"
 #include "settings/settings_credits_graphics.h"
+#include "ui/effects/premium_graphics.h"
 #include "ui/layers/generic_box.h"
 #include "ui/text/format_values.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/buttons.h"
 #include "ui/dynamic_image.h"
 #include "ui/dynamic_thumbnails.h"
-#include "ui/effects/premium_graphics.h"
 #include "ui/painter.h"
 #include "ui/power_saving.h"
 #include "ui/top_background_gradient.h"
 #include "window/window_session_controller.h"
+
 #include "styles/style_chat.h"
 #include "styles/style_credits.h"
 #include "styles/style_layers.h"
@@ -225,7 +226,8 @@ rpl::producer<std::vector<GiftTypeStars>> GiftsStars(
 			i = Map.emplace(session, Session()).first;
 			session->lifetime().add([=] { Map.remove(session); });
 		}
-		if (!i->second.last.empty()) {
+		const auto hadLast = !i->second.last.empty();
+		if (hadLast) {
 			consumer.put_next(filtered(i->second.last));
 		}
 
@@ -252,7 +254,7 @@ rpl::producer<std::vector<GiftTypeStars>> GiftsStars(
 			});
 
 			auto &map = Map[session];
-			if (map.last != list || list.empty()) {
+			if (!hadLast || map.last != list || list.empty()) {
 				map.last = list;
 				consumer.put_next(filtered(std::move(list)));
 			}

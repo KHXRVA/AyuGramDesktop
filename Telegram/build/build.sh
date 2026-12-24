@@ -293,6 +293,7 @@ if [ "$BuildTarget" == "linux" ]; then
 
   echo "Stripping the executable.."
   "$FullScriptPath/minidebug.sh" "$ReleasePath/$BinaryName"
+  strip -s "$ReleasePath/Updater"
   echo "Done!"
 
   echo "Preparing version $AppVersionStrFull, executing Packer.."
@@ -424,6 +425,9 @@ if [ "$BuildTarget" == "mac" ] || [ "$BuildTarget" == "macstore" ]; then
       fi
       if [ ! -f "$ReleasePath/$BundleName/Contents/XPCServices/TelegramWidgetHelper.xpc/Contents/MacOS/TelegramWidgetHelper" ]; then
         Error "TelegramWidgetHelper.xpc not found!"
+      fi
+      if [ ! -f "$ReleasePath/$BundleName/Contents/XPCServices/TelegramCodeHighlighter.xpc/Contents/MacOS/TelegramWidgetHelper" ]; then
+        Error "TelegramCodeHighlighter.xpc not found!"
       fi
     fi
 

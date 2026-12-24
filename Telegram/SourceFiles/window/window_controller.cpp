@@ -8,36 +8,37 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 
 #include "api/api_updates.h"
+#include "apiwrap.h" // ApiWrap::acceptTerms.
+#include "chat_helpers/emoji_sets_manager.h"
 #include "core/application.h"
 #include "core/click_handler_types.h"
+#include "data/components/promo_suggestions.h"
+#include "data/data_thread.h"
 #include "export/export_manager.h"
-#include "ui/platform/ui_platform_window.h"
-#include "platform/platform_window_title.h"
+#include "intro/intro_widget.h"
+#include "lang/lang_hardcoded.h"
+#include "lang/lang_keys.h"
 #include "main/main_account.h"
+#include "main/main_app_config.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
-#include "main/main_app_config.h"
 #include "media/view/media_view_open_common.h"
-#include "lang/lang_hardcoded.h"
-#include "lang/lang_keys.h"
-#include "intro/intro_widget.h"
 #include "mtproto/mtproto_config.h"
+#include "platform/platform_window_title.h"
+#include "settings/settings_common.h"
 #include "storage/storage_account.h"
+#include "ui/boxes/confirm_box.h"
+#include "ui/platform/ui_platform_window.h"
 #include "ui/toast/toast.h"
 #include "ui/emoji_config.h"
-#include "chat_helpers/emoji_sets_manager.h"
+#include "wallet/wallet_panel.h"
+#include "wallet/wallet_session.h"
+#include "window/themes/window_theme_editor.h"
 #include "window/window_columns.h"
 #include "window/window_logout_box.h"
 #include "window/window_session_controller.h"
-#include "window/themes/window_theme_editor.h"
-#include "ui/boxes/confirm_box.h"
-#include "data/components/promo_suggestions.h"
-#include "data/data_thread.h"
-#include "settings/settings_common.h"
-#include "wallet/wallet_panel.h"
-#include "wallet/wallet_session.h"
-#include "apiwrap.h" // ApiWrap::acceptTerms.
+
 #include "styles/style_layers.h"
 
 #include <QtGui/QWindow>
@@ -110,10 +111,13 @@ Show::operator bool() const {
 Controller::Controller() : Controller(CreateArgs{ nullptr }) {
 }
 
-Controller::Controller(SeparateId id, MsgId showAtMsgId)
+Controller::Controller(
+	SeparateId id,
+	MsgId showAtMsgId,
+	const MessageHighlightId &highlight)
 : Controller(CreateArgs{ id }) {
 	if (id) {
-		showAccount(id.account, showAtMsgId);
+		showAccount(id.account, showAtMsgId, highlight);
 	}
 }
 
@@ -150,12 +154,13 @@ Main::Account &Controller::account() const {
 }
 
 void Controller::showAccount(not_null<Main::Account*> account) {
-	showAccount(account, ShowAtUnreadMsgId);
+	showAccount(account, ShowAtUnreadMsgId, {});
 }
 
 void Controller::showAccount(
 		not_null<Main::Account*> account,
-		MsgId singlePeerShowAtMsgId) {
+		MsgId singlePeerShowAtMsgId,
+		const MessageHighlightId &highlight) {
 	Expects(isPrimary() || _id.account == account);
 
 	const auto prevAccount = _id.account;
@@ -197,7 +202,10 @@ void Controller::showAccount(
 		_widget.updateWindowIcon();
 		if (session) {
 			setupSideBar();
-			setupMain(singlePeerShowAtMsgId, std::move(oldContentCache));
+			setupMain(
+				singlePeerShowAtMsgId,
+				highlight,
+				std::move(oldContentCache));
 
 			session->updates().isIdleValue(
 			) | rpl::filter([=](bool idle) {
@@ -231,6 +239,7 @@ void Controller::showAccount(
 			setupIntro(
 				accountBeforeIntro.get(),
 				std::move(oldContentCache));
+			_widget.updateTitle();
 			_widget.updateGlobalMenu();
 		}
 
@@ -426,10 +435,14 @@ void Controller::setupIntro(
 
 void Controller::setupMain(
 		MsgId singlePeerShowAtMsgId,
+		const MessageHighlightId &highlight,
 		QPixmap oldContentCache) {
 	Expects(_sessionController != nullptr);
 
-	_widget.setupMain(singlePeerShowAtMsgId, std::move(oldContentCache));
+	_widget.setupMain(
+		singlePeerShowAtMsgId,
+		highlight,
+		std::move(oldContentCache));
 
 	if (const auto id = Ui::Emoji::NeedToSwitchBackToId()) {
 		Ui::Emoji::LoadAndSwitchTo(&_sessionController->session(), id);

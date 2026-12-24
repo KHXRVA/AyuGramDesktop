@@ -5,8 +5,6 @@ the official desktop application for the Telegram messaging service.
 For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
-#include "dialogs/suggestions/suggestion.h"
-
 #include "api/api_authorizations.h"
 #include "apiwrap.h"
 #include "boxes/unconfirmed_auth_denied_box.h"
@@ -14,13 +12,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/business/data_business_chatbots.h"
 #include "data/data_authorization.h"
 #include "data/data_session.h"
+#include "dialogs/suggestions/suggestion.h"
 #include "dialogs/ui/dialogs_top_bar_suggestion_content.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "settings/business/settings_chatbots.h"
 #include "settings/sections/settings_active_sessions.h"
 #include "ui/layers/generic_box.h"
-#include "ui/text/text_utilities.h"
 #include "ui/toast/toast.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
@@ -46,30 +44,24 @@ namespace {
 	return QString();
 }
 
-bool OpenAuthSettings(
-		not_null<Main::Session*> session,
-		Fn<not_null<Window::SessionController*>()> findController,
+void OpenAuthSettings(
+		not_null<Window::SessionController*> controller,
 		ClickHandlerPtr handler) {
-	if (const auto controller = findController()) {
-		const auto url = dynamic_cast<UrlClickHandler*>(handler.get());
-		const auto chatbots = url
-			&& url->originalUrl() == u"internal:chatbots"_q;
-		if (chatbots) {
-			session->data().chatbots().preload();
-		} else {
-			session->api().authorizations().reload();
-		}
-		controller->showSettings(chatbots
-			? Settings::ChatbotsId()
-			: Settings::SessionsId());
-		return false;
+	const auto url = dynamic_cast<UrlClickHandler*>(handler.get());
+	const auto chatbots = url
+		&& url->originalUrl() == u"internal:chatbots"_q;
+	if (chatbots) {
+		controller->session().data().chatbots().preload();
+	} else {
+		controller->session().api().authorizations().reload();
 	}
-	return true;
+	controller->showSettings(chatbots
+		? Settings::ChatbotsId()
+		: Settings::SessionsId());
 }
 
 void ShowAuthToast(
 		not_null<Ui::RpWidget*> parent,
-		not_null<Main::Session*> session,
 		Fn<not_null<Window::SessionController*>()> findController,
 		const std::vector<Data::UnreviewedAuth> &list,
 		bool confirmed,
@@ -107,10 +99,14 @@ void ShowAuthToast(
 			text.append(u"\n\n"_q).append(
 				tr::lng_unconfirmed_auth_review_failed(tr::now));
 		}
+		const auto weak = base::make_weak(findController());
 		auto filter = [=](
 				ClickHandlerPtr handler,
 				Qt::MouseButton button) {
-			return OpenAuthSettings(session, findController, handler);
+			if (const auto controller = weak.get()) {
+				OpenAuthSettings(controller, handler);
+			}
+			return false;
 		};
 		Ui::Toast::Show(parent->window(), Ui::Toast::Config{
 			.title = ((bot || mixed) && list.size() > 1)
@@ -184,7 +180,6 @@ void ShowReviewResult(
 	if (!success.empty()) {
 		ShowAuthToast(
 			parent,
-			session,
 			findController,
 			success,
 			confirmed,

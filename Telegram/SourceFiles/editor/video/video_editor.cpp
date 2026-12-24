@@ -9,24 +9,24 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/event_filter.h"
 #include "base/timer.h"
-#include "api/api_stories.h"
-#include "editor/editor_caption_bar.h"
-#include "editor/editor_crop.h"
 #include "editor/video/video_quality_slider.h"
 #include "editor/video/video_scrub_frames.h"
 #include "editor/video/video_segment_player.h"
 #include "editor/video/video_timeline.h"
 #include "editor/video/video_timeline_seeker.h"
+#include "editor/editor_caption_bar.h"
+#include "editor/editor_crop.h"
 #include "lang/lang_keys.h"
 #include "media/view/media_view_pip.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/layers/layer_widget.h"
+#include "ui/text/format_values.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/tooltip.h"
 #include "ui/painter.h"
-#include "ui/text/format_values.h"
 #include "ui/ui_utility.h"
+
 #include "styles/style_editor.h"
 #include "styles/style_media_view.h"
 
@@ -787,6 +787,7 @@ void VideoEditor::refreshCoverPreview() {
 		* 2;
 	auto mods = VideoModifications{
 		.geometry = _geometry,
+		.till = CutTill(_timeline->till(), _duration),
 		.cover = _cover,
 	};
 	mods.geometry.crop = _crop->saveCropRect();

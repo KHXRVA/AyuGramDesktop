@@ -8,9 +8,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 using "ui/basic.style";
 using "ui/widgets/widgets.style";
 using "boxes/boxes.style";
+using "api/api_chat_invite.style";
 
 StealthBoxStyle {
 	box: Box;
+	dark: bool;
 	buttonLabel: FlatLabel;
 	lockIcon: icon;
 	boxClose: IconButton;
@@ -46,7 +48,20 @@ storiesDiscardPromptAttention: RoundButton(attentionBoxButton) {
 	}
 }
 
+storiesLinkUserpic: UserpicButton(defaultUserpicButton) {
+	size: size(confirmInvitePhotoSize, confirmInvitePhotoSize);
+	photoSize: confirmInvitePhotoSize;
+}
+storiesLinkTitle: FlatLabel(confirmInviteTitle) {
+	minWidth: 256px;
+	maxHeight: 0px;
+}
+storiesLinkAbout: FlatLabel(confirmInviteAbout) {
+	minWidth: 256px;
+}
+
 storiesStealthStyleDefault: StealthBoxStyle {
+	dark: false;
 	box: Box(defaultBox) {
 		buttonPadding: margins(10px, 10px, 10px, 10px);
 		buttonHeight: 42px;
