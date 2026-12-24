@@ -46,6 +46,7 @@ private:
 	Fn<void()> _repaint;
 	std::unique_ptr<::Media::Streaming::Instance> _streamed;
 	PhotoData *_streamedPhoto = nullptr;
+	std::array<QImage, 4> _roundingCorners;
 	QImage _ellipseMask;
 	QImage _monoforumMask;
 	PeerData *_peer = nullptr;
