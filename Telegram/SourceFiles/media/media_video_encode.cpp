@@ -244,7 +244,7 @@ struct ColorDescription {
 		}
 		return !error;
 	};
-	const auto bitrate = encoder->bit_rate;
+	const auto bitrate = int64(encoder->bit_rate);
 	encoder->max_b_frames = 0;
 	encoder->rc_max_rate = bitrate + bitrate / 2;
 	encoder->rc_buffer_size = int(std::min(

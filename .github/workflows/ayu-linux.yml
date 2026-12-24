@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - 'ci-**'
+      - 'linux-ci-**'
 
 permissions:
   contents: read
