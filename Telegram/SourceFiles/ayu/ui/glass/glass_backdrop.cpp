@@ -77,7 +77,9 @@ void Backdrop::invalidate() {
 
 void Backdrop::updatePanels() {
 	_panels.erase(
-		ranges::remove(_panels, nullptr, &QPointer<QWidget>::data),
+		ranges::remove_if(_panels, [](const QPointer<QWidget> &panel) {
+			return panel.isNull();
+		}),
 		end(_panels));
 	for (const auto &panel : _panels) {
 		panel->update();
@@ -142,11 +144,11 @@ void Backdrop::prepare() {
 }
 
 QBrush Backdrop::brush(not_null<QWidget*> widget) {
-	if (!ranges::contains(
-			_panels,
-			widget.get(),
-			&QPointer<QWidget>::data)) {
-		_panels.push_back(widget.get());
+	const auto known = [&](const QPointer<QWidget> &panel) {
+		return (panel.data() == widget.get());
+	};
+	if (!ranges::any_of(_panels, known)) {
+		_panels.push_back(QPointer<QWidget>(widget.get()));
 	}
 	prepare();
 	if (_pixmap.isNull()) {
