@@ -100,7 +100,7 @@ def pack(root, source, folder, number, revision, destination, name):
     base = "td-update-%s-x64-%s" % ("win" if WINDOWS else "linux", number)
     if revision:
         base += "-r%d" % revision
-    os.replace(os.path.join(folder, base), os.path.join(destination, name))
+    shutil.move(os.path.join(folder, base), os.path.join(destination, name))
 
 
 def main():
