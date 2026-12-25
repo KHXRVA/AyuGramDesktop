@@ -75,12 +75,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QWindow>
 
 // AyuGram includes
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_settings.h"
 #include "boxes/peers/edit_participants_box.h"
 #include "data/data_chat_filters.h"
 #include "history/admin_log/history_admin_log_section.h"
 #include "styles/style_ayu_styles.h"
 #include "styles/style_ayu_icons.h"
+#include "window/section_widget.h"
 
 
 namespace HistoryView {
@@ -129,10 +131,10 @@ TopBarWidget::TopBarWidget(
 , _controller(controller)
 , _primaryWindow(controller->isPrimary())
 , _clear(this, tr::lng_selected_clear(), st::topBarClearButton)
-, _forward(this, tr::lng_selected_forward(), st::defaultActiveButton)
-, _sendNow(this, tr::lng_selected_send_now(), st::defaultActiveButton)
-, _delete(this, tr::lng_selected_delete(), st::defaultActiveButton)
-, _messageShot(this, tr::ayu_MessageShotTopBarText(), st::defaultActiveButton)
+, _forward(this, tr::lng_selected_forward(), st::defaultLightButton)
+, _sendNow(this, tr::lng_selected_send_now(), st::defaultLightButton)
+, _delete(this, tr::lng_selected_delete(), st::defaultLightButton)
+, _messageShot(this, tr::ayu_MessageShotTopBarText(), st::defaultLightButton)
 , _back(this, st::historyTopBarBack)
 , _cancelChoose(this, st::topBarCloseChoose)
 , _call(this, st::topBarCall)
@@ -559,7 +561,13 @@ bool TopBarWidget::eventFilter(QObject *obj, QEvent *e) {
 }
 
 int TopBarWidget::resizeGetHeight(int newWidth) {
-	return st::topBarHeight;
+	return st::topBarHeight + 2 * pillSkip();
+}
+
+int TopBarWidget::pillSkip() const {
+	return (_activeChat.section == Section::ChatsList)
+		? 0
+		: st::webLookPill;
 }
 
 void TopBarWidget::paintEvent(QPaintEvent *e) {
@@ -567,6 +575,14 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 		return;
 	}
 	updateConnectingState();
+	const auto pill = pillSkip();
+	if (pill) {
+		Window::SectionWidget::PaintBackground(
+			_controller,
+			_controller->currentChatTheme(),
+			this,
+			e->rect());
+	}
 	auto p = QPainter(this);
 
 	const auto selectedButtonsTop = countSelectedButtonsTop(
@@ -576,9 +592,22 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 		: -st::topBarHeight;
 	const auto slidingTop = std::max(selectedButtonsTop, searchFieldTop);
 
-	p.fillRect(QRect(0, 0, width(), st::topBarHeight), st::topBarBg);
+	if (pill) {
+		AyuGlass::FillRounded(
+			p,
+			this,
+			QRect(pill, pill, width() - 2 * pill, st::topBarHeight),
+			st::topBarHeight / 2.,
+			st::topBarBg->c);
+	} else {
+		AyuGlass::Fill(
+			p,
+			this,
+			QRect(0, 0, width(), st::topBarHeight),
+			st::topBarBg->c);
+	}
 	if (slidingTop < 0) {
-		p.translate(0, slidingTop + st::topBarHeight);
+		p.translate(0, slidingTop + st::topBarHeight + pill);
 		paintTopBar(p);
 	}
 }
@@ -883,7 +912,7 @@ void TopBarWidget::paintStatus(
 
 QRect TopBarWidget::getMembersShowAreaGeometry() const {
 	int membersTextLeft = _leftTaken;
-	int membersTextTop = st::topBarHeight - st::topBarArrowPadding.bottom() - st::dialogsTextFont->height;
+	int membersTextTop = pillSkip() + st::topBarHeight - st::topBarArrowPadding.bottom() - st::dialogsTextFont->height;
 	int membersTextWidth = _titlePeerText.maxWidth();
 	int membersTextHeight = st::topBarHeight - membersTextTop;
 
@@ -892,7 +921,7 @@ QRect TopBarWidget::getMembersShowAreaGeometry() const {
 
 void TopBarWidget::mousePressEvent(QMouseEvent *e) {
 	const auto handleClick = (e->button() == Qt::LeftButton)
-		&& (e->pos().y() < st::topBarHeight)
+		&& (e->pos().y() < st::topBarHeight + pillSkip())
 		&& !showSelectedState()
 		&& !_chooseForReportReason;
 	if (handleClick) {
@@ -1069,7 +1098,7 @@ void TopBarWidget::handleEmojiInteractionSeen(const QString &emoticon) {
 				const auto skip = st::topBarArrowPadding.bottom();
 				update(
 					_leftTaken,
-					st::topBarHeight - skip - st::dialogsTextFont->height,
+					pillSkip() + st::topBarHeight - skip - st::dialogsTextFont->height,
 					seen->animation.width(),
 					st::dialogsTextFont->height);
 			}
@@ -1221,17 +1250,20 @@ void TopBarWidget::updateControlsGeometry() {
 	auto searchFieldTop = _searchField
 		? countSelectedButtonsTop(_searchShown.value(_searchMode ? 1. : 0.))
 		: -st::topBarHeight;
+	const auto pill = pillSkip();
 	const auto otherButtonsTop = std::max(selectedButtonsTop, searchFieldTop)
-		+ st::topBarHeight;
-	const auto backButtonTop = selectedButtonsTop + st::topBarHeight;
-	auto buttonsLeft = st::topBarActionSkip
+		+ st::topBarHeight
+		+ pill;
+	const auto backButtonTop = selectedButtonsTop + st::topBarHeight + pill;
+	auto buttonsLeft = pill
+		+ st::topBarActionSkip
 		+ (_controller->adaptive().isOneColumn() ? 0 : st::lineWidth);
 	auto buttonsWidth = (_forward->isHidden() ? 0 : _forward->contentWidth())
 		+ (_sendNow->isHidden() ? 0 : _sendNow->contentWidth())
 		+ (_delete->isHidden() ? 0 : _delete->contentWidth())
 		+ (_messageShot->isHidden() ? 0 : _messageShot->contentWidth())
 		+ _clear->width();
-	buttonsWidth += buttonsLeft + st::topBarActionSkip * 3;
+	buttonsWidth += buttonsLeft + pill + st::topBarActionSkip * 3;
 
 	auto widthLeft = std::min(
 		width() - buttonsWidth,
@@ -1291,17 +1323,17 @@ void TopBarWidget::updateControlsGeometry() {
 			button->setCornerRadii(left, right, left, right);
 		}
 	}
-	_clear->moveToRight(st::topBarActionSkip, selectedButtonsTop);
+	_clear->moveToRight(pill + st::topBarActionSkip, selectedButtonsTop);
 
 	if (!_cancelChoose->isHidden()) {
-		_leftTaken = 0;
+		_leftTaken = pill;
 		_cancelChoose->moveToLeft(_leftTaken, otherButtonsTop);
 		_leftTaken += _cancelChoose->width();
 	} else if (_back->isHidden()) {
-		_leftTaken = st::topBarArrowPadding.right();
+		_leftTaken = pill + st::topBarArrowPadding.right();
 	} else {
 		_leftTaken = anim::interpolate(
-			0,
+			pill,
 			(_narrowWidth - _back->width()) / 2,
 			_narrowRatio);
 		_back->moveToLeft(_leftTaken, backButtonTop);
@@ -1325,11 +1357,12 @@ void TopBarWidget::updateControlsGeometry() {
 
 	if (_searchField) {
 		const auto fieldLeft = _back->isHidden()
-			? st::topBarArrowPadding.right()
+			? (pill + st::topBarArrowPadding.right())
 			: _leftTaken;
 		const auto fieldTop = searchFieldTop
 			+ (height() - _searchField->height()) / 2;
-		const auto fieldRight = st::dialogsFilterSkip
+		const auto fieldRight = pill
+			+ st::dialogsFilterSkip
 			+ st::dialogsFilterPadding.x();
 		const auto fieldWidth = width() - fieldLeft - fieldRight;
 		_searchField->setGeometryToLeft(
@@ -1352,7 +1385,7 @@ void TopBarWidget::updateControlsGeometry() {
 		updateSearchJumpToDateVisibility();
 	}
 
-	_rightTaken = 0;
+	_rightTaken = pill;
 	if (rootChatsListBar() && _activeChat.key.folder()) {
 		const auto &toggle = st::topBarMenuToggle;
 		const auto narrowLeft = (_narrowWidth - toggle.icon.width()) / 2
@@ -1786,7 +1819,8 @@ void TopBarWidget::updateChooseFromUserGeometry() {
 	if (!_searchField || !_searchCancel || !_chooseFromUser) {
 		return;
 	}
-	const auto fieldRight = st::dialogsFilterSkip
+	const auto fieldRight = pillSkip()
+		+ st::dialogsFilterSkip
 		+ st::dialogsFilterPadding.x();
 	const auto cancelLeft = width() - fieldRight - _searchCancel->width();
 	const auto reserved = _jumpToDate

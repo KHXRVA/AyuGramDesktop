@@ -191,6 +191,7 @@ EmojiButton {
 SendButton {
 	sendIconPosition: point;
 	sendIconFillPadding: pixels;
+	recordBg: color;
 	inner: IconButton;
 	stars: RoundButton;
 	recordSize: size;
@@ -1340,6 +1341,7 @@ historyQuoteStyle: QuoteStyle(defaultQuoteStyle) {
 	radius: 5px;
 }
 historyTextStyle: TextStyle(defaultTextStyle) {
+	font: font(14px);
 	blockquote: QuoteStyle(historyQuoteStyle) {
 		padding: margins(10px, 2px, 20px, 2px);
 		icon: icon{{ "chat/mini_quote", windowFg }};
@@ -1469,6 +1471,9 @@ historyAttachEmoji: EmojiButton {
 	bg: historyComposeAreaBg;
 	lineFg: historyEmojiCircleFg;
 	lineFgOver: historyEmojiCircleFgOver;
+}
+webLookAttachEmoji: EmojiButton(historyAttachEmoji) {
+	bg: transparent;
 }
 boxAttachEmoji: EmojiButton(historyAttachEmoji) {
 	bg: transparent;
@@ -1667,6 +1672,16 @@ historySend: SendButton {
 	stopSize: size(14px, 14px);
 	stopRadius: 3px;
 }
+webLookSend: SendButton(historySend) {
+	sendIconPosition: point(10px, 11px);
+	sendIconFillPadding: 8px;
+	recordBg: historyComposeAreaBg;
+	inner: IconButton(historyAttach) {
+		icon: icon {{ "chat/input_send_round", windowFgActive }};
+		iconOver: icon {{ "chat/input_send_round", windowFgActive }};
+	}
+	sendIconFg: windowFgActive;
+}
 historyAiComposeButton: IconButton(historyAttach) {
 	width: 28px;
 	height: 28px;
@@ -1802,6 +1817,21 @@ defaultComposeControls: ComposeControls {
 	boxField: defaultInputField;
 	restrictionLabel: defaultRestrictionLabel;
 	chooseSendAs: defaultChooseSendAs;
+}
+webLookRecordBar: RecordBar(defaultRecordBar) {
+	radius: 24px;
+}
+webLookComposeButton: FlatButton(historyComposeButton) {
+	radius: 23px;
+}
+webLookUnblock: FlatButton(historyUnblock) {
+	radius: 23px;
+}
+webLookComposeControls: ComposeControls(defaultComposeControls) {
+	radius: 24px;
+	send: webLookSend;
+	emoji: webLookAttachEmoji;
+	record: webLookRecordBar;
 }
 
 moreChatsBarHeight: 48px;

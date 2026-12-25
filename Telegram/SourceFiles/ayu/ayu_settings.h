@@ -406,6 +406,9 @@ public:
 	[[nodiscard]] bool hideNews() const { return _hideNews.current(); }
 	[[nodiscard]] bool hideDictation() const { return _hideDictation.current(); }
 	[[nodiscard]] bool hideStoriesMusic() const { return _hideStoriesMusic.current(); }
+	[[nodiscard]] bool chatCentered() const { return _chatCentered.current(); }
+	[[nodiscard]] bool glassPanels() const { return _glassPanels.current(); }
+	[[nodiscard]] int glassOpacity() const { return _glassOpacity.current(); }
 	[[nodiscard]] const QString &customAppName() const { return _customAppName.current(); }
 	[[nodiscard]] QString effectiveAppName() const;
 	[[nodiscard]] QString effectiveAppNameFull() const;
@@ -436,6 +439,9 @@ public:
 	void setHideNews(bool val);
 	void setHideDictation(bool val);
 	void setHideStoriesMusic(bool val);
+	void setChatCentered(bool val);
+	void setGlassPanels(bool val);
+	void setGlassOpacity(int val);
 	void setCustomAppName(const QString &val);
 	void setRoundVideoSize(int val);
 	void setPinnedReactionsInChats(bool val);
@@ -453,6 +459,10 @@ public:
 	[[nodiscard]] rpl::producer<bool> hideDictationChanges() const { return _hideDictation.changes(); }
 	[[nodiscard]] rpl::producer<bool> hideStoriesMusicValue() const { return _hideStoriesMusic.value(); }
 	[[nodiscard]] rpl::producer<bool> hideStoriesMusicChanges() const { return _hideStoriesMusic.changes(); }
+	[[nodiscard]] rpl::producer<bool> chatCenteredValue() const { return _chatCentered.value(); }
+	[[nodiscard]] rpl::producer<bool> chatCenteredChanges() const { return _chatCentered.changes(); }
+	[[nodiscard]] rpl::producer<bool> glassPanelsChanges() const { return _glassPanels.changes(); }
+	[[nodiscard]] rpl::producer<int> glassOpacityChanges() const { return _glassOpacity.changes(); }
 	[[nodiscard]] rpl::producer<QString> customAppNameValue() const { return _customAppName.value(); }
 	[[nodiscard]] rpl::producer<QString> customAppNameChanges() const { return _customAppName.changes(); }
 	[[nodiscard]] rpl::producer<int> roundVideoSizeValue() const { return _roundVideoSize.value(); }
@@ -851,6 +861,9 @@ private:
 	rpl::variable<bool> _hideNews = false;
 	rpl::variable<bool> _hideDictation = false;
 	rpl::variable<bool> _hideStoriesMusic = false;
+	rpl::variable<bool> _chatCentered = false;
+	rpl::variable<bool> _glassPanels = true;
+	rpl::variable<int> _glassOpacity = 60;
 	rpl::variable<QString> _customAppName;
 	rpl::variable<int> _roundVideoSize = 100;
 	rpl::variable<bool> _pinnedReactionsInChats = false;

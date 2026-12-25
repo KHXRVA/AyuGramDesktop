@@ -17,6 +17,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/dynamic_image.h"
 #include "ui/painter.h"
 
+// AyuGram includes
+#include "ayu/ui/glass/glass_backdrop.h"
+
 #include "styles/style_dialogs.h"
 #include "styles/style_window.h"
 
@@ -128,11 +131,7 @@ void Action::resolveMinWidth() {
 void Action::paint(QPainter &p) {
 	const auto enabled = isEnabled();
 	const auto selected = isSelected();
-	if (selected && _st.itemBgOver->c.alpha() < 255) {
-		p.fillRect(0, 0, width(), _height, _st.itemBg);
-	}
-	const auto &bg = selected ? _st.itemBgOver : _st.itemBg;
-	p.fillRect(0, 0, width(), _height, bg);
+	Ui::Menu::PaintItemBackground(p, _st, QSize(width(), _height), selected);
 	if (enabled) {
 		paintRipple(p, 0, 0);
 	}
@@ -173,7 +172,7 @@ QPoint Action::prepareRippleStartPosition() const {
 }
 
 QImage Action::prepareRippleMask() const {
-	return Ui::RippleAnimation::RectMask(size());
+	return Ui::Menu::ItemRippleMask(_st, size());
 }
 
 int Action::contentHeight() const {
@@ -345,7 +344,11 @@ void ChatSearchIn::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	const auto top = QRect(0, 0, width(), st::searchedBarHeight);
 	p.fillRect(top, st::searchedBarBg);
-	p.fillRect(rect().translated(0, st::searchedBarHeight), st::dialogsBg);
+	AyuGlass::Fill(
+		p,
+		this,
+		rect().translated(0, st::searchedBarHeight),
+		st::dialogsBg->c);
 
 	p.setFont(st::searchedBarFont);
 	p.setPen(st::searchedBarFg);

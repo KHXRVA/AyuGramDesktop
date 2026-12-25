@@ -505,12 +505,19 @@ void PaintRow(
 	if (swipeTranslation) {
 		p.translate(swipeMirrored ? swipeTranslation : -swipeTranslation, 0);
 	}
-	p.fillRect(geometry, bg);
+	p.fillRect(geometry, context.currentBg);
+	const auto rounded = geometry.marginsRemoved(st::dialogsRowMargin);
+	if (context.active || context.selected) {
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(bg);
+		p.drawRoundedRect(rounded, st::dialogsRowRadius, st::dialogsRowRadius);
+	}
 	if (!(flags & Flag::TopicJumpRipple)) {
 		auto ripple = context.active
 			? st::dialogsRippleBgActive
 			: st::dialogsRippleBg;
-		row->paintRipple(p, 0, 0, context.width, &ripple->c);
+		row->paintRipple(p, rounded.x(), rounded.y(), context.width, &ripple->c);
 	}
 
 	if (flags & Flag::SavedMessages) {

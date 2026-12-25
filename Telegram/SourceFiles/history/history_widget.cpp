@@ -231,12 +231,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_info.h"
 #include "styles/style_iv.h"
 #include "styles/style_layers.h"
+#include "styles/style_ayu_styles.h"
 #include "styles/style_window.h"
 
 #include <QtGui/QWindow>
 #include <QtCore/QMimeData>
 
 // AyuGram includes
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/features/filters/filters_cache_controller.h"
 #include "ayu/utils/telegram_helpers.h"
@@ -325,7 +327,7 @@ HistoryWidget::HistoryWidget(
 , _supportAutocomplete(session().supportMode()
 	? object_ptr<Support::Autocomplete>(this, &session())
 	: nullptr)
-, _send(std::make_shared<Ui::SendButton>(this, st::historySend))
+, _send(std::make_shared<Ui::SendButton>(this, st::webLookSend))
 , _slowmodeLabelTimer([=] { updateSendButtonType(); })
 , _aiButton(Ui::CreateChild<HistoryView::Controls::ComposeAiButton>(
 	this,
@@ -342,33 +344,37 @@ HistoryWidget::HistoryWidget(
 , _unblock(
 	this,
 	tr::lng_unblock_button(tr::now, tr::upper),
-	st::historyUnblock)
+	st::webLookUnblock)
 , _botStart(
 	this,
 	tr::lng_bot_start(tr::now, tr::upper),
-	st::historyComposeButton)
+	st::webLookComposeButton)
 , _joinChannel(
 	this,
 	tr::lng_profile_join_channel(tr::now, tr::upper),
-	st::historyComposeButton)
+	st::webLookComposeButton)
 , _muteUnmute(
 	this,
 	tr::lng_channel_mute(tr::now, tr::upper),
-	st::historyComposeButton)
+	st::webLookComposeButton)
 , _discuss(this,
 	tr::ayu_ChannelBottomButtonDiscuss(tr::now).toUpper(),
-	st::historyComposeButton)
-, _reportMessages(this, QString(), st::historyComposeButton)
+	st::webLookComposeButton)
+, _reportMessages(this, QString(), st::webLookComposeButton)
 , _attachToggle(this, st::historyAttach)
-, _tabbedSelectorToggle(this, st::historyAttachEmoji)
+, _tabbedSelectorToggle(this, st::webLookAttachEmoji)
 , _botKeyboardShow(this, st::historyBotKeyboardShow)
 , _botKeyboardHide(this, st::historyBotKeyboardHide)
 , _botCommandStart(this, st::historyBotCommandStart)
 , _voiceRecordBar(std::make_unique<VoiceRecordBar>(
 	this,
-	controller->uiShow(),
-	_send,
-	st::historySendSize.height()))
+	HistoryView::Controls::VoiceRecordBarDescriptor{
+		.outerContainer = this,
+		.show = controller->uiShow(),
+		.send = _send,
+		.stOverride = &st::webLookRecordBar,
+		.recorderHeight = st::historySendSize.height(),
+	}))
 , _forwardPanel(std::make_unique<ForwardPanel>([=] { updateField(); }))
 , _field(
 	this,
@@ -1017,7 +1023,8 @@ HistoryWidget::HistoryWidget(
 		AyuSettings::getInstance().showAttachPopupChanges() | rpl::to_empty,
 		AyuSettings::getInstance().showEmojiPopupChanges() | rpl::to_empty,
 		AyuSettings::getInstance().channelBottomButtonChanges() | rpl::to_empty,
-		AyuSettings::getInstance().removeMessageTailChanges() | rpl::to_empty
+		AyuSettings::getInstance().removeMessageTailChanges() | rpl::to_empty,
+		AyuSettings::getInstance().chatCenteredChanges() | rpl::to_empty
 	) | rpl::on_next([=] {
 		refreshSendGiftToggle();
 		refreshAttachBotsMenu();
@@ -7220,10 +7227,11 @@ void HistoryWidget::mouseMoveEvent(QMouseEvent *e) {
 
 void HistoryWidget::updateOverStates(QPoint pos) {
 	const auto isReadyToForward = readyToForward();
+	const auto detailsLeft = contentLeft() + st::webLookPill;
 	const auto detailsRect = QRect(
-		0,
+		detailsLeft,
 		_field->y() - st::historySendPadding - st::historyReplyHeight,
-		width() - _fieldBarCancel->width(),
+		_fieldBarCancel->x() - detailsLeft,
 		st::historyReplyHeight);
 	const auto hasWebPage = !!_previewDrawPreview;
 	const auto inDetails = detailsRect.contains(pos)
@@ -8006,7 +8014,7 @@ void HistoryWidget::showMembersDropdown() {
 		_membersDropdown->resizeToWidth(st::membersInnerWidth);
 
 		_membersDropdown->setMaxHeight(countMembersDropdownHeightMax());
-		_membersDropdown->moveToLeft(0, _topBar->height());
+		_membersDropdown->moveToLeft(contentLeft(), _topBar->height());
 		_membersDropdown->setHiddenCallback([this] {
 			_membersDropdown.destroyDelayed();
 		});
@@ -8283,14 +8291,22 @@ void HistoryWidget::updateSendAsFileGeometry() {
 void HistoryWidget::moveFieldControls() {
 	const auto &settings = AyuSettings::getInstance();
 
+	const auto pill = st::webLookPill;
+	const auto contentLeft = this->contentLeft();
+	const auto contentWidth = this->contentWidth();
+	const auto rightSkip = contentRightSkip();
 	auto keyboardHeight = 0;
-	auto bottom = height();
+	auto bottom = height() - pill;
 	auto maxKeyboardHeight = computeMaxFieldHeight() - fieldHeight();
-	_keyboard->resizeToWidth(width(), maxKeyboardHeight);
+	_keyboard->resizeToWidth(contentWidth, maxKeyboardHeight);
 	if (_kbShown) {
 		keyboardHeight = std::min(_keyboard->height(), maxKeyboardHeight);
 		bottom -= keyboardHeight;
-		_kbScroll->setGeometryToLeft(0, bottom, width(), keyboardHeight);
+		_kbScroll->setGeometryToLeft(
+			contentLeft,
+			bottom,
+			contentWidth,
+			keyboardHeight);
 	}
 
 // (_botMenu) (_attachToggle|_replaceMedia) (_sendAs) ---- _inlineResults ------------------------------ _tabbedPanel ------ _fieldBarCancel
@@ -8298,7 +8314,7 @@ void HistoryWidget::moveFieldControls() {
 // (_botStart|_unblock|_joinChannel|_muteUnmute|_reportMessages)
 
 	auto buttonsBottom = bottom - _attachToggle->height();
-	auto left = st::historySendRight;
+	auto left = contentLeft + pill + st::historySendRight;
 	if (_botMenu) {
 		const auto skip = st::historyBotMenuSkip;
 		_botMenu->moveToLeft(left + skip, buttonsBottom + skip);
@@ -8323,9 +8339,13 @@ void HistoryWidget::moveFieldControls() {
 			left,
 			bottom - fieldHeight() - st::historySendPadding);
 	}
-	auto right = st::historySendRight;
-	_send->moveToRight(right, buttonsBottom); right += _send->width();
-	_voiceRecordBar->moveToLeft(0, bottom - _voiceRecordBar->height());
+	auto right = rightSkip + pill + st::historySendRight;
+	_send->moveToRight(right, buttonsBottom);
+	right += _send->width() + st::webLookSendGap;
+	const auto pillRight = right;
+	_voiceRecordBar->moveToLeft(
+		contentLeft + pill,
+		bottom - _voiceRecordBar->height());
 	_tabbedSelectorToggle->moveToRight(right, buttonsBottom);
 	_botKeyboardHide->moveToRight(right, buttonsBottom);
 	right += settings.showEmojiButtonInMessageField() || !_botKeyboardHide->isHidden() ? _botKeyboardHide->width() : 0;
@@ -8359,24 +8379,24 @@ void HistoryWidget::moveFieldControls() {
 	updateDiscardRichDraftGeometry();
 
 	_fieldBarCancel->moveToRight(
-		0,
+		pillRight,
 		_field->y() - st::historySendPadding - _fieldBarCancel->height());
 	if (_inlineResults) {
 		_inlineResults->moveBottom(_field->y() - st::historySendPadding);
 	}
 	if (_tabbedPanel) {
-		_tabbedPanel->moveBottomRight(buttonsBottom, width());
+		_tabbedPanel->moveBottomRight(buttonsBottom, width() - rightSkip);
 	}
 	if (_attachBotsMenu) {
 		_attachBotsMenu->moveToLeft(
-			0,
+			contentLeft,
 			buttonsBottom - _attachBotsMenu->height());
 	}
 
 	const auto fullWidthButtonRect = myrtlrect(
-		0,
+		contentLeft + pill,
 		bottom - _botStart->height(),
-		width(),
+		contentWidth - 2 * pill,
 		_botStart->height());
 	_botStart->setGeometry(fullWidthButtonRect);
 	_unblock->setGeometry(fullWidthButtonRect);
@@ -8393,7 +8413,9 @@ void HistoryWidget::updateFieldSize() {
 	const auto &settings = AyuSettings::getInstance();
 
 	const auto kbShowShown = _history && !_kbShown && _keyboard->hasMarkup();
-	auto fieldWidth = width()
+	auto fieldWidth = contentWidth()
+		- 2 * st::webLookPill
+		- st::webLookSendGap
 		- (settings.showAttachButtonInMessageField() ? _attachToggle->width() : 0)
 		- st::historySendRight
 		- _send->width()
@@ -8427,7 +8449,7 @@ void HistoryWidget::updateFieldSize() {
 	}
 
 	if (_fieldDisabled) {
-		_fieldDisabled->resize(width(), st::historySendSize.height());
+		_fieldDisabled->resize(contentWidth(), st::historySendSize.height());
 	}
 	if (_field->width() != fieldWidth) {
 		_field->resize(fieldWidth, _field->height());
@@ -9021,22 +9043,41 @@ void HistoryWidget::resizeEvent(QResizeEvent *e) {
 	updateControlsGeometry();
 }
 
+int HistoryWidget::contentWidth() const {
+	return AyuSettings::getInstance().chatCentered()
+		? std::min(width(), st::webLookChatWidth)
+		: width();
+}
+
+int HistoryWidget::contentLeft() const {
+	return (width() - contentWidth()) / 2;
+}
+
+int HistoryWidget::contentRightSkip() const {
+	return width() - contentLeft() - contentWidth();
+}
+
 void HistoryWidget::updateControlsGeometry() {
-	const auto width = this->width();
+	const auto width = contentWidth();
+	const auto left = contentLeft();
 
 	_topBar->resizeToWidth(width);
-	_topBar->moveToLeft(0, 0);
+	_topBar->moveToLeft(left, 0);
 
 	const auto tabsLeftSkip = _subsectionTabs
 		? _subsectionTabs->leftSkip()
 		: 0;
 	const auto innerWidth = width - tabsLeftSkip;
 
-	_voiceRecordBar->resizeToWidth(width);
+	_voiceRecordBar->resizeToWidth(width
+		- 2 * st::webLookPill
+		- st::historySendRight
+		- _send->width()
+		- st::webLookSendGap);
 
 	moveFieldControls();
 
-	_topBars->move(tabsLeftSkip, _topBar->bottomNoMargins()
+	_topBars->move(left + tabsLeftSkip, _topBar->bottomNoMargins()
 		+ (_subsectionTabs ? _subsectionTabs->topSkip() : 0));
 	const auto groupCallTop = 0;
 	if (_groupCallBar) {
@@ -9089,8 +9130,9 @@ void HistoryWidget::updateControlsGeometry() {
 	_topBars->resize(
 		innerWidth,
 		scrollAreaTop - _topBars->y() + st::lineWidth);
-	if (_scroll->y() != scrollAreaTop || _scroll->x() != tabsLeftSkip) {
-		_scroll->moveToLeft(tabsLeftSkip, scrollAreaTop);
+	if (_scroll->y() != scrollAreaTop
+		|| _scroll->x() != left + tabsLeftSkip) {
+		_scroll->moveToLeft(left + tabsLeftSkip, scrollAreaTop);
 		if (_autocomplete) {
 			_autocomplete->setBoundings(_scroll->geometry());
 		}
@@ -9125,7 +9167,7 @@ void HistoryWidget::updateControlsGeometry() {
 		topShadowLeft,
 		_topBar->bottomNoMargins(),
 		width - topShadowLeft - topShadowRight,
-		st::lineWidth);
+		0);
 }
 
 void HistoryWidget::itemRemoved(not_null<const HistoryItem*> item) {
@@ -9349,7 +9391,7 @@ void HistoryWidget::updateHistoryGeometry(
 		return;
 	}
 
-	const auto newScrollWidth = width()
+	const auto newScrollWidth = contentWidth()
 		- (_subsectionTabs ? _subsectionTabs->leftSkip() : 0);
 	const auto subsectionTabsTop = _topBar->bottomNoMargins();
 	auto newScrollHeight = height()
@@ -9389,10 +9431,12 @@ void HistoryWidget::updateHistoryGeometry(
 				|| isJoinChannel()
 				|| isMuteUnmute()
 				|| isReportMessages()))) {
-		newScrollHeight -= _unblock->height();
+		newScrollHeight -= _unblock->height() + st::webLookPill;
 	} else {
 		if (editingMessage() || _canSendMessages) {
-			newScrollHeight -= (fieldHeight() + 2 * st::historySendPadding);
+			newScrollHeight -= (fieldHeight()
+				+ 2 * st::historySendPadding
+				+ st::webLookPill);
 		} else if (_sendRestriction) {
 			newScrollHeight -= _sendRestriction->height();
 		}
@@ -9440,7 +9484,7 @@ void HistoryWidget::updateHistoryGeometry(
 			+ tabsBottomSkip
 			- subsectionTabsTop;
 		_subsectionTabs->setBoundingRect(
-			{ 0, subsectionTabsTop, width(), areaHeight });
+			{ contentLeft(), subsectionTabsTop, contentWidth(), areaHeight });
 	}
 	if (_firstLoadRequest) {
 		// The scroll area stays visible (and possibly focused) while the
@@ -9956,6 +10000,7 @@ int HistoryWidget::computeMaxFieldHeight() const {
 			? st::historyReplyHeight
 			: 0)
 		- (2 * st::historySendPadding)
+		- st::webLookPill
 		- st::historyReplyHeight; // at least this height for history.
 	return std::min(st::historyComposeFieldMaxHeight, available);
 }
@@ -12281,7 +12326,22 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 	}
 	const auto paused = controller()->isGifPausedAtLeastFor(
 		Window::GifPauseReason::Any);
-	p.fillRect(myrtlrect(0, backy, width(), backh), st::historyReplyBg);
+	const auto pill = contentLeft() + st::webLookPill;
+	const auto pillRight = width() - _fieldBarCancel->x() - _fieldBarCancel->width();
+	{
+		const auto radius = std::min(backh / 2, st::webLookComposeRadius);
+		AyuGlass::FillRounded(
+			p,
+			this,
+			myrtlrect(pill, backy, width() - pill - pillRight, backh),
+			radius,
+			st::historyReplyBg->c);
+	}
+	const auto width = [&] {
+		return this->width() - pill - pillRight;
+	};
+	p.translate(pill, 0);
+	const auto guard = gsl::finally([&] { p.translate(-pill, 0); });
 
 	const auto media = (!_previewDrawPreview
 			&& drawMsgText

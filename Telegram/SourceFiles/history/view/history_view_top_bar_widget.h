@@ -145,6 +145,7 @@ protected:
 	bool eventFilter(QObject *obj, QEvent *e) override;
 
 	int resizeGetHeight(int newWidth) override;
+	[[nodiscard]] int pillSkip() const;
 
 private:
 	struct EmojiInteractionSeenAnimation;

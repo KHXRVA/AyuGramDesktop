@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <rpl/range.h>
 
 // AyuGram includes
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_settings.h"
 
 
@@ -346,9 +347,13 @@ void SectionWidget::PaintBackground(
 		not_null<Ui::ChatTheme*> theme,
 		not_null<QWidget*> widget,
 		QRect clip) {
+	const auto content = controller->content();
+	const auto whole = AyuGlass::Enabled()
+		&& ((widget.get() == content) || content->isAncestorOf(widget));
 	if (const auto id = theme->background().giftId) {
-		const auto fillHeight = controller->content()->height();
-		const auto fill = QSize(widget->width(), fillHeight);
+		const auto fill = whole
+			? content->size()
+			: QSize(widget->width(), content->height());
 		const auto &state = theme->backgroundState(fill);
 		const auto make = [&] {
 			return MakeWrappedEmoji<Ui::Text::LimitedLoopsEmoji>(
@@ -366,6 +371,18 @@ void SectionWidget::PaintBackground(
 		}
 	}
 
+	if (whole) {
+		const auto offset = widget->mapTo(content.get(), QPoint());
+		auto p = QPainter(widget);
+		p.translate(-offset);
+		PaintBackground(
+			p,
+			theme,
+			content->size(),
+			clip.translated(offset),
+			controller->isGifPausedAtLeastFor(GifPauseReason::Any));
+		return;
+	}
 	PaintBackground(
 		theme,
 		widget,

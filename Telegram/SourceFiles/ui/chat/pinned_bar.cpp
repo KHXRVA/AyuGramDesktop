@@ -13,8 +13,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/shadow.h"
 #include "ui/wrap/fade_wrap.h"
+#include "ui/painter.h"
 
 #include "styles/style_chat_helpers.h"
+#include "styles/style_ayu_styles.h"
 
 #include <QtGui/QtEvents>
 
@@ -40,9 +42,21 @@ PinnedBar::PinnedBar(
 
 	_wrap.entity()->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
-		QPainter(_wrap.entity()).fillRect(clip, st::historyPinnedBg);
+		auto p = QPainter(_wrap.entity());
+		auto hq = PainterHighQualityEnabler(p);
+		const auto pill = st::webLookPill;
+		const auto rect = QRect(
+			pill,
+			0,
+			_wrap.entity()->width() - 2 * pill,
+			_wrap.entity()->height());
+		const auto radius = std::min(
+			rect.height() / 2,
+			st::webLookComposeRadius);
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::historyPinnedBg);
+		p.drawRoundedRect(rect, radius, radius);
 	}, lifetime());
-	_wrap.setAttribute(Qt::WA_OpaquePaintEvent);
 
 	if (customEmojiPausedChanges) {
 		std::move(
@@ -134,9 +148,11 @@ void PinnedBar::setRightButton(object_ptr<Ui::RpWidget> button) {
 }
 
 void PinnedBar::updateControlsGeometry(QRect wrapGeometry) {
-	_bar->widget()->resizeToWidth(wrapGeometry.width());
+	const auto skip = st::webLookPill + st::webLookPinnedSkip;
+	_bar->widget()->move(skip, 0);
+	_bar->widget()->resizeToWidth(wrapGeometry.width() - 2 * skip);
 	if (_right.button) {
-		_right.button->moveToRight(0, 0);
+		_right.button->moveToRight(skip, 0);
 	}
 }
 
@@ -150,7 +166,7 @@ void PinnedBar::updateShadowGeometry(QRect wrapGeometry) {
 		wrapGeometry.x(),
 		wrapGeometry.y() + wrapGeometry.height(),
 		wrapGeometry.width(),
-		st::lineWidth);
+		0);
 	_shadow->setGeometry(_shadowGeometryPostprocess
 		? _shadowGeometryPostprocess(regular)
 		: regular);
@@ -193,7 +209,7 @@ void PinnedBar::createControls() {
 	fillClicks(Qt::LeftButton, _barClicks);
 	fillClicks(Qt::RightButton, _barRightClicks);
 
-	_bar->widget()->move(0, 0);
+	_bar->widget()->move(st::webLookPill + st::webLookPinnedSkip, 0);
 	_bar->widget()->show();
 	_wrap.entity()->resize(
 		_wrap.entity()->width(),

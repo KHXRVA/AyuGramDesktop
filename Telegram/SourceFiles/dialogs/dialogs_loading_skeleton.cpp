@@ -18,6 +18,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/qt_object_factory.h"
 #include "ui/rp_widget.h"
 
+// AyuGram includes
+#include "ayu/ui/glass/glass_backdrop.h"
+
 #include "styles/style_dialogs.h"
 #include "styles/style_window.h"
 
@@ -206,7 +209,11 @@ void LoadingSkeleton::paintRows(QPainter &p, QRect clip, float64 progress) {
 			}
 			continue;
 		}
-		p.fillRect(0, y, width(), step, st::dialogsBg);
+		AyuGlass::Fill(
+			p,
+			this,
+			QRect(0, y, width(), step),
+			st::dialogsBg->c);
 		p.setOpacity(p.opacity() * _strength);
 		const auto photo = QRect(
 			row.padding.left(),
@@ -231,7 +238,11 @@ void LoadingSkeleton::paintRows(QPainter &p, QRect clip, float64 progress) {
 	if (paintBottom > rowsHeight) {
 		p.setOpacity(std::clamp((1. - progress) / .42, 0., 1.));
 		const auto remaining = height() - rowsHeight;
-		p.fillRect(0, rowsHeight, width(), remaining, st::dialogsBg);
+		AyuGlass::Fill(
+			p,
+			this,
+			QRect(0, rowsHeight, width(), remaining),
+			st::dialogsBg->c);
 	}
 }
 

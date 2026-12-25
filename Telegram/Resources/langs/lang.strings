@@ -10215,6 +10215,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_HideNews" = "Hide News";
 "ayu_HideDictation" = "Disable dictation";
 "ayu_HideStoriesMusic" = "Hide music in stories";
+"ayu_SettingsFoldersOnTop" = "Folders on top";
+"ayu_SettingsChatCentered" = "Chat in the center (like Web)";
+"ayu_SettingsGlassPanels" = "Liquid glass";
+"ayu_SettingsGlassOpacity" = "Panel density";
 "ayu_SettingsCustomAppName" = "Custom app name";
 "ayu_SettingsCustomAppNameHint" = "Shown in the window title and on the login screen. Leave empty for AyuGram.";
 "ayu_SettingsCustomAppNamePlaceholder" = "AyuGram";

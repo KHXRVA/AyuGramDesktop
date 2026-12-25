@@ -115,6 +115,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtWidgets/QTextEdit>
 
 // AyuGram includes
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "base/platform/base_platform_haptic.h"
@@ -681,6 +682,9 @@ Widget::Widget(
 	setupTouchChatPreview();
 
 	const auto overscrollBg = [=] {
+		if (AyuGlass::Enabled()) {
+			return QColor(0, 0, 0, 0);
+		}
 		return anim::color(
 			st::dialogsBg,
 			st::dialogsBgOver,
@@ -690,6 +694,11 @@ Widget::Widget(
 	style::PaletteChanged(
 	) | rpl::on_next([=] {
 		_scroll->setOverscrollBg(overscrollBg());
+	}, lifetime());
+	AyuSettings::getInstance().glassPanelsChanges(
+	) | rpl::on_next([=] {
+		_scroll->setOverscrollBg(overscrollBg());
+		update();
 	}, lifetime());
 
 	if (_layout != Layout::Child) {
@@ -1386,7 +1395,7 @@ void Widget::updateCommunityAddChatButton() {
 		object_ptr<Ui::RpWidget>(_innerList)));
 	const auto placeholder = _communityAddChatPlaceholder.get();
 	placeholder->paintOn([placeholder](QPainter &p) {
-		p.fillRect(placeholder->rect(), st::dialogsBg);
+		AyuGlass::Fill(p, placeholder, placeholder->rect(), st::dialogsBg->c);
 	});
 
 	raw->setParent(_scroll);
@@ -2691,7 +2700,7 @@ void Widget::startChatsFilterSlide(
 	animation->setPixmaps(std::move(wasCache), std::move(nowCache));
 	animation->setDuration(duration);
 	canvas->paintOn([=](QPainter &p) {
-		p.fillRect(canvas->rect(), st::dialogsBg);
+		AyuGlass::Fill(p, canvas, canvas->rect(), st::dialogsBg->c);
 		animation->paintContents(p);
 	});
 	canvas->show();
@@ -5221,10 +5230,15 @@ void Widget::paintEvent(QPaintEvent *e) {
 		_showAnimation->paintContents(p);
 		return;
 	}
-	const auto bg = anim::brush(
+	const auto solid = anim::color(
 		st::dialogsBg,
 		st::dialogsBgOver,
 		_childListShown.current());
+	const auto glass = AyuGlass::Enabled();
+	if (glass) {
+		AyuGlass::Fill(p, this, r, solid);
+	}
+	const auto bg = glass ? QBrush() : QBrush(solid);
 	auto above = QRect(0, 0, width(), _scroll->y());
 	if (above.intersects(r)) {
 		p.fillRect(above.intersected(r), bg);

@@ -1291,6 +1291,25 @@ void AyuSettings::setHideStoriesMusic(bool val) {
 	save();
 }
 
+void AyuSettings::setGlassPanels(bool val) {
+	if (_glassPanels.current() == val) return;
+	_glassPanels = val;
+	save();
+}
+
+void AyuSettings::setGlassOpacity(int val) {
+	val = std::clamp(val, 10, 100);
+	if (_glassOpacity.current() == val) return;
+	_glassOpacity = val;
+	save();
+}
+
+void AyuSettings::setChatCentered(bool val) {
+	if (_chatCentered.current() == val) return;
+	_chatCentered = val;
+	save();
+}
+
 void AyuSettings::setCustomAppName(const QString &val) {
 	const auto trimmed = val.trimmed().left(32);
 	if (_customAppName.current() == trimmed) return;
@@ -1497,6 +1516,9 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"hideNews", s._hideNews.current()},
 		{"hideDictation", s._hideDictation.current()},
 		{"hideStoriesMusic", s._hideStoriesMusic.current()},
+		{"chatCentered", s._chatCentered.current()},
+		{"glassPanels", s._glassPanels.current()},
+		{"glassOpacity", s._glassOpacity.current()},
 		{"customAppName", s._customAppName.current()},
 		{"roundVideoSize", s._roundVideoSize.current()},
 		{"pinnedReactionsInChats", s._pinnedReactionsInChats.current()},
@@ -1632,6 +1654,9 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._hideNews = j.value("hideNews", defaults._hideNews.current());
 	s._hideDictation = j.value("hideDictation", defaults._hideDictation.current());
 	s._hideStoriesMusic = j.value("hideStoriesMusic", defaults._hideStoriesMusic.current());
+	s._chatCentered = j.value("chatCentered", defaults._chatCentered.current());
+	s._glassPanels = j.value("glassPanels", defaults._glassPanels.current());
+	s._glassOpacity = std::clamp(j.value("glassOpacity", defaults._glassOpacity.current()), 10, 100);
 	s._customAppName = j.value("customAppName", defaults._customAppName.current());
 	s._roundVideoSize = std::clamp(j.value("roundVideoSize", defaults._roundVideoSize.current()), 100, 300);
 	s._pinnedReactionsInChats = j.value("pinnedReactionsInChats", defaults._pinnedReactionsInChats.current());

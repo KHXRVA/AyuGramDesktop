@@ -148,10 +148,7 @@ void ResolveBankCardAction::paintEvent(QPaintEvent *e) {
 
 	const auto selected = false;
 	const auto height = contentHeight();
-	if (selected && _st.itemBgOver->c.alpha() < 255) {
-		p.fillRect(0, 0, width(), height, _st.itemBg);
-	}
-	p.fillRect(0, 0, width(), height, selected ? _st.itemBgOver : _st.itemBg);
+	Ui::Menu::PaintItemBackground(p, _st, QSize(width(), height), selected);
 
 	{
 		p.setPen(selected ? _st.itemFgShortcutOver : _st.itemFgShortcut);

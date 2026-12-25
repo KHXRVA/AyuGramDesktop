@@ -151,3 +151,12 @@ ayuWidgetRunButton: RoundButton(defaultLightButton) {
 	iconOver: icon{{ "player/player_play", lightButtonFgOver }};
 	iconPosition: point(-2px, 8px);
 }
+
+webLookMargin: 12px;
+webLookGap: 12px;
+webLookRadius: 16px;
+webLookPill: 6px;
+webLookSendGap: 8px;
+webLookComposeRadius: 24px;
+webLookChatWidth: 760px;
+webLookPinnedSkip: 6px;

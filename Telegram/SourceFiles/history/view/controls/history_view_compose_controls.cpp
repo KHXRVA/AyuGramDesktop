@@ -149,6 +149,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QWindow>
 
 // AyuGram includes
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "data/data_ai_compose_tones.h"
 #include "ayu/ayu_settings.h"
 #include "history/history_item_components.h"
@@ -6304,7 +6305,12 @@ void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 				- _starsReaction->width()
 				- _st.starsSkip);
 		}
-		p.drawRoundedRect(full, _st.radius, _st.radius);
+		AyuGlass::FillRounded(
+			p,
+			_wrap.get(),
+			full,
+			_st.radius,
+			_st.bg->c);
 	} else {
 		p.fillRect(clip, _st.bg);
 	}

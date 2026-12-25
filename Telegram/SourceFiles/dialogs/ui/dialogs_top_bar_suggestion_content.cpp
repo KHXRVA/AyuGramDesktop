@@ -35,6 +35,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 #include "ui/vertical_list.h"
 
+// AyuGram includes
+#include "ayu/ui/glass/glass_backdrop.h"
+
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
 #include "styles/style_settings.h"
@@ -895,7 +898,7 @@ void MountTopBarSuggestion(MountTopBarSuggestionArgs args) {
 			object_ptr<Ui::RpWidget>(innerList)));
 		const auto raw = placeholder->get();
 		raw->paintOn([raw](QPainter &p) {
-			p.fillRect(raw->rect(), st::dialogsBg);
+			AyuGlass::Fill(p, raw, raw->rect(), st::dialogsBg->c);
 		});
 	}
 	wrap->setParent(scroll);

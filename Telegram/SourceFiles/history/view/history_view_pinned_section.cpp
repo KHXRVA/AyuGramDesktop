@@ -631,7 +631,7 @@ void PinnedWidget::updateControlsGeometry() {
 		? std::nullopt
 		: base::make_optional(_scroll->scrollTop() + takeTopDelta());
 	_topBar->resizeToWidth(contentWidth);
-	_topBarShadow->resize(contentWidth, st::lineWidth);
+	_topBarShadow->resize(contentWidth, 0);
 
 	const auto bottom = height() - _clearButton->height();
 	_clearButton->resizeToWidth(width());

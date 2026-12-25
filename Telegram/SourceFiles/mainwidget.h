@@ -9,9 +9,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/weak_ptr.h"
 #include "media/player/media_player_float.h"
+
+#include <QtGui/QPainterPath>
 #include "mtproto/sender.h"
 
 class HistoryWidget;
+
+namespace AyuGlass {
+class Backdrop;
+} // namespace AyuGlass
 class StackItem;
 class Image;
 
@@ -113,6 +119,10 @@ public:
 		QWidget *parent,
 		not_null<Window::SessionController*> controller);
 	~MainWidget();
+
+	[[nodiscard]] AyuGlass::Backdrop *glass() const {
+		return _glass.get();
+	}
 
 	[[nodiscard]] Main::Session &session() const;
 	[[nodiscard]] not_null<Window::SessionController*> controller() const;
@@ -356,6 +366,7 @@ private:
 	bool isThreeColumn() const;
 
 	const not_null<Window::SessionController*> _controller;
+	const std::unique_ptr<AyuGlass::Backdrop> _glass;
 
 	std::unique_ptr<Window::SlideAnimation> _showAnimation;
 
@@ -400,6 +411,15 @@ private:
 
 	struct SettingBackground;
 	std::unique_ptr<SettingBackground> _background;
+
+	[[nodiscard]] QColor webOuterColor() const;
+	void paintWebBackground(not_null<QWidget*> widget, QRect clip);
+	void updateWebCorners();
+	void paintWebCorners(QRect clip);
+	object_ptr<Ui::RpWidget> _webCorners = { nullptr };
+	std::vector<QRect> _webCards;
+	QPainterPath _webCornersPath;
+	QRegion _webCornersSquares;
 
 	// _changelogs depends on _data, subscribes on chats loading event.
 	const std::unique_ptr<Core::Changelogs> _changelogs;

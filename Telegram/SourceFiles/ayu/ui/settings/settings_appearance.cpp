@@ -15,6 +15,8 @@
 #include "ayu/ui/settings/ayu_builder.h"
 #include "ayu/ui/settings/settings_ayu_utils.h"
 #include "ayu/ui/settings/settings_main.h"
+#include "core/application.h"
+#include "core/core_settings.h"
 #include "inline_bots/bot_attach_web_view.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
@@ -235,6 +237,42 @@ void BuildAppearance(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 
 void BuildChatFolders(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 	builder.addSubsectionTitle(tr::ayu_ChatFoldersHeader());
+
+	ayu.addToggle({
+		.id = u"ayu/foldersOnTop"_q,
+		.title = tr::ayu_SettingsFoldersOnTop(),
+		.getter = [] { return Core::App().settings().chatFiltersHorizontal(); },
+		.setter = [](bool value) {
+			Core::App().settings().setChatFiltersHorizontal(value);
+			Core::App().saveSettingsDelayed();
+		},
+	});
+	ayu.addSettingToggle({
+		.id = u"ayu/chatCentered"_q,
+		.title = tr::ayu_SettingsChatCentered(),
+		.getter = &AyuSettings::chatCentered,
+		.setter = &AyuSettings::setChatCentered,
+	});
+	ayu.addSettingToggle({
+		.id = u"ayu/glassPanels"_q,
+		.title = tr::ayu_SettingsGlassPanels(),
+		.getter = &AyuSettings::glassPanels,
+		.setter = &AyuSettings::setGlassPanels,
+	});
+	ayu.addSlider({
+		.id = u"ayu/glassOpacity"_q,
+		.title = tr::ayu_SettingsGlassOpacity(),
+		.steps = 10,
+		.current = AyuSettings::getInstance().glassOpacity() / 10 - 1,
+		.indexToValue = [](int index) { return index; },
+		.onChanged = nullptr,
+		.onFinalChanged = [](int index) {
+			AyuSettings::getInstance().setGlassOpacity((index + 1) * 10);
+		},
+		.formatLabel = [](int index) {
+			return QString::number((index + 1) * 10) + '%';
+		},
+	});
 
 	ayu.addSettingToggle({
 		.id = u"ayu/hideNotificationCounters"_q,

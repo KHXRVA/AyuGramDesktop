@@ -166,6 +166,8 @@ set(ayugram_files
         ayu/utils/rc_manager.cpp
         ayu/utils/rc_manager.h
         ayu/ui/ayu_logo.cpp
+        ayu/ui/glass/glass_backdrop.cpp
+        ayu/ui/glass/glass_backdrop.h
         ayu/ui/ayu_logo.h
         ayu/ui/toasts.cpp
         ayu/ui/toasts.h

@@ -65,6 +65,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
+#include "styles/style_ayu_styles.h"
 
 #include <QtGui/QPainter>
 #include <QtCore/QMimeData>
@@ -176,6 +177,7 @@ ScheduledWidget::ScheduledWidget(
 , _composeControls(std::make_unique<ComposeControls>(
 	this,
 	ComposeControlsDescriptor{
+		.stOverride = &st::webLookComposeControls,
 		.show = controller->uiShow(),
 		.unavailableEmojiPasted = [=](not_null<DocumentData*> emoji) {
 			listShowPremiumToast(emoji);
@@ -1272,7 +1274,7 @@ void ScheduledWidget::resizeEvent(QResizeEvent *e) {
 	if (!width() || !height()) {
 		return;
 	}
-	_composeControls->resizeToWidth(width());
+	_composeControls->resizeToWidth(width() - 2 * st::webLookPill);
 	updateControlsGeometry();
 }
 
@@ -1283,9 +1285,9 @@ void ScheduledWidget::updateControlsGeometry() {
 		? std::nullopt
 		: base::make_optional(_scroll->scrollTop() + takeTopDelta());
 	_topBar->resizeToWidth(contentWidth);
-	_topBarShadow->resize(contentWidth, st::lineWidth);
+	_topBarShadow->resize(contentWidth, 0);
 
-	const auto bottom = height();
+	const auto bottom = height() - st::webLookPill;
 	const auto controlsHeight = _composeControls->heightCurrent();
 	const auto scrollHeight = bottom - _topBar->height() - controlsHeight;
 	const auto scrollSize = QSize(contentWidth, scrollHeight);
@@ -1301,7 +1303,7 @@ void ScheduledWidget::updateControlsGeometry() {
 		}
 		updateInnerVisibleArea();
 	}
-	_composeControls->move(0, bottom - controlsHeight);
+	_composeControls->move(st::webLookPill, bottom - controlsHeight);
 	_composeControls->setAutocompleteBoundingRect(_scroll->geometry());
 
 	_cornerButtons.updatePositions();

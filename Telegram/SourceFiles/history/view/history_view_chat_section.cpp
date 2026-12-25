@@ -130,6 +130,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
+#include "styles/style_ayu_styles.h"
 #include "styles/style_info.h"
 #include "styles/style_layers.h"
 #include "styles/style_window.h"
@@ -376,6 +377,7 @@ ChatWidget::ChatWidget(
 , _composeControls(std::make_unique<ComposeControls>(
 	this,
 	ComposeControlsDescriptor{
+		.stOverride = &st::webLookComposeControls,
 		.show = controller->uiShow(),
 		.unavailableEmojiPasted = [=](not_null<DocumentData*> emoji) {
 			listShowPremiumToast(emoji);
@@ -4864,7 +4866,7 @@ void ChatWidget::resizeEvent(QResizeEvent *e) {
 	if (!width() || !height()) {
 		return;
 	}
-	_composeControls->resizeToWidth(width());
+	_composeControls->resizeToWidth(width() - 2 * st::webLookPill);
 	recountChatWidth();
 	updateControlsGeometry();
 }
@@ -4887,7 +4889,7 @@ void ChatWidget::updateControlsGeometry() {
 		? base::make_optional(takeTopDelta() + _scrollTopDelta)
 		: 0;
 	_topBar->resizeToWidth(contentWidth);
-	_topBarShadow->resize(contentWidth, st::lineWidth);
+	_topBarShadow->resize(contentWidth, 0);
 	const auto tabsLeftSkip = _subsectionTabs
 		? _subsectionTabs->leftSkip()
 		: 0;
@@ -4941,7 +4943,7 @@ void ChatWidget::updateControlsGeometry() {
 				st::historyComposeFieldMaxHeight);
 		}
 		if (!bottomHeight) {
-			bottom -= _composeControls->heightCurrent();
+			bottom -= st::webLookPill + _composeControls->heightCurrent();
 		}
 	}
 	const auto composeTop = bottom;
@@ -4953,7 +4955,7 @@ void ChatWidget::updateControlsGeometry() {
 	const auto scrollHeight = bottom - top;
 	const auto scrollSize = QSize(innerWidth, scrollHeight);
 	// A resize may show a top bar and nest a relayout that must win.
-	_composeControls->move(0, composeTop);
+	_composeControls->move(st::webLookPill, composeTop);
 	_composeControlsTop = composeTop;
 	_scroll->move(tabsLeftSkip, top);
 	if (_scroll->size() != scrollSize) {

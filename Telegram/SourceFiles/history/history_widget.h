@@ -425,6 +425,9 @@ private:
 
 	void initTabbedSelector();
 	void initVoiceRecordBar();
+	[[nodiscard]] int contentWidth() const;
+	[[nodiscard]] int contentLeft() const;
+	[[nodiscard]] int contentRightSkip() const;
 	void refreshTabbedPanel();
 	void createTabbedPanel();
 	void setTabbedPanel(std::unique_ptr<TabbedPanel> panel);

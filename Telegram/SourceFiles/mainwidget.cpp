@@ -93,11 +93,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
 #include "styles/style_window.h"
+#include "styles/style_ayu_styles.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QMimeData>
 
 // AyuGram includes
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/features/forward/ayu_forward.h"
 
 
@@ -313,6 +315,7 @@ MainWidget::MainWidget(
 	not_null<Window::SessionController*> controller)
 : RpWidget(parent)
 , _controller(controller)
+, _glass(std::make_unique<AyuGlass::Backdrop>(this, controller))
 , _dialogsWidth(st::columnMinimalWidthLeft)
 , _thirdColumnWidth(st::columnMinimalWidthThird)
 , _dialogs(windowId().hasChatsList()
@@ -330,6 +333,18 @@ MainWidget::MainWidget(
 	if (_dialogs) {
 		setupConnectingWidget();
 	}
+
+	_webCorners.create(this);
+	_webCorners->setAttribute(Qt::WA_TransparentForMouseEvents);
+	_webCorners->paintRequest(
+	) | rpl::on_next([=](QRect clip) {
+		paintWebCorners(clip);
+	}, _webCorners->lifetime());
+	style::PaletteChanged(
+	) | rpl::on_next([=] {
+		_webCorners->update();
+	}, _webCorners->lifetime());
+	_webCorners->hide();
 
 	_history->cancelRequests(
 	) | rpl::on_next([=] {
@@ -2671,6 +2686,9 @@ void MainWidget::orderWidgets() {
 	if (_thirdColumnResizeArea) {
 		_thirdColumnResizeArea->raise();
 	}
+	if (_webCorners) {
+		_webCorners->raise();
+	}
 	if (_connecting) {
 		_connecting->raise();
 	}
@@ -2791,9 +2809,92 @@ void MainWidget::paintEvent(QPaintEvent *e) {
 	if (_background) {
 		checkChatBackground();
 	}
+	if (!isOneColumn() && !_showAnimation) {
+		paintWebBackground(this, e->rect());
+	}
 	if (_showAnimation) {
 		auto p = QPainter(this);
 		_showAnimation->paintContents(p);
+	}
+}
+
+QColor MainWidget::webOuterColor() const {
+	const auto bg = st::windowBg->c;
+	auto h = 0.;
+	auto s = 0.;
+	auto l = 0.;
+	bg.getHslF(&h, &s, &l);
+	l = (l < 0.5) ? (l * 0.5) : std::max(l - 0.1, 0.);
+	return QColor::fromHslF(std::max(h, 0.), s, l);
+}
+
+void MainWidget::paintWebBackground(not_null<QWidget*> widget, QRect clip) {
+	if (AyuGlass::Enabled()) {
+		Window::SectionWidget::PaintBackground(
+			_controller,
+			_controller->currentChatTheme(),
+			widget,
+			clip);
+		return;
+	}
+	auto p = QPainter(widget);
+	p.fillRect(clip, webOuterColor());
+}
+
+void MainWidget::updateWebCorners() {
+	if (!_webCorners) {
+		return;
+	}
+	const auto radius = st::webLookRadius;
+	auto path = QPainterPath();
+	path.setFillRule(Qt::WindingFill);
+	auto squares = QRegion();
+	if (!isOneColumn()) {
+		for (const auto &card : _webCards) {
+			if (card.isEmpty()) {
+				continue;
+			}
+			auto rounded = QPainterPath();
+			rounded.addRoundedRect(QRectF(card), radius, radius);
+			auto box = QPainterPath();
+			box.addRect(QRectF(card));
+			path = path.united(box.subtracted(rounded));
+			const auto d = radius;
+			squares += QRect(card.x(), card.y(), d, d);
+			squares += QRect(card.x() + card.width() - d, card.y(), d, d);
+			squares += QRect(card.x(), card.y() + card.height() - d, d, d);
+			squares += QRect(
+				card.x() + card.width() - d,
+				card.y() + card.height() - d,
+				d,
+				d);
+		}
+	}
+	_webCornersPath = std::move(path);
+	_webCornersSquares = std::move(squares);
+	_webCorners->setGeometry(rect());
+	_webCorners->setMask(_webCornersSquares);
+	_webCorners->setVisible(!_webCornersSquares.isEmpty());
+	_webCorners->update();
+}
+
+void MainWidget::paintWebCorners(QRect clip) {
+	const auto area = _webCornersSquares.boundingRect().intersected(clip);
+	if (area.isEmpty()) {
+		return;
+	}
+	auto p = QPainter(_webCorners.data());
+	p.setRenderHint(QPainter::Antialiasing);
+	p.setClipRegion(_webCornersSquares.intersected(clip));
+	p.setClipPath(_webCornersPath, Qt::IntersectClip);
+	if (AyuGlass::Enabled()) {
+		Window::SectionWidget::PaintBackground(
+			p,
+			_controller->currentChatTheme(),
+			size(),
+			area);
+	} else {
+		p.fillRect(area, webOuterColor());
 	}
 }
 
@@ -2965,6 +3066,7 @@ void MainWidget::updateControlsGeometry() {
 		: isOneColumn()
 		? width()
 		: 0;
+	_webCards.clear();
 	if (isOneColumn()) {
 		if (_callTopBar) {
 			_callTopBar->resizeToWidth(dialogsWidth);
@@ -2998,77 +3100,95 @@ void MainWidget::updateControlsGeometry() {
 			_contentScrollAddToY);
 		if (_hider) _hider->setGeometry(0, 0, dialogsWidth, height());
 	} else {
+		const auto margin = st::webLookMargin;
+		const auto gap = st::webLookGap;
 		auto thirdSectionWidth = _thirdSection ? _thirdColumnWidth : 0;
 		if (_thirdSection) {
 			auto thirdSectionTop = getThirdSectionTop();
-			_thirdSection->setGeometry(
-				width() - thirdSectionWidth,
-				thirdSectionTop,
-				thirdSectionWidth,
-				height() - thirdSectionTop);
+			const auto card = QRect(
+				width() - thirdSectionWidth + gap / 2,
+				thirdSectionTop + margin,
+				thirdSectionWidth - gap / 2 - margin,
+				height() - thirdSectionTop - 2 * margin);
+			_thirdSection->setGeometry(card);
+			_webCards.push_back(card);
 		}
-		const auto shadowTop = _controller->window().verticalShadowTop();
-		const auto shadowHeight = height() - shadowTop;
 		if (_dialogs) {
 			accumulate_min(
 				dialogsWidth,
 				width() - st::columnMinimalWidthMain);
-			_dialogs->setGeometryToLeft(0, 0, dialogsWidth, height());
+			const auto card = QRect(
+				margin,
+				margin,
+				dialogsWidth - margin - gap / 2,
+				height() - 2 * margin);
+			_dialogs->setGeometryToLeft(card);
+			_webCards.push_back(card);
 		}
 		if (_firstSection) {
-			_firstSection->setGeometryToLeft(0, 0, dialogsWidth, height());
+			const auto card = QRect(
+				margin,
+				margin,
+				dialogsWidth - margin - gap / 2,
+				height() - 2 * margin);
+			_firstSection->setGeometryToLeft(card);
+			if (!_dialogs) {
+				_webCards.push_back(card);
+			}
 		}
 		if (_sideShadow) {
-			_sideShadow->setGeometryToLeft(
-				dialogsWidth,
-				shadowTop,
-				st::lineWidth,
-				shadowHeight);
+			_sideShadow->setGeometryToLeft(0, 0, 0, 0);
 		}
 		if (_thirdShadow) {
-			_thirdShadow->setGeometryToLeft(
-				width() - thirdSectionWidth - st::lineWidth,
-				shadowTop,
-				st::lineWidth,
-				shadowHeight);
+			_thirdShadow->setGeometryToLeft(0, 0, 0, 0);
 		}
-		const auto mainSectionWidth = width()
-			- dialogsWidth
-			- thirdSectionWidth;
+		const auto mainLeft = _dialogs ? (dialogsWidth + gap / 2) : margin;
+		const auto mainRight = _thirdSection
+			? (width() - thirdSectionWidth - gap / 2)
+			: (width() - margin);
+		const auto mainSectionWidth = mainRight - mainLeft;
 		if (_callTopBar) {
 			_callTopBar->resizeToWidth(mainSectionWidth);
-			_callTopBar->moveToLeft(dialogsWidth, 0);
+			_callTopBar->moveToLeft(mainLeft, margin);
 		}
 		if (_exportTopBar) {
 			_exportTopBar->resizeToWidth(mainSectionWidth);
-			_exportTopBar->moveToLeft(dialogsWidth, _callTopBarHeight);
+			_exportTopBar->moveToLeft(mainLeft, margin + _callTopBarHeight);
 		}
 		if (_player) {
 			_player->resizeToWidth(mainSectionWidth);
 			_player->moveToLeft(
-				dialogsWidth,
-				_callTopBarHeight + _exportTopBarHeight);
+				mainLeft,
+				margin + _callTopBarHeight + _exportTopBarHeight);
 		}
-		_history->setGeometryWithTopMoved(QRect(
-			dialogsWidth,
-			mainSectionTop,
+		const auto historyCard = QRect(
+			mainLeft,
+			mainSectionTop + margin,
 			mainSectionWidth,
-			height() - mainSectionTop
-		), _contentScrollAddToY);
+			height() - mainSectionTop - 2 * margin);
+		_history->setGeometryWithTopMoved(historyCard, _contentScrollAddToY);
+		_webCards.push_back(QRect(
+			mainLeft,
+			margin,
+			mainSectionWidth,
+			height() - 2 * margin));
 		if (_hider) {
 			_hider->setGeometryToLeft(
-				dialogsWidth,
+				mainLeft,
 				0,
 				mainSectionWidth,
 				height());
 		}
 	}
+	updateWebCorners();
 	if (_mainSection) {
-		const auto mainSectionGeometry = QRect(
-			_history->x(),
-			mainSectionTop,
-			_history->width(),
-			height() - mainSectionTop);
+		const auto mainSectionGeometry = isOneColumn()
+			? QRect(
+				_history->x(),
+				mainSectionTop,
+				_history->width(),
+				height() - mainSectionTop)
+			: _history->geometry();
 		_mainSection->setGeometryWithTopMoved(
 			mainSectionGeometry,
 			_contentScrollAddToY);
@@ -3096,9 +3216,9 @@ void MainWidget::refreshResizeAreas() {
 	if (!isOneColumn() && _dialogs) {
 		ensureFirstColumnResizeAreaCreated();
 		_firstColumnResizeArea->setGeometryToLeft(
-			_history->x(),
+			_dialogs->x() + _dialogs->width(),
 			0,
-			st::historyResizeWidth,
+			std::max(st::historyResizeWidth, st::webLookGap),
 			height());
 	} else if (_firstColumnResizeArea) {
 		_firstColumnResizeArea.destroy();
@@ -3107,9 +3227,9 @@ void MainWidget::refreshResizeAreas() {
 	if (isThreeColumn() && _thirdSection) {
 		ensureThirdColumnResizeAreaCreated();
 		_thirdColumnResizeArea->setGeometryToLeft(
-			_thirdSection->x(),
+			_thirdSection->x() - st::webLookGap,
 			0,
-			st::historyResizeWidth,
+			std::max(st::historyResizeWidth, st::webLookGap),
 			height());
 	} else if (_thirdColumnResizeArea) {
 		_thirdColumnResizeArea.destroy();
@@ -3137,7 +3257,9 @@ void MainWidget::ensureFirstColumnResizeAreaCreated() {
 		return;
 	}
 	auto moveLeftCallback = [=](int globalLeft) {
-		const auto newWidth = globalLeft - mapToGlobal(QPoint(0, 0)).x();
+		const auto newWidth = globalLeft
+			- mapToGlobal(QPoint(0, 0)).x()
+			+ st::webLookGap / 2;
 		const auto newRatio = (newWidth < st::columnMinimalWidthLeft / 2)
 			? 0.
 			: float64(newWidth) / width();
@@ -3167,7 +3289,9 @@ void MainWidget::ensureThirdColumnResizeAreaCreated() {
 		return;
 	}
 	auto moveLeftCallback = [=](int globalLeft) {
-		auto newWidth = mapToGlobal(QPoint(width(), 0)).x() - globalLeft;
+		auto newWidth = mapToGlobal(QPoint(width(), 0)).x()
+			- globalLeft
+			- st::webLookGap / 2;
 		_controller->columns().setThirdColumnWidth(newWidth);
 	};
 	auto moveFinishedCallback = [=] {

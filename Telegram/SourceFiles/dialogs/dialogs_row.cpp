@@ -351,9 +351,10 @@ void BasicRow::addRipple(
 		QSize size,
 		Fn<void()> updateCallback) {
 	if (!_ripple) {
+		const auto inner = QRect(QPoint(), size).marginsRemoved(st::dialogsRowMargin);
 		addRippleWithMask(
-			origin,
-			Ui::RippleAnimation::RectMask(size),
+			origin - inner.topLeft(),
+			Ui::RippleAnimation::RoundRectMask(inner.size(), st::dialogsRowRadius),
 			std::move(updateCallback));
 	} else {
 		_ripple->add(origin);

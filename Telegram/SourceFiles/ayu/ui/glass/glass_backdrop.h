@@ -1,0 +1,67 @@
+// This is the source code of AyuGram for Desktop.
+//
+// We do not and cannot prevent the use of our code,
+// but be respectful and credit the original author.
+//
+// Copyright @Radolyn, 2026
+#pragma once
+
+#include <QtCore/QPointer>
+#include <QtGui/QPixmap>
+
+class MainWidget;
+class QPainter;
+class QWidget;
+
+namespace Ui {
+class ChatTheme;
+} // namespace Ui
+
+namespace Window {
+class SessionController;
+} // namespace Window
+
+namespace AyuGlass {
+
+[[nodiscard]] bool Enabled();
+
+class Backdrop final {
+public:
+	Backdrop(
+		not_null<MainWidget*> content,
+		not_null<Window::SessionController*> controller);
+
+	[[nodiscard]] QBrush brush(not_null<QWidget*> widget);
+	void invalidate();
+
+private:
+	void prepare();
+	void updatePanels();
+
+	const not_null<MainWidget*> _content;
+	const not_null<Window::SessionController*> _controller;
+	std::vector<QPointer<QWidget>> _panels;
+	Ui::ChatTheme *_theme = nullptr;
+	QString _backgroundKey;
+	QPixmap _pixmap;
+	QSize _size;
+	bool _stale = true;
+
+	rpl::lifetime _themeLifetime;
+	rpl::lifetime _lifetime;
+
+};
+
+void Fill(
+	QPainter &p,
+	not_null<QWidget*> widget,
+	QRect rect,
+	const QColor &color);
+void FillRounded(
+	QPainter &p,
+	not_null<QWidget*> widget,
+	QRect rect,
+	float64 radius,
+	const QColor &color);
+
+} // namespace AyuGlass

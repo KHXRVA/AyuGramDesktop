@@ -119,6 +119,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <unordered_map>
 
 // AyuGram includes
+#include "ayu/ui/glass/glass_backdrop.h"
+#include "ayu/ayu_settings.h"
 #include "ayu/ui/ayu_userpic.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "styles/style_ayu_icons.h"
@@ -391,7 +393,12 @@ InnerWidget::InnerWidget(
 			.tag = { .surface = Api::EventSurface::ChatList },
 		}, start, duration);
 	})) {
-	setAttribute(Qt::WA_OpaquePaintEvent, true);
+	setAttribute(Qt::WA_OpaquePaintEvent, !AyuGlass::Enabled());
+	AyuSettings::getInstance().glassPanelsChanges(
+	) | rpl::on_next([=](bool enabled) {
+		setAttribute(Qt::WA_OpaquePaintEvent, !enabled);
+		update();
+	}, lifetime());
 	setAccessibleName(tr::lng_recent_chats(tr::now));
 
 	_communityViewable.setRepaint([=] { update(); });
@@ -1243,6 +1250,12 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 	auto fullWidth = width();
 	const auto r = e->rect();
 	auto dialogsClip = r;
+	if (AyuGlass::Enabled()) {
+		AyuGlass::Fill(p, this, r, anim::color(
+			st::dialogsBg,
+			st::dialogsBgOver,
+			_childListShown.current().shown));
+	}
 	const auto ms = crl::now();
 	const auto childListShown = _childListShown.current();
 	auto context = Ui::PaintContext{
@@ -1312,7 +1325,8 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			: _chatPreviewRow.key
 			? (row->key() == _chatPreviewRow.key)
 			: selected;
-		const auto cacheAllowed = _rowsScrollCache.scrolling()
+		const auto cacheAllowed = !AyuGlass::Enabled()
+			&& _rowsScrollCache.scrolling()
 			&& (!videoUserpic || !context.narrow)
 			&& !active
 			&& !cacheSelected
@@ -2336,6 +2350,9 @@ void InnerWidget::paintPeerSearchResult(
 }
 
 QBrush InnerWidget::currentBg() const {
+	if (AyuGlass::Enabled()) {
+		return QBrush();
+	}
 	return anim::brush(
 		st::dialogsBg,
 		st::dialogsBgOver,
