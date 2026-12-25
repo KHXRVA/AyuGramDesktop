@@ -239,6 +239,25 @@ void delFolder() {
 	rmdir(delFolder.c_str());
 }
 
+bool KeepPreviousVersion(const string &path) {
+	const auto suffix = string("-previous");
+	struct stat statbuf;
+	if ((path.size() > suffix.size()
+			&& path.substr(path.size() - suffix.size()) == suffix)
+		|| stat(path.c_str(), &statbuf)) {
+		return true;
+	}
+	const auto previous = path + suffix;
+	writeLog("Keeping previous version in '%s'..", previous.c_str());
+	unlink(previous.c_str());
+	if (copyFile(path.c_str(), previous.c_str())) {
+		return true;
+	}
+	writeLog("Error: failed to keep the previous version.");
+	unlink(previous.c_str());
+	return false;
+}
+
 bool update() {
 	writeLog("Update started..");
 
@@ -295,7 +314,7 @@ bool update() {
 						writeLog("Error: bad update, has Updater! '%s' equal '%s'", tofname.c_str(), updaterName.c_str());
 						delFolder();
 						return false;
-					} else if (equal(tofname, exePath + "Telegram") && exeName != "Telegram") {
+					} else if (equal(tofname, exePath + "AyuGram") && exeName != "AyuGram") {
 						string fullBinaryPath = exePath + exeName;
 						writeLog("Target binary found: '%s', changing to '%s'", tofname.c_str(), fullBinaryPath.c_str());
 						tofname = fullBinaryPath;
@@ -323,6 +342,11 @@ bool update() {
 			delFolder();
 			return false;
 		}
+	}
+
+	if (!KeepPreviousVersion(exePath + exeName)) {
+		delFolder();
+		return false;
 	}
 
 	for (size_t i = 0; i < from.size(); ++i) {
@@ -425,7 +449,7 @@ int main(int argc, char *argv[]) {
 		}
 	}
 	if (exeName.empty() || exeName.find('/') != string::npos) {
-		exeName = "Telegram";
+		exeName = "AyuGram";
 	}
 	openLog();
 

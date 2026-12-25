@@ -63,16 +63,15 @@ jobs:
             -D CMAKE_CONFIGURATION_TYPES=Release \
             -D TDESKTOP_API_ID="$(echo "$API_ID" | tr -d '[:space:]')" \
             -D TDESKTOP_API_HASH="$(echo "$API_HASH" | tr -d '[:space:]')" \
-            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
+            -D AYU_BUILD_PACKER=ON \
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
             -D AYU_COMMUNITY_BUILD="$COMMUNITY" > /work/build.log 2>&1 || code=$?
           ccache -s | head -12
           if [ $code -ne 0 ]; then
             exit $code
           fi
-          mkdir -p "/work/$NAME/AyuGram"
-          strip -o "/work/$NAME/AyuGram/AyuGram" /usr/src/tdesktop/out/Release/AyuGram
-          tar -C "/work/$NAME" -cJf "/work/$NAME/AyuGram-linux-x64.tar.xz" AyuGram
+          python3 /usr/src/tdesktop/.github/scripts/package.py /usr/src/tdesktop "$NAME" "/work/$NAME"
           EOF
           cat > "$RUNNER_TEMP/work/run.sh" <<'EOF'
           #!/bin/bash
@@ -82,7 +81,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/usr/src/tdesktop" \
             -v "$RUNNER_TEMP/ccache:/var/cache/ccache" \
             -v "$RUNNER_TEMP/work:/work" \
-            -e API_ID -e API_HASH -e NAME -e COMMUNITY -e LIMIT \
+            -e API_ID -e API_HASH -e UPDATE_SIGN_KEY -e NAME -e COMMUNITY -e LIMIT \
             -e KEEP_GOING=1 \
             -e CMAKE_BUILD_PARALLEL_LEVEL="$(nproc)" \
             -e CCACHE_SLOPPINESS=pch_defines,time_macros \
@@ -103,6 +102,7 @@ jobs:
         env:
           API_ID: ${{ secrets.TDESKTOP_API_ID }}
           API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
           NAME: community
           COMMUNITY: 'ON'
           LIMIT: 285m
@@ -111,13 +111,14 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: AyuGram-linux-community
-          path: ${{ runner.temp }}/work/community/AyuGram-linux-x64.tar.xz
+          path: ${{ runner.temp }}/work/community
           retention-days: 7
 
       - name: Build regular edition
         env:
           API_ID: ${{ secrets.TDESKTOP_API_ID }}
           API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
           NAME: regular
           COMMUNITY: 'OFF'
           LIMIT: 40m
@@ -126,7 +127,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: AyuGram-linux-regular
-          path: ${{ runner.temp }}/work/regular/AyuGram-linux-x64.tar.xz
+          path: ${{ runner.temp }}/work/regular
           retention-days: 7
 
       - name: Save compiler cache

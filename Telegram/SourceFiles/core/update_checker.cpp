@@ -38,6 +38,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "test/test_agent.h"
 #include "ui/layers/box_content.h"
 
+#include "ayu/ayu_build.h"
+
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QFileSystemWatcher>
@@ -333,6 +335,21 @@ std::shared_ptr<Updater> GetUpdaterInstance() {
 	return fallback;
 }
 
+[[nodiscard]] const QString &UpdateFeedBase() {
+	static const auto result = [] {
+		auto file = QFile(cWorkingDir() + u"tdata/update-feed"_q);
+		const auto custom = file.open(QIODevice::ReadOnly)
+			? QString::fromUtf8(file.read(1024)).trimmed()
+			: QString();
+		return custom.isEmpty()
+			? AyuBuild::UpdateFeedBase()
+			: custom.endsWith('/')
+			? custom
+			: (custom + '/');
+	}();
+	return result;
+}
+
 QString UpdatesFolder() {
 	return cWorkingDir() + u"tupdates"_q;
 }
@@ -359,7 +376,7 @@ QString FindUpdateFile() {
 	for (const auto &info : list) {
 		static const auto RegExpV2 = QRegularExpression(
 			"^td-update-(win|mac|linux)-(x86|x64|arm)-\\d+"
-			"(-beta|-canary-\\d+(-private)?)?$",
+			"(-beta|-canary-\\d+(-private)?|(-r\\d+)?(-regular)?)?$",
 			QRegularExpression::CaseInsensitiveOption
 		);
 		if (RegExpV2.match(info.fileName()).hasMatch()) {
@@ -531,9 +548,6 @@ enum class ManifestAdoption {
 
 	tempDir.mkdir(tempDir.absolutePath());
 
-	const auto canary
-		= (verified->envelope.channel == Updates::Channel::CanaryPublic)
-		|| (verified->envelope.channel == Updates::Channel::CanaryPrivate);
 	if (!Updates::ExtractUpdateFiles(
 			*uncompressed,
 			verified->envelope.version,
@@ -545,7 +559,7 @@ enum class ManifestAdoption {
 	if (!WriteUpdateVersionFile(
 			tempDirPath,
 			Updates::UpdateVersionBase(verified->envelope.version),
-			canary ? verified->envelope.version : 0)) {
+			verified->envelope.version)) {
 		return false;
 	}
 
@@ -758,15 +772,14 @@ HttpChecker::HttpChecker(bool testing) : Checker(testing) {
 }
 
 void HttpChecker::start() {
-	const auto updaterVersion = Platform::AutoUpdateVersion();
-	const auto path = Local::readAutoupdatePrefix()
-		+ qstr("/current")
-		+ (updaterVersion > 1 ? QString::number(updaterVersion) : QString());
-	auto url = QUrl(path);
+	const auto url = QUrl(UpdateFeedBase() + AyuBuild::UpdateFeedName());
 	DEBUG_LOG(("Update Info: requesting update state"));
 	auto request = QNetworkRequest(url);
 	// Qt's HTTP/2 backend does not apply the read-buffer limit.
 	request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+	request.setAttribute(
+		QNetworkRequest::RedirectPolicyAttribute,
+		QNetworkRequest::NoLessSafeRedirectPolicy);
 	_manager = std::make_unique<QNetworkAccessManager>();
 	_reply = _manager->get(request);
 	_reply->setReadBufferSize(kMaxResponseSize);
@@ -869,14 +882,14 @@ std::optional<QString> HttpChecker::parseOldResponse(
 std::optional<QString> HttpChecker::parseResponse(
 		const QByteArray &response) const {
 	auto bestAvailableVersion = 0ULL;
-	auto bestIsAvailableAlpha = false;
 	auto bestLink = QString();
 	const auto accumulate = [&](
 			uint64 version,
 			bool isAlpha,
 			const QJsonObject &map) {
-		bestAvailableVersion = version;
-		bestIsAvailableAlpha = isAlpha;
+		bestAvailableVersion = Updates::MakeUpdateVersion(
+			quint32(version),
+			quint32(map.value(u"revision"_q).toInt()));
 		const auto link = map.constFind("link");
 		if (link == map.constEnd()) {
 			LOG(("Update Error: Link not found for version %1."
@@ -888,16 +901,22 @@ std::optional<QString> HttpChecker::parseResponse(
 			return false;
 		}
 		bestLink = (*link).toString();
+		if (isAlpha
+			|| (!bestLink.startsWith(u"https://"_q)
+				&& !bestLink.startsWith(UpdateFeedBase()))) {
+			LOG(("Update Error: Link is not allowed for version %1."
+				).arg(version));
+			return false;
+		}
 		return true;
 	};
 	const auto result = ParseCommonMap(response, testing(), accumulate);
 	if (!result) {
 		return std::nullopt;
 	}
-	return validateLatestUrl(
-		bestAvailableVersion,
-		bestIsAvailableAlpha,
-		Local::readAutoupdatePrefix() + bestLink);
+	return (bestAvailableVersion > RunningUpdateVersion())
+		? bestLink
+		: QString();
 }
 
 QString HttpChecker::validateLatestUrl(
@@ -1833,14 +1852,13 @@ void Updater::start(bool forceWait) {
 		}
 #endif // !Q_OS_WIN && !Q_OS_MACOS
 	} else if (sendRequest) {
-		_mtpImplementation.failed = true;
-		if (!_proxyLifetime && IsAppLaunched()) {
+		if (BuildIsCanary && !_proxyLifetime && IsAppLaunched()) {
 			App().proxyChanges(
 			) | rpl::on_next([=](const Application::ProxyChange &) {
 				proxyChanged();
 			}, _proxyLifetime);
 		}
-		if (BuildIsCanary || HttpGoesAroundProxy()) {
+		if (BuildIsCanary) {
 			// Canary builds discover updates only through their own MTP
 			// channels, the v1 HTTP feed serves other channels.
 			startImplementation(&_httpImplementation, nullptr);
@@ -1849,11 +1867,15 @@ void Updater::start(bool forceWait) {
 				&_httpImplementation,
 				std::make_unique<HttpChecker>(_testing));
 		}
-		startImplementation(
-			&_mtpImplementation,
-			std::make_unique<MtpChecker>(
-				LookupCanaryPrivateSession(_session),
-				_testing));
+		if (BuildIsCanary) {
+			startImplementation(
+				&_mtpImplementation,
+				std::make_unique<MtpChecker>(
+					LookupCanaryPrivateSession(_session),
+					_testing));
+		} else {
+			_mtpImplementation.failed = true;
+		}
 
 		_checking.fire({});
 	} else {
@@ -2135,7 +2157,7 @@ namespace {
 				ClearAll();
 				return false;
 			}
-			if (!BuildIsCanary || canaryVersion <= RunningUpdateVersion()) {
+			if (canaryVersion <= RunningUpdateVersion()) {
 				LOG(("Update Error: cant install canary version %1 having version %2").arg(canaryVersion).arg(RunningUpdateVersion()));
 				ClearAll();
 				return false;

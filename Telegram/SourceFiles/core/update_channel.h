@@ -10,6 +10,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/update_verify.h"
 #include "core/version.h"
 
+#include "ayu_build_config.h"
+
 #include <QtCore/QString>
 
 // These are set by the build, see Telegram/cmake/telegram_options.cmake:
@@ -68,7 +70,7 @@ inline constexpr auto CanaryMetadataMessageId
 [[nodiscard]] inline constexpr quint64 RunningUpdateVersion() {
 	return Updates::MakeUpdateVersion(
 		quint32(AppVersion),
-		CanaryBuildCounter);
+		BuildIsCanary ? CanaryBuildCounter : quint32(AYU_BUILD_REVISION));
 }
 
 [[nodiscard]] inline QString CanaryVersionSuffix() {

@@ -176,7 +176,7 @@ void BuildDonations(SectionBuilder &builder) {
 }
 
 void BuildCrashReporting(SectionBuilder &builder, AyuSectionBuilder &ayu) {
-#ifndef TDESKTOP_DISABLE_AUTOUPDATE
+#if !defined TDESKTOP_DISABLE_AUTOUPDATE && !defined TDESKTOP_DISABLE_CRASH_REPORTS
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::ayu_CategoryOther());
 

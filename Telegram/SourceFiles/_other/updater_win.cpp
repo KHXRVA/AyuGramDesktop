@@ -238,6 +238,31 @@ bool ReplaceSharedFile(const wstring &from, const wstring &to) {
 	return true;
 }
 
+bool KeepPreviousVersion(const wstring &path) {
+	const auto dot = path.rfind(L'.');
+	const auto suffix = wstring(L"-previous");
+	const auto stem = path.substr(0, dot);
+	if (dot == wstring::npos
+		|| (stem.size() > suffix.size()
+			&& stem.substr(stem.size() - suffix.size()) == suffix)
+		|| GetFileAttributes(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+		return true;
+	}
+	const auto previous = stem + suffix + path.substr(dot);
+	writeLog(L"Keeping previous version in '" + previous + L"'..");
+	for (auto i = 0; i != 50; ++i) {
+		if (CopyFile(path.c_str(), previous.c_str(), FALSE)) {
+			return true;
+		}
+		Sleep(100);
+	}
+	writeLog(FormatUpdateError(
+		L"Error: failed to keep the previous version",
+		GetLastError()));
+	DeleteFile(previous.c_str());
+	return false;
+}
+
 void fullClearPath(const wstring &dir) {
 	WCHAR path[4096];
 	memcpy(path, dir.c_str(), (dir.size() + 1) * sizeof(WCHAR));
@@ -387,6 +412,11 @@ bool update() {
 		}
 	}
 
+	if (!KeepPreviousVersion(updateTo + exeName)) {
+		delFolder();
+		return false;
+	}
+
 	for (size_t i = 0; i < from.size(); ++i) {
 		wstring fname = from[i], tofname = to[i];
 		BOOL copyResult;
@@ -414,7 +444,7 @@ bool update() {
 			} while (copyTries < 100);
 			if (!copyResult) {
 				const auto error = FormatUpdateError(
-					L"Failed to update Telegram :(\nCould not copy:\n"
+					L"Failed to update AyuGram :(\nCould not copy:\n"
 						+ fname + L"\nTo:\n" + tofname,
 					errorCode);
 				writeLog(error);

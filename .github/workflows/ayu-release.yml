@@ -1,0 +1,66 @@
+name: AyuGram Release Draft
+
+on:
+  push:
+    branches:
+      - 'release-**'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  draft:
+    name: Draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Collect the finished builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCES: 'ayu-win.yml ayu-linux.yml'
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          for workflow in $SOURCES; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=success&per_page=50" \
+              --jq "[.workflow_runs[] | select(.path == \".github/workflows/$workflow\")][0] | \"\(.id) \(.head_sha)\"")
+            read -r id sha <<< "$run"
+            if [ -z "$id" ] || [ "$id" = null ]; then
+              echo "::error::No successful run of $workflow."
+              exit 1
+            fi
+            changed=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$GITHUB_SHA" \
+              --jq '[.files[].filename | select(startswith(".github/") | not)] | length')
+            echo "::notice::$workflow: run $id, commit ${sha:0:10}, source files changed since: $changed"
+            if [ "$changed" != 0 ]; then
+              echo "::error::The last successful run of $workflow does not match this commit."
+              exit 1
+            fi
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/parts"
+          done
+          find "$RUNNER_TEMP/parts" -type f -exec mv {} "$RUNNER_TEMP/dist/" \;
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME#release-}"
+          python3 .github/scripts/update_feed.py "$RUNNER_TEMP/dist" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
+          (cd "$RUNNER_TEMP/dist" && sha256sum * | tee /dev/stderr | awk '{print "::notice::" $2 " " $1}')
+          draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$draft" = false ]; then
+            echo "::error::Release $tag is already published."
+            exit 1
+          elif [ "$draft" = true ]; then
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release create "$tag" "$RUNNER_TEMP"/dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$tag" \
+            --notes "" \
+            --draft

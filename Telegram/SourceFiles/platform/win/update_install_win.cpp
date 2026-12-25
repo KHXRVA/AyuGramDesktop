@@ -554,9 +554,6 @@ bool RemoveStaging(const QString &path) {
 	});
 	log.write(u"Update install: extracting the package into staging."_q);
 	const auto version = verified->envelope.version;
-	const auto canary
-		= (verified->envelope.channel == Core::Updates::Channel::CanaryPublic)
-		|| (verified->envelope.channel == Core::Updates::Channel::CanaryPrivate);
 	auto uncompressed = Core::Updates::DecompressUpdatePayload(*verified, &error);
 	verified.reset();
 	if (!uncompressed) {
@@ -573,7 +570,7 @@ bool RemoveStaging(const QString &path) {
 	if (!Core::WriteUpdateVersionFile(
 			temp,
 			Core::Updates::UpdateVersionBase(version),
-			canary ? version : 0)) {
+			version)) {
 		return fail(u"Could not write the update version file."_q);
 	}
 	log.write(u"Update install: installing the authenticated update helper."_q);
