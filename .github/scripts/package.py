@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import traceback
 import zipfile
 
 KEY_ID = "ayu-2026a"
@@ -14,6 +15,26 @@ FILES = (
     if WINDOWS
     else ("AyuGram", "Updater", "TelegramHelpers/TelegramWidgetHelper")
 )
+
+
+def fail(text):
+    text = text.strip()[-3500:]
+    text = text.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+    print("::error::" + text, flush=True)
+    sys.exit(1)
+
+
+def run(command, **kwargs):
+    result = subprocess.run(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        **kwargs)
+    output = result.stdout.decode("utf-8", "replace")
+    print(output, flush=True)
+    if result.returncode:
+        fail("%s exited with code %d\n%s" % (
+            os.path.basename(command[0]), result.returncode, output))
 
 
 def read(root, *parts):
@@ -37,7 +58,7 @@ def stage(source, target):
         shutil.copy2(os.path.join(source, *name.split("/")), path)
         if not WINDOWS:
             if "/" not in name:
-                subprocess.run(["strip", path], check=True)
+                run(["strip", path])
             os.chmod(path, 0o755)
 
 
@@ -73,7 +94,7 @@ def pack(root, source, folder, number, revision, destination, name):
             "-local-key", path,
             "-local-key-id", KEY_ID,
         ]
-        subprocess.run(command, cwd=folder, check=True)
+        run(command, cwd=folder)
     finally:
         os.remove(path)
     base = "td-update-%s-x64-%s" % ("win" if WINDOWS else "linux", number)
@@ -105,4 +126,7 @@ def main():
         print("%s %d" % (name, size))
 
 
-main()
+try:
+    main()
+except Exception:
+    fail(traceback.format_exc())
