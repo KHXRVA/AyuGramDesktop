@@ -191,7 +191,6 @@ EmojiButton {
 SendButton {
 	sendIconPosition: point;
 	sendIconFillPadding: pixels;
-	recordBg: color;
 	inner: IconButton;
 	stars: RoundButton;
 	recordSize: size;
@@ -1341,7 +1340,6 @@ historyQuoteStyle: QuoteStyle(defaultQuoteStyle) {
 	radius: 5px;
 }
 historyTextStyle: TextStyle(defaultTextStyle) {
-	font: font(14px);
 	blockquote: QuoteStyle(historyQuoteStyle) {
 		padding: margins(10px, 2px, 20px, 2px);
 		icon: icon{{ "chat/mini_quote", windowFg }};
@@ -1378,6 +1376,9 @@ historyComposeField: InputField(defaultInputField) {
 	border: 0px;
 	borderActive: 0px;
 	duration: 100;
+}
+webLookComposeField: InputField(historyComposeField) {
+	textBg: transparent;
 }
 historyComposeFieldMaxHeight: 224px;
 historyComposeFieldFadeHeight: 6px;
@@ -1675,7 +1676,6 @@ historySend: SendButton {
 webLookSend: SendButton(historySend) {
 	sendIconPosition: point(10px, 11px);
 	sendIconFillPadding: 8px;
-	recordBg: historyComposeAreaBg;
 	inner: IconButton(historyAttach) {
 		icon: icon {{ "chat/input_send_round", windowFgActive }};
 		iconOver: icon {{ "chat/input_send_round", windowFgActive }};
@@ -1829,6 +1829,7 @@ webLookUnblock: FlatButton(historyUnblock) {
 }
 webLookComposeControls: ComposeControls(defaultComposeControls) {
 	radius: 24px;
+	field: webLookComposeField;
 	send: webLookSend;
 	emoji: webLookAttachEmoji;
 	record: webLookRecordBar;

@@ -201,12 +201,6 @@ void SendButton::paintEvent(QPaintEvent *e) {
 
 	auto over = (isDown() || isOver());
 
-	if (_st.recordBg && _state.type != Type::Send) {
-		auto hq = PainterHighQualityEnabler(p);
-		p.setPen(Qt::NoPen);
-		p.setBrush(_st.recordBg);
-		p.drawEllipse(sendEllipseRect());
-	}
 	if (_voiceRoundAnimating) {
 		paintVoiceRoundIcon(p, over);
 		return;

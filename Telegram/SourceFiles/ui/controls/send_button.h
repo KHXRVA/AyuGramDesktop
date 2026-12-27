@@ -58,6 +58,7 @@ public:
 	[[nodiscard]] State state() const {
 		return _state;
 	}
+	[[nodiscard]] QRect sendEllipseRect() const;
 	void setState(State state);
 	void finishAnimating();
 
@@ -91,7 +92,6 @@ private:
 	[[nodiscard]] StarsGeometry starsGeometry() const;
 
 	[[nodiscard]] RippleShape currentRippleShape() const;
-	[[nodiscard]] QRect sendEllipseRect() const;
 	[[nodiscard]] QRect scheduleEllipseRect() const;
 	[[nodiscard]] QRect sendIconRect() const;
 

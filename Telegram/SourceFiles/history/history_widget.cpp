@@ -378,7 +378,7 @@ HistoryWidget::HistoryWidget(
 , _forwardPanel(std::make_unique<ForwardPanel>([=] { updateField(); }))
 , _field(
 	this,
-	st::historyComposeField,
+	st::webLookComposeField,
 	Ui::InputField::Mode::MultiLine,
 	tr::lng_message_ph())
 , _richDraftPreview(std::make_unique<HistoryView::Controls::RichDraftPreview>(
@@ -660,7 +660,7 @@ HistoryWidget::HistoryWidget(
 		showPremiumToast(document);
 		return false;
 	});
-	InitMessageFieldFade(_field, st::historyComposeField.textBg);
+	InitMessageFieldFade(_field, st::webLookComposeField.textBg);
 
 	setupFastButtonMode();
 	initAiButton();
@@ -12335,6 +12335,15 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 			this,
 			myrtlrect(pill, backy, width() - pill - pillRight, backh),
 			radius,
+			st::historyReplyBg->c);
+	}
+	if (!_send->isHidden() && _send->type() != Ui::SendButton::Type::Send) {
+		const auto circle = _send->sendEllipseRect().translated(_send->pos());
+		AyuGlass::FillRounded(
+			p,
+			this,
+			circle,
+			circle.height() / 2.,
 			st::historyReplyBg->c);
 	}
 	const auto width = [&] {

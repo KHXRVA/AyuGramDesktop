@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_rich_draft_preview.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "chat_helpers/spellchecker_common.h"
 #include "data/data_drafts.h"
 #include "iv/markdown/iv_markdown_article_layout_blocks.h"
@@ -170,8 +171,6 @@ int RichDraftPreview::resizeGetHeight(
 void RichDraftPreview::paint(QRect clip) {
 	auto p = QPainter(this);
 	const auto paused = _paused && _paused();
-	p.fillRect(rect(), st::historyComposeAreaBg);
-
 	if (_style && (_paletteVersion != _style->paletteVersion())) {
 		_paletteVersion = _style->paletteVersion();
 		_article.invalidatePaletteCache();
@@ -217,6 +216,7 @@ void RichDraftPreview::paint(QRect clip) {
 		p.restore();
 	}
 	if (!_clippedBottom
+		|| AyuGlass::Enabled()
 		|| (_fullArticleHeight <= visibleBodyHeight)
 		|| _fadePixmap.isNull()) {
 		return;
