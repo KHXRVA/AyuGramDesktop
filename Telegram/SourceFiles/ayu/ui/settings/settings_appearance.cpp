@@ -193,7 +193,7 @@ void BuildAppearance(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 
 	builder.addSubsectionTitle(tr::ayu_CategoryAppearance());
 
-	ayu.addToggle({
+	const auto design = ayu.addToggle({
 		.id = u"ayu/newDesign"_q,
 		.title = tr::ayu_SettingsNewDesign(),
 		.getter = [] { return AyuSettings::getInstance().newDesign(); },
@@ -204,6 +204,9 @@ void BuildAppearance(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 			}
 		},
 	});
+	if (design) {
+		AddBetaBadge(design);
+	}
 	if (AyuSettings::getInstance().newDesign()) {
 		ayu.addSettingToggle({
 			.id = u"ayu/glassPanels"_q,
@@ -226,6 +229,9 @@ void BuildAppearance(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 			},
 		});
 	}
+	builder.addSkip();
+	builder.addDividerText(tr::ayu_SettingsNewDesignAbout());
+	builder.addSkip();
 
 	ayu.addSettingToggle({
 		.id = u"ayu/materialSwitches"_q,

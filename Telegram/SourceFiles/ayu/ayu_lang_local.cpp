@@ -74,6 +74,7 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_SettingsFoldersOnTop", "Папки сверху" },
 	{ "ayu_SettingsChatCentered", "Чат по центру (как в вебе)" },
 	{ "ayu_SettingsNewDesign", "Новый дизайн" },
+	{ "ayu_SettingsNewDesignAbout", "Экспериментальная функция. Новый дизайн ещё в бете, поэтому возможны ошибки и огрехи в оформлении. Вернуть старый вид можно здесь же в любой момент." },
 	{ "ayu_UpdateDownloading", "Скачиваю обновление" },
 	{ "ayu_SettingsGlassPanels", "Жидкое стекло" },
 	{ "ayu_SettingsGlassOpacity", "Плотность панелей" },

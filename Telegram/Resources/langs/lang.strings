@@ -10218,6 +10218,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SettingsFoldersOnTop" = "Folders on top";
 "ayu_SettingsChatCentered" = "Chat in the center (like Web)";
 "ayu_SettingsNewDesign" = "New design";
+"ayu_SettingsNewDesignAbout" = "This is an experimental feature. The new design is still in beta, so you may see visual glitches and errors. You can switch back to the old look here at any time.";
 "ayu_UpdateDownloading" = "Downloading update";
 "ayu_SettingsGlassPanels" = "Liquid glass";
 "ayu_SettingsGlassOpacity" = "Panel density";
