@@ -241,7 +241,12 @@ QBrush Backdrop::brush(not_null<QWidget*> widget) {
 	const auto position = widget->mapTo(window, QPoint());
 	const auto origin = _content->mapTo(window, QPoint());
 	const auto top = origin.y() - position.y();
-	if (position.x() + widget->width() <= origin.x()) {
+	const auto stretch = window->width() / float64(_size.width());
+	if (position.y() + widget->height() <= origin.y()) {
+		auto mirrored = QTransform::fromTranslate(-position.x(), top);
+		mirrored.scale(stretch, -1.);
+		result.setTransform(mirrored);
+	} else if (position.x() + widget->width() <= origin.x()) {
 		auto mirrored = QTransform::fromTranslate(
 			origin.x() - position.x(),
 			top);
@@ -249,7 +254,7 @@ QBrush Backdrop::brush(not_null<QWidget*> widget) {
 		result.setTransform(mirrored);
 	} else {
 		auto stretched = QTransform::fromTranslate(-position.x(), top);
-		stretched.scale(window->width() / float64(_size.width()), 1.);
+		stretched.scale(stretch, 1.);
 		result.setTransform(stretched);
 	}
 	return result;
@@ -313,6 +318,19 @@ void Underlay(
 			FillRounded(p, widget, inner, radius, color->c);
 		}
 		return base::EventFilterResult::Continue;
+	});
+}
+
+void ReplaceBackground(
+		not_null<QWidget*> widget,
+		const style::color &color) {
+	base::install_event_filter(widget, [=](not_null<QEvent*> e) {
+		if (e->type() != QEvent::Paint || !FindInWindow(widget)) {
+			return base::EventFilterResult::Continue;
+		}
+		auto p = QPainter(widget.get());
+		FillWindow(p, widget, widget->rect(), 0., color->c);
+		return base::EventFilterResult::Cancel;
 	});
 }
 

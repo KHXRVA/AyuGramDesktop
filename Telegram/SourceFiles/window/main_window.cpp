@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/main_window.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_settings.h"
 
 #include "api/api_updates.h"
@@ -51,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 
 #include "styles/style_dialogs.h" // ChildSkip().x() for new child windows.
+#include "styles/style_widgets.h"
 #include "styles/style_window.h"
 
 #ifdef Q_OS_MACOS
@@ -594,6 +596,11 @@ QRect MainWindow::desktopRect() const {
 
 void MainWindow::init() {
 	initHook();
+
+	setTitleStyle(st::glassWindowTitle);
+	if (const auto title = titleWidget()) {
+		AyuGlass::ReplaceBackground(title, st::titleBgActive);
+	}
 
 	updatePalette();
 

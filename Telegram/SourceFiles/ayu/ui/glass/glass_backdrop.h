@@ -83,5 +83,8 @@ void Underlay(
 	not_null<QWidget*> widget,
 	const style::color &color,
 	int skip = 0);
+void ReplaceBackground(
+	not_null<QWidget*> widget,
+	const style::color &color);
 
 } // namespace AyuGlass
