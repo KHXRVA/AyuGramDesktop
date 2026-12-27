@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_filters_menu.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
 #include "base/event_filter.h"
@@ -146,9 +147,7 @@ void FiltersMenu::setup() {
 	_outer.paintRequest(
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(&_outer);
-		p.setPen(Qt::NoPen);
-		p.setBrush(st::windowFiltersButton.textBg);
-		p.drawRect(clip);
+		AyuGlass::FillWindow(p, &_outer, clip, 0., st::sideBarBg->c);
 	}, _outer.lifetime());
 
 	_parent->heightValue(

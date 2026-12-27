@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_chat_section.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_bot.h"
 #include "api/api_chat_participants.h"
 #include "api/api_editing.h"
@@ -5040,10 +5041,19 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 		QRect(0, aboveHeight, width(), height() - aboveHeight));
 	SectionWidget::PaintBackground(controller(), _theme.get(), this, bg);
 
+	if (_kbScroll && !_kbScroll->isHidden()) {
+		auto p = QPainter(this);
+		AyuGlass::FillBar(
+			p,
+			this,
+			_kbScroll->geometry(),
+			st::historyComposeAreaBg->c);
+	}
+
 	const auto bar = suggestOptionsBarRect();
 	if (!bar.isEmpty()) {
 		auto p = QPainter(this);
-		p.fillRect(myrtlrect(bar), st::historyReplyBg);
+		AyuGlass::FillBar(p, this, myrtlrect(bar), st::historyReplyBg->c);
 		_suggestOptions->paintBar(p, bar.x(), bar.y(), width());
 	}
 }

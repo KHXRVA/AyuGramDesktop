@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "export/view/export_view_top_bar.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "export/view/export_view_content.h"
 #include "ui/rect.h"
 #include "ui/text/text_utilities.h"
@@ -110,7 +111,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
 	auto fill = e->rect().intersected(
 		QRect(0, 0, width(), st::mediaPlayerHeight + st::lineWidth));
 	if (!fill.isEmpty()) {
-		p.fillRect(fill, st::mediaPlayerBg);
+		AyuGlass::Fill(p, this, fill, st::mediaPlayerBg->c);
 	}
 }
 

@@ -118,6 +118,7 @@ mainMenuUserpic: UserpicButton(defaultUserpicButton) {
 	photoSize: 48px;
 }
 mainMenuButton: SettingsButton(defaultSettingsButton) {
+	textBg: transparent;
 	style: semiboldTextStyle;
 	padding: margins(61px, 11px, 20px, 9px);
 	toggleSkip: 19px;
@@ -236,6 +237,7 @@ createThemeLink: InputField(defaultInputField) {
 
 windowFiltersWidth: 72px;
 windowFiltersButton: SideBarButton(defaultSideBarButton) {
+	textBg: transparent;
 	textTop: 40px;
 	textSkip: 6px;
 	minHeight: 62px;

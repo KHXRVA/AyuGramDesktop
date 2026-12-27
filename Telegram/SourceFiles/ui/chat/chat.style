@@ -732,6 +732,7 @@ searchInChatMultiSelectItem: MultiSelectItem(defaultMultiSelectItem) {
 	maxWidth: 200px;
 }
 searchInChatMultiSelect: MultiSelect(defaultMultiSelect) {
+	bg: transparent;
 	item: searchInChatMultiSelectItem;
 }
 searchInChatPeerListItem: PeerListItem(defaultPeerListItem) {

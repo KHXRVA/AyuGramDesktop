@@ -1135,7 +1135,9 @@ historyChannelBarNewsRemoveToastIcon: icon {{ "menu/news_remove-24x24", toastFg 
 historyContactStatusButton: FlatButton(historyComposeButton) {
 	height: 49px;
 	textTop: 16px;
-	overBgColor: historyComposeButtonBg;
+	bgColor: transparent;
+	overBgColor: transparent;
+	radius: 24px;
 	ripple: RippleAnimation(defaultRippleAnimation) {
 		color: historyComposeButtonBgOver;
 	}
@@ -1822,9 +1824,11 @@ webLookRecordBar: RecordBar(defaultRecordBar) {
 	radius: 24px;
 }
 webLookComposeButton: FlatButton(historyComposeButton) {
+	bgColor: transparent;
 	radius: 23px;
 }
 webLookUnblock: FlatButton(historyUnblock) {
+	bgColor: transparent;
 	radius: 23px;
 }
 webLookComposeControls: ComposeControls(defaultComposeControls) {

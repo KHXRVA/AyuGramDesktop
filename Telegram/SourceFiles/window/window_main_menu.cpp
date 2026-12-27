@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
 
+#include "styles/style_ayu_styles.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_build.h"
 
 #include "api/api_news_feed.h"
@@ -354,8 +356,6 @@ MainMenu::MainMenu(
 , _telegram(
 	Ui::CreateChild<Ui::FlatLabel>(_footer.get(), st::mainMenuTelegramLabel))
 , _version(AddVersionLabel(_footer)) {
-	setAttribute(Qt::WA_OpaquePaintEvent);
-
 	setupUserpicButton();
 	setupAccountsToggle();
 	setupSetEmojiStatus();
@@ -466,8 +466,6 @@ MainMenu::MainMenu(
 			snowRaw->paintRequest(
 			) | rpl::on_next([=](const QRect &r) {
 				auto p = QPainter(snowRaw);
-				p.fillRect(r, st::mainMenuBg);
-				drawName(p);
 				snow->paint(p, snowRaw->rect());
 			}, snowRaw->lifetime());
 			widthValue(
@@ -683,7 +681,12 @@ void MainMenu::setupSetEmojiStatus() {
 }
 
 void MainMenu::parentResized() {
-	resize(st::mainMenuWidth, parentWidget()->height());
+	const auto margin = st::webLookMargin;
+	setGeometry(
+		margin,
+		margin,
+		st::mainMenuWidth,
+		std::max(parentWidget()->height() - 2 * margin, 0));
 }
 
 void MainMenu::showFinished() {
@@ -1095,7 +1098,12 @@ void MainMenu::paintEvent(QPaintEvent *e) {
 	const auto clip = e->rect();
 	const auto cover = QRect(0, 0, width(), st::mainMenuCoverHeight);
 
-	p.fillRect(clip, st::mainMenuBg);
+	AyuGlass::FillWindow(
+		p,
+		this,
+		rect(),
+		st::webLookComposeRadius,
+		st::mainMenuBg->c);
 	if (cover.intersects(clip)) {
 		drawName(p);
 	}

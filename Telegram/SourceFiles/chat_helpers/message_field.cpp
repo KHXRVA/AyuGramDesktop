@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/message_field.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "base/qthelp_url.h"
 #include "base/unixtime.h"
 #include "chat_helpers/emoji_suggestions_widget.h"
@@ -1446,9 +1447,7 @@ std::unique_ptr<Ui::RpWidget> TextErrorSendRestriction(
 		text,
 		st::historySendPremiumRequired);
 	label->setAttribute(Qt::WA_TransparentForMouseEvents);
-	raw->paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(raw).fillRect(clip, st::windowBg);
-	}, raw->lifetime());
+	AyuGlass::Underlay(raw, st::windowBg);
 	raw->sizeValue(
 	) | rpl::on_next([=](QSize size) {
 		const auto &st = st::historyComposeField;
@@ -1481,9 +1480,7 @@ std::unique_ptr<Ui::RpWidget> PremiumRequiredSendRestriction(
 	const auto link = CreateChild<Ui::LinkButton>(
 		result.get(),
 		tr::lng_restricted_send_non_premium_more(tr::now));
-	raw->paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(raw).fillRect(clip, st::windowBg);
-	}, raw->lifetime());
+	AyuGlass::Underlay(raw, st::windowBg);
 	raw->widthValue(
 	) | rpl::on_next([=](int width) {
 		const auto &st = st::historyComposeField;
@@ -1511,7 +1508,8 @@ std::unique_ptr<Ui::AbstractButton> BoostsToLiftWriteRestriction(
 	auto result = std::make_unique<Ui::FlatButton>(
 		parent,
 		tr::lng_restricted_boost_group(tr::now),
-		st::historyComposeButton);
+		st::webLookComposeButton);
+	AyuGlass::Underlay(result.get(), st::historyComposeButtonBg);
 	result->setClickedCallback([=] {
 		const auto window = show->resolveWindow();
 		window->resolveBoostState(peer->asChannel(), boosts);
@@ -1531,8 +1529,9 @@ std::unique_ptr<Ui::AbstractButton> AyuForwardWriteRestriction(
 	auto result = std::make_unique<FlatButton>(
 		parent,
 		QString(),
-		st::historyComposeButton);
+		st::webLookComposeButton);
 	const auto raw = result.get();
+	AyuGlass::Underlay(raw, st::historyComposeButtonBg);
 
 	const auto title = CreateChild<FlatLabel>(
 		raw,
@@ -1589,13 +1588,16 @@ std::unique_ptr<Ui::AbstractButton> FrozenWriteRestriction(
 		FreezeInfoStyleOverride st) {
 	using namespace Ui;
 
+	const auto bar = (type == FrozenWriteRestrictionType::DialogsList);
 	auto result = std::make_unique<FlatButton>(
 		parent,
 		QString(),
-		st::historyComposeButton);
+		bar ? st::historyComposeButton : st::webLookComposeButton);
 	const auto raw = result.get();
+	if (!bar) {
+		AyuGlass::Underlay(raw, st::historyComposeButtonBg);
+	}
 
-	const auto bar = (type == FrozenWriteRestrictionType::DialogsList);
 	const auto title = CreateChild<FlatLabel>(
 		raw,
 		(bar ? tr::lng_frozen_bar_title : tr::lng_frozen_restrict_title)(

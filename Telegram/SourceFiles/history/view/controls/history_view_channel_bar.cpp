@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_channel_bar.h"
 
+#include "ui/painter.h"
 #include "api/api_chat_participants.h"
 #include "api/api_news_feed.h"
 #include "apiwrap.h"
@@ -423,7 +424,13 @@ void ChannelBarButton::paintEvent(QPaintEvent *e) {
 
 	const auto over = isOver();
 	const auto inner = QRect(0, height() - _st.height, width(), _st.height);
-	p.fillRect(inner, over ? _st.overBgColor : _st.bgColor);
+	{
+		auto hq = PainterHighQualityEnabler(p);
+		const auto radius = std::min(_st.radius, inner.height() / 2);
+		p.setPen(Qt::NoPen);
+		p.setBrush(over ? _st.overBgColor : _st.bgColor);
+		p.drawRoundedRect(inner, radius, radius);
+	}
 
 	paintRipple(p, 0, 0);
 

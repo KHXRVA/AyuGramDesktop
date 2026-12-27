@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/bot_keyboard.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_bot.h"
 #include "core/click_handler_types.h"
 #include "data/data_session.h"
@@ -213,7 +214,9 @@ void BotKeyboard::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
 	auto clip = e->rect();
-	p.fillRect(clip, st::historyComposeAreaBg);
+	if (!AyuGlass::Under(this)) {
+		p.fillRect(clip, st::historyComposeAreaBg);
+	}
 
 	if (_impl) {
 		int x = rtl() ? st::botKbScroll.width : _st->margin;

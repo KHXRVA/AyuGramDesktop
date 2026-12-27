@@ -662,6 +662,17 @@ HistoryWidget::HistoryWidget(
 	});
 	InitMessageFieldFade(_field, st::webLookComposeField.textBg);
 
+	for (const auto button : std::initializer_list<QWidget*>{
+		_unblock.data(),
+		_botStart.data(),
+		_joinChannel.data(),
+		_muteUnmute.data(),
+		_discuss.data(),
+		_reportMessages.data(),
+	}) {
+		AyuGlass::Underlay(button, st::historyComposeButtonBg);
+	}
+
 	setupFastButtonMode();
 	initAiButton();
 	initSendAsFileButton();
@@ -12326,6 +12337,13 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 	}
 	const auto paused = controller()->isGifPausedAtLeastFor(
 		Window::GifPauseReason::Any);
+	if (!_kbScroll->isHidden()) {
+		AyuGlass::FillBar(
+			p,
+			this,
+			_kbScroll->geometry(),
+			st::historyComposeAreaBg->c);
+	}
 	const auto pill = contentLeft() + st::webLookPill;
 	const auto pillRight = width() - _fieldBarCancel->x() - _fieldBarCancel->width();
 	{

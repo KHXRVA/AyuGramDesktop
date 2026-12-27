@@ -1385,7 +1385,9 @@ void Widget::updateCommunityAddChatButton() {
 		const auto fadeHeight = st::communityAddChatButtonMargin.top()
 			+ st::communityAddChatButton.height
 			+ st::communityAddChatButtonMargin.bottom();
-		PaintBottomFade(p, entity->width(), fadeHeight, st::dialogsBg);
+		if (!AyuGlass::Enabled()) {
+			PaintBottomFade(p, entity->width(), fadeHeight, st::dialogsBg);
+		}
 	});
 
 	_communityAddChat.reset(wrap.release());

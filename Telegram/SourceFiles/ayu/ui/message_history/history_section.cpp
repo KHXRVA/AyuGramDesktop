@@ -6,6 +6,7 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/message_history/history_section.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "ayu/ui/message_history/history_inner.h"
 #include "base/timer.h"
@@ -362,7 +363,7 @@ void FixedBar::setAnimatingMode(bool enabled) {
 void FixedBar::paintEvent(QPaintEvent *e) {
 	if (!_animatingMode) {
 		auto p = QPainter(this);
-		p.fillRect(e->rect(), st::topBarBg);
+		AyuGlass::Fill(p, this, e->rect(), st::topBarBg->c);
 	}
 }
 

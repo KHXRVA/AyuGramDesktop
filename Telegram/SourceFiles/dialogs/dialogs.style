@@ -844,7 +844,7 @@ recentPeersItem: PeerListItem(defaultPeerListItem) {
 	namePosition: point(64px, 9px);
 	statusPosition: point(64px, 30px);
 	button: OutlineButton(defaultPeerListButton) {
-		textBg: contactsBg;
+		textBg: transparent;
 		textBgOver: contactsBgOver;
 		ripple: defaultRippleAnimation;
 	}

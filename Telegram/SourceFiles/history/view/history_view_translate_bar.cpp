@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_translate_bar.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "boxes/translate_box.h"
 #include "chat_helpers/stickers_lottie.h"
 #include "core/application.h"
@@ -257,7 +258,7 @@ void TranslateBar::updateShadowGeometry(QRect wrapGeometry) {
 		wrapGeometry.x(),
 		wrapGeometry.y() + wrapGeometry.height(),
 		wrapGeometry.width(),
-		st::lineWidth);
+		0);
 	_shadow->setGeometry(_shadowGeometryPostprocess
 		? _shadowGeometryPostprocess(regular)
 		: regular);
@@ -277,11 +278,15 @@ void TranslateBar::setup(not_null<History*> history) {
 	};
 	const auto button = static_cast<Ui::AbstractButton*>(_wrap.entity());
 	button->resize(0, st::historyTranslateBarHeight);
-	button->setAttribute(Qt::WA_OpaquePaintEvent);
 
 	button->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
-		QPainter(button).fillRect(clip, st::historyComposeButtonBg);
+		auto p = QPainter(button);
+		AyuGlass::FillBar(
+			p,
+			button,
+			button->rect(),
+			st::historyComposeButtonBg->c);
 	}, button->lifetime());
 
 	button->setClickedCallback([=] {

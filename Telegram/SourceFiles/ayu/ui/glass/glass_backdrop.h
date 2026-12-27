@@ -6,6 +6,8 @@
 // Copyright @Radolyn, 2026
 #pragma once
 
+#include "ui/style/style_core_color.h"
+
 #include <QtCore/QPointer>
 #include <QtGui/QPixmap>
 
@@ -24,13 +26,16 @@ class SessionController;
 namespace AyuGlass {
 
 [[nodiscard]] bool Enabled();
+[[nodiscard]] bool Under(not_null<QWidget*> widget);
 
 class Backdrop final {
 public:
 	Backdrop(
 		not_null<MainWidget*> content,
 		not_null<Window::SessionController*> controller);
+	~Backdrop();
 
+	[[nodiscard]] not_null<QWidget*> content() const;
 	[[nodiscard]] QBrush brush(not_null<QWidget*> widget);
 	void invalidate();
 
@@ -63,5 +68,20 @@ void FillRounded(
 	QRect rect,
 	float64 radius,
 	const QColor &color);
+void FillBar(
+	QPainter &p,
+	not_null<QWidget*> widget,
+	QRect rect,
+	const QColor &color);
+void FillWindow(
+	QPainter &p,
+	not_null<QWidget*> widget,
+	QRect rect,
+	float64 radius,
+	const QColor &color);
+void Underlay(
+	not_null<QWidget*> widget,
+	const style::color &color,
+	int skip = 0);
 
 } // namespace AyuGlass

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/ui/top_peers_strip.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "base/event_filter.h"
 #include "lang/lang_keys.h"
 #include "ui/effects/ripple_animation.h"
@@ -147,7 +148,9 @@ void TopPeersStrip::setupHeader() {
 	}, _header.lifetime());
 
 	_header.paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(&_header).fillRect(clip, st::searchedBarBg);
+		if (!AyuGlass::Under(&_header)) {
+			QPainter(&_header).fillRect(clip, st::searchedBarBg);
+		}
 	}, _header.lifetime());
 }
 

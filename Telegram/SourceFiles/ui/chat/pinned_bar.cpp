@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/pinned_bar.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "styles/palette.h"
 #include "ui/chat/message_bar.h"
 #include "ui/effects/spoiler_mess.h"
@@ -43,19 +44,11 @@ PinnedBar::PinnedBar(
 	_wrap.entity()->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(_wrap.entity());
-		auto hq = PainterHighQualityEnabler(p);
-		const auto pill = st::webLookPill;
-		const auto rect = QRect(
-			pill,
-			0,
-			_wrap.entity()->width() - 2 * pill,
-			_wrap.entity()->height());
-		const auto radius = std::min(
-			rect.height() / 2,
-			st::webLookComposeRadius);
-		p.setPen(Qt::NoPen);
-		p.setBrush(st::historyPinnedBg);
-		p.drawRoundedRect(rect, radius, radius);
+		AyuGlass::FillBar(
+			p,
+			_wrap.entity(),
+			_wrap.entity()->rect(),
+			st::historyPinnedBg->c);
 	}, lifetime());
 
 	if (customEmojiPausedChanges) {

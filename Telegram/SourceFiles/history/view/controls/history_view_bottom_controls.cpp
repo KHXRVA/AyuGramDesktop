@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_bottom_controls.h"
 
+#include "styles/style_ayu_styles.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_news_feed.h"
 #include "apiwrap.h"
 #include "boxes/star_gift_box.h"
@@ -236,23 +238,32 @@ void BottomControls::setupButtons() {
 		_unblock = std::make_unique<Ui::FlatButton>(
 			this,
 			tr::lng_unblock_button(tr::now, tr::upper),
-			st::historyUnblock);
+			st::webLookUnblock);
 		_botStart = std::make_unique<Ui::FlatButton>(
 			this,
 			tr::lng_bot_start(tr::now, tr::upper),
-			st::historyComposeButton);
+			st::webLookComposeButton);
 		_joinChannel = std::make_unique<ChannelBarButton>(
 			this,
 			tr::lng_profile_join_channel(tr::now, tr::upper),
-			st::historyComposeButton);
+			st::webLookComposeButton);
 		_muteUnmute = std::make_unique<ChannelBarButton>(
 			this,
 			tr::lng_channel_mute(tr::now, tr::upper),
-			st::historyComposeButton);
+			st::webLookComposeButton);
 		_reportMessages = std::make_unique<Ui::FlatButton>(
 			this,
 			QString(),
-			st::historyComposeButton);
+			st::webLookComposeButton);
+		for (const auto button : {
+			_unblock.get(),
+			_botStart.get(),
+			static_cast<Ui::FlatButton*>(_joinChannel.get()),
+			static_cast<Ui::FlatButton*>(_muteUnmute.get()),
+			_reportMessages.get(),
+		}) {
+			AyuGlass::Underlay(button, st::historyComposeButtonBg);
+		}
 		_unblock->hide();
 		_botStart->hide();
 		_joinChannel->hide();
@@ -297,7 +308,8 @@ void BottomControls::setupButtons() {
 		_joinGroup = std::make_unique<Ui::FlatButton>(
 			this,
 			QString(),
-			st::historyComposeButton);
+			st::webLookComposeButton);
+		AyuGlass::Underlay(_joinGroup.get(), st::historyComposeButtonBg);
 		_joinGroup->hide();
 		_joinGroup->setClickedCallback([=] {
 			_actionRequests.fire(BottomControlsAction::JoinGroup);
@@ -391,8 +403,9 @@ void BottomControls::setupOpenChatButton() {
 			: _sublist->sublistPeer()->isUser()
 			? tr::lng_saved_open_chat(tr::now)
 			: tr::lng_saved_open_group(tr::now)),
-		st::historyComposeButton);
+		st::webLookComposeButton);
 
+	AyuGlass::Underlay(_openChatButton.get(), st::historyComposeButtonBg);
 	_openChatButton->setClickedCallback([=] {
 		_controller->showPeerHistory(
 			_sublist->sublistPeer(),
@@ -415,7 +428,12 @@ void BottomControls::setupAboutHiddenAuthor() {
 		auto p = QPainter(_aboutHiddenAuthor.get());
 		auto rect = _aboutHiddenAuthor->rect();
 
-		p.fillRect(rect, st::historyReplyBg);
+		AyuGlass::FillRounded(
+			p,
+			_aboutHiddenAuthor.get(),
+			rect,
+			rect.height() / 2.,
+			st::historyReplyBg->c);
 
 		p.setFont(st::normalFont);
 		p.setPen(st::windowSubTextFg);
@@ -526,13 +544,14 @@ void BottomControls::refreshDirectMessageShown() {
 }
 
 void BottomControls::recomputeContentHeight() {
-	const auto h = _openChatButton
+	const auto content = _openChatButton
 		? _openChatButton->height()
 		: _aboutHiddenAuthor
 		? st::historyUnblock.height
 		: isButtonActive()
 		? st::historyComposeButton.height
 		: 0;
+	const auto h = content ? (content + st::webLookPill) : 0;
 	resize(width(), h);
 	setVisible(h > 0);
 	_contentHeight = h;
@@ -604,16 +623,25 @@ bool BottomControls::isChoosingTheme() const {
 
 void BottomControls::resizeEvent(QResizeEvent *e) {
 	RpWidget::resizeEvent(e);
-	const auto w = width();
+	const auto left = st::webLookPill;
+	const auto w = width() - 2 * left;
 	if (_openChatButton) {
-		_openChatButton->setGeometry(0, 0, w, _openChatButton->height());
+		_openChatButton->setGeometry(left, 0, w, _openChatButton->height());
 		return;
 	}
 	if (_aboutHiddenAuthor) {
-		_aboutHiddenAuthor->setGeometry(0, 0, w, st::historyUnblock.height);
+		_aboutHiddenAuthor->setGeometry(
+			left,
+			0,
+			w,
+			st::historyUnblock.height);
 		return;
 	}
-	const auto fullRect = QRect(0, 0, w, st::historyComposeButton.height);
+	const auto fullRect = QRect(
+		left,
+		0,
+		w,
+		st::historyComposeButton.height);
 	if (_botStart) {
 		_botStart->setGeometry(fullRect);
 	}

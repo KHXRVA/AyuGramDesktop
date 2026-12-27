@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_compose_search.h"
 
+#include "styles/style_ayu_styles.h"
+#include "window/section_widget.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_messages_search_merged.h"
 #include "boxes/peer_list_box.h"
 #include "core/click_handler_types.h"
@@ -396,19 +399,31 @@ TopBar::TopBar(
 
 	sizeValue(
 	) | rpl::on_next([=](const QSize &s) {
-		const auto height = st::topBarHeight;
-		_cancel->moveToLeft(0, (height - _cancel->height()) / 2);
+		const auto pill = st::webLookPill;
+		const auto height = st::topBarHeight + 2 * pill;
+		_cancel->moveToLeft(pill, (height - _cancel->height()) / 2);
 
 		const auto selectLeft = _cancel->x() + _cancel->width();
-		_select->resizeToWidth(s.width() - selectLeft);
+		_select->resizeToWidth(s.width() - selectLeft - 2 * pill);
 		_select->moveToLeft(selectLeft, (height - _select->height()) / 2);
 
 	}, lifetime());
 
 	paintRequest(
 	) | rpl::on_next([=](const QRect &r) {
+		Window::SectionWidget::PaintBackground(
+			_window,
+			_window->currentChatTheme(),
+			this,
+			r);
 		auto p = QPainter(this);
-		p.fillRect(r, st::dialogsBg);
+		const auto pill = st::webLookPill;
+		AyuGlass::FillRounded(
+			p,
+			this,
+			QRect(pill, pill, width() - 2 * pill, st::topBarHeight),
+			st::topBarHeight / 2.,
+			st::topBarBg->c);
 	}, lifetime());
 
 	_select->setQueryChangedCallback([=](const QString &) {
@@ -445,6 +460,7 @@ void TopBar::setInnerFocus() {
 
 void TopBar::updateSize() {
 	const auto height = st::topBarHeight
+		+ 2 * st::webLookPill
 		+ (_searchTags ? _searchTags->height() : 0);
 	resize(parentWidget()->width(), height);
 }
@@ -549,12 +565,16 @@ void TopBar::refreshTags() {
 		_searchTags->heightValue()
 	) | rpl::on_next([=](int width, int height) {
 		height += padding.top() + padding.bottom();
-		parent->setGeometry(0, st::topBarHeight, width, height);
+		parent->setGeometry(
+			0,
+			st::topBarHeight + 2 * st::webLookPill,
+			width,
+			height);
 	}, _searchTags->lifetime());
 
 	parent->paintRequest() | rpl::on_next([=](const QRect &r) {
 		auto p = QPainter(parent);
-		p.fillRect(r, st::dialogsBg);
+		AyuGlass::FillBar(p, parent, parent->rect(), st::dialogsBg->c);
 		_searchTags->paint(p, position, crl::now(), false);
 	}, parent->lifetime());
 
@@ -703,7 +723,7 @@ BottomBar::BottomBar(not_null<Ui::RpWidget*> parent, bool fastShowChooseFrom)
 , _showList(base::make_unique_q<Ui::FlatButton>(
 	this,
 	QString(),
-	st::historyComposeButton))
+	st::webLookComposeButton))
 // Icons are swaped.
 , _previous({ base::make_unique_q<Ui::IconButton>(this, st::calendarNext) })
 , _next({ base::make_unique_q<Ui::IconButton>(this, st::calendarPrevious) })
@@ -720,8 +740,9 @@ BottomBar::BottomBar(not_null<Ui::RpWidget*> parent, bool fastShowChooseFrom)
 	parent->geometryValue(
 	) | rpl::on_next([=](const QRect &r) {
 		const auto height = st::historyComposeButton.height;
-		resize(r.width(), height);
-		moveToLeft(0, r.height() - height);
+		const auto pill = st::webLookPill;
+		resize(r.width() - 2 * pill, height);
+		moveToLeft(pill, r.height() - height - pill);
 	}, lifetime());
 
 	auto mapSize = rpl::map([=] { return size(); });
@@ -754,7 +775,12 @@ BottomBar::BottomBar(not_null<Ui::RpWidget*> parent, bool fastShowChooseFrom)
 	paintRequest(
 	) | rpl::on_next([=](const QRect &r) {
 		auto p = QPainter(this);
-		p.fillRect(r, st::dialogsBg);
+		AyuGlass::FillRounded(
+			p,
+			this,
+			rect(),
+			height() / 2.,
+			st::dialogsBg->c);
 	}, lifetime());
 
 	_current.value(
@@ -954,7 +980,7 @@ ComposeSearch::Inner::Inner(
 	) | rpl::on_next([=](const QRect &top, const QRect &bottom) {
 		_list.container->setGeometry(QRect(
 			top.topLeft() + QPoint(0, top.height()),
-			bottom.topLeft() + QPoint(bottom.width(), 0)));
+			QPoint(top.x() + top.width(), bottom.y())));
 	}, _list.container->lifetime());
 
 	_topBar->keyEvents(

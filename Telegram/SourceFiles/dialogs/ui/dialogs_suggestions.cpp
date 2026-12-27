@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/ui/dialogs_suggestions.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_chat_participants.h"
 #include "api/api_peer_search.h"
 #include "apiwrap.h"
@@ -931,7 +932,9 @@ void Suggestions::ObjectListController::setupPlainDivider(
 		label->moveToLeft(x, y, size.width());
 	}, raw->lifetime());
 	raw->paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(raw).fillRect(clip, st::searchedBarBg);
+		if (!AyuGlass::Under(raw)) {
+			QPainter(raw).fillRect(clip, st::searchedBarBg);
+		}
 	}, raw->lifetime());
 
 	delegate()->peerListSetAboveWidget(std::move(result));
@@ -999,7 +1002,9 @@ void Suggestions::ObjectListController::setupExpandDivider(
 	}, raw->lifetime());
 
 	raw->paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(raw).fillRect(clip, st::searchedBarBg);
+		if (!AyuGlass::Under(raw)) {
+			QPainter(raw).fillRect(clip, st::searchedBarBg);
+		}
 	}, raw->lifetime());
 
 	delegate()->peerListSetAboveWidget(std::move(result));
@@ -1121,7 +1126,9 @@ void RecentsController::setupDivider() {
 		label->moveToLeft(x, y, size.width());
 	}, raw->lifetime());
 	raw->paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(raw).fillRect(clip, st::searchedBarBg);
+		if (!AyuGlass::Under(raw)) {
+			QPainter(raw).fillRect(clip, st::searchedBarBg);
+		}
 	}, raw->lifetime());
 
 	delegate()->peerListSetAboveWidget(std::move(result));
@@ -3258,7 +3265,13 @@ void Suggestions::paintEvent(QPaintEvent *e) {
 	color.setAlphaF(color.alphaF() * opacity);
 
 	auto p = QPainter(this);
-	p.fillRect(e->rect(), color);
+	if (AyuGlass::Under(this)) {
+		p.setOpacity(opacity);
+		AyuGlass::Fill(p, this, e->rect(), st::windowBg->c);
+		p.setOpacity(1.);
+	} else {
+		p.fillRect(e->rect(), color);
+	}
 	if (!_cache.isNull()) {
 		if (!_dirtyChatRows.isEmpty()) {
 			const auto dirty = std::exchange(
@@ -3266,6 +3279,13 @@ void Suggestions::paintEvent(QPaintEvent *e) {
 				QRegion());
 			const auto pos = dirty.boundingRect().topLeft();
 			auto painter = QPainter(&_cache);
+			painter.setCompositionMode(QPainter::CompositionMode_Source);
+			for (const auto &rect : dirty) {
+				painter.fillRect(
+					rect.translated(_chatsScroll->pos()),
+					Qt::transparent);
+			}
+			painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
 			Ui::RenderWidget(
 				painter,
 				_chatsScroll.get(),

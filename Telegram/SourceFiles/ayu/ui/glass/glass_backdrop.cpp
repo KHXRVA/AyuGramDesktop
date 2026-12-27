@@ -7,6 +7,7 @@
 #include "ayu/ui/glass/glass_backdrop.h"
 
 #include "ayu/ayu_settings.h"
+#include "base/event_filter.h"
 #include "mainwidget.h"
 #include "ui/chat/chat_theme.h"
 #include "ui/image/image_prepare.h"
@@ -15,6 +16,7 @@
 #include "window/section_widget.h"
 #include "window/themes/window_theme.h"
 #include "window/window_session_controller.h"
+#include "styles/style_ayu_styles.h"
 
 namespace AyuGlass {
 namespace {
@@ -22,6 +24,8 @@ namespace {
 constexpr auto kDownscale = 8;
 constexpr auto kBlurPasses = 2;
 constexpr auto kEdgeOpacity = 0.14;
+
+std::vector<Backdrop*> Backdrops;
 
 [[nodiscard]] Backdrop *Find(not_null<QWidget*> widget) {
 	if (!Enabled()) {
@@ -35,10 +39,64 @@ constexpr auto kEdgeOpacity = 0.14;
 	return nullptr;
 }
 
+[[nodiscard]] Backdrop *FindInWindow(not_null<QWidget*> widget) {
+	if (!Enabled()) {
+		return nullptr;
+	}
+	const auto window = widget->window();
+	const auto i = ranges::find_if(Backdrops, [&](Backdrop *backdrop) {
+		return (backdrop->content()->window() == window);
+	});
+	return (i != end(Backdrops)) ? *i : nullptr;
+}
+
 [[nodiscard]] QColor Tint(QColor color) {
 	const auto opacity = AyuSettings::getInstance().glassOpacity();
 	color.setAlphaF(color.alphaF() * opacity / 100.);
 	return color;
+}
+
+void Paint(
+		QPainter &p,
+		Backdrop *backdrop,
+		not_null<QWidget*> widget,
+		QRect rect,
+		float64 radius,
+		const QColor &color) {
+	const auto brush = backdrop ? backdrop->brush(widget) : QBrush();
+	const auto glass = (brush.style() != Qt::NoBrush);
+	const auto tint = glass ? Tint(color) : color;
+	if (radius <= 0.) {
+		if (glass) {
+			p.fillRect(rect, brush);
+		}
+		p.fillRect(rect, tint);
+		return;
+	}
+	auto hq = PainterHighQualityEnabler(p);
+	p.setPen(Qt::NoPen);
+	if (glass) {
+		p.setBrush(brush);
+		p.drawRoundedRect(rect, radius, radius);
+	}
+	p.setBrush(tint);
+	p.drawRoundedRect(rect, radius, radius);
+	if (!glass) {
+		return;
+	}
+	auto edge = QLinearGradient(rect.topLeft(), rect.bottomLeft());
+	auto light = QColor(255, 255, 255);
+	light.setAlphaF(kEdgeOpacity);
+	edge.setColorAt(0., light);
+	light.setAlphaF(kEdgeOpacity / 4.);
+	edge.setColorAt(1., light);
+	p.setBrush(Qt::NoBrush);
+	p.setPen(QPen(QBrush(edge), 1.));
+	p.drawRoundedRect(
+		QRectF(rect).marginsRemoved({ 0.5, 0.5, 0.5, 0.5 }),
+		radius - 0.5,
+		radius - 0.5);
+	p.setPen(Qt::NoPen);
 }
 
 } // namespace
@@ -47,11 +105,21 @@ bool Enabled() {
 	return AyuSettings::getInstance().glassPanels();
 }
 
+bool Under(not_null<QWidget*> widget) {
+	return (Find(widget) != nullptr);
+}
+
 Backdrop::Backdrop(
 	not_null<MainWidget*> content,
 	not_null<Window::SessionController*> controller)
 : _content(content)
 , _controller(controller) {
+	Backdrops.push_back(this);
+
+	_content->sizeValue() | rpl::skip(1) | rpl::on_next([=] {
+		invalidate();
+	}, _lifetime);
+
 	Window::Theme::Background()->updates(
 	) | rpl::on_next([=](const Window::Theme::BackgroundUpdate &) {
 		invalidate();
@@ -68,6 +136,14 @@ Backdrop::Backdrop(
 	) | rpl::on_next([=] {
 		invalidate();
 	}, _lifetime);
+}
+
+Backdrop::~Backdrop() {
+	Backdrops.erase(ranges::remove(Backdrops, this), end(Backdrops));
+}
+
+not_null<QWidget*> Backdrop::content() const {
+	return _content;
 }
 
 void Backdrop::invalidate() {
@@ -154,9 +230,28 @@ QBrush Backdrop::brush(not_null<QWidget*> widget) {
 	if (_pixmap.isNull()) {
 		return QBrush();
 	}
-	const auto offset = widget->mapTo(_content.get(), QPoint());
 	auto result = QBrush(_pixmap);
-	result.setTransform(QTransform::fromTranslate(-offset.x(), -offset.y()));
+	if (_content->isAncestorOf(widget)) {
+		const auto offset = widget->mapTo(_content.get(), QPoint());
+		result.setTransform(
+			QTransform::fromTranslate(-offset.x(), -offset.y()));
+		return result;
+	}
+	const auto window = widget->window();
+	const auto position = widget->mapTo(window, QPoint());
+	const auto origin = _content->mapTo(window, QPoint());
+	const auto top = origin.y() - position.y();
+	if (position.x() + widget->width() <= origin.x()) {
+		auto mirrored = QTransform::fromTranslate(
+			origin.x() - position.x(),
+			top);
+		mirrored.scale(-1., 1.);
+		result.setTransform(mirrored);
+	} else {
+		auto stretched = QTransform::fromTranslate(-position.x(), top);
+		stretched.scale(window->width() / float64(_size.width()), 1.);
+		result.setTransform(stretched);
+	}
 	return result;
 }
 
@@ -165,13 +260,7 @@ void Fill(
 		not_null<QWidget*> widget,
 		QRect rect,
 		const QColor &color) {
-	const auto backdrop = Find(widget);
-	if (!backdrop) {
-		p.fillRect(rect, color);
-		return;
-	}
-	p.fillRect(rect, backdrop->brush(widget));
-	p.fillRect(rect, Tint(color));
+	Paint(p, Find(widget), widget, rect, 0., color);
 }
 
 void FillRounded(
@@ -180,32 +269,51 @@ void FillRounded(
 		QRect rect,
 		float64 radius,
 		const QColor &color) {
-	auto hq = PainterHighQualityEnabler(p);
-	p.setPen(Qt::NoPen);
-	const auto backdrop = Find(widget);
-	if (!backdrop) {
-		p.setBrush(color);
-		p.drawRoundedRect(rect, radius, radius);
+	Paint(p, Find(widget), widget, rect, radius, color);
+}
+
+void FillBar(
+		QPainter &p,
+		not_null<QWidget*> widget,
+		QRect rect,
+		const QColor &color) {
+	const auto pill = st::webLookPill;
+	const auto line = st::lineWidth;
+	const auto inner = rect.marginsRemoved({ pill, line, pill, line });
+	if (inner.isEmpty()) {
 		return;
 	}
-	p.setBrush(backdrop->brush(widget));
-	p.drawRoundedRect(rect, radius, radius);
-	p.setBrush(Tint(color));
-	p.drawRoundedRect(rect, radius, radius);
+	const auto radius = std::min(
+		inner.height() / 2,
+		st::webLookComposeRadius);
+	FillRounded(p, widget, inner, radius, color);
+}
 
-	auto edge = QLinearGradient(rect.topLeft(), rect.bottomLeft());
-	auto light = QColor(255, 255, 255);
-	light.setAlphaF(kEdgeOpacity);
-	edge.setColorAt(0., light);
-	light.setAlphaF(kEdgeOpacity / 4.);
-	edge.setColorAt(1., light);
-	p.setBrush(Qt::NoBrush);
-	p.setPen(QPen(QBrush(edge), 1.));
-	p.drawRoundedRect(
-		QRectF(rect).marginsRemoved({ 0.5, 0.5, 0.5, 0.5 }),
-		radius - 0.5,
-		radius - 0.5);
-	p.setPen(Qt::NoPen);
+void FillWindow(
+		QPainter &p,
+		not_null<QWidget*> widget,
+		QRect rect,
+		float64 radius,
+		const QColor &color) {
+	Paint(p, FindInWindow(widget), widget, rect, radius, color);
+}
+
+void Underlay(
+		not_null<QWidget*> widget,
+		const style::color &color,
+		int skip) {
+	base::install_event_filter(widget, [=](not_null<QEvent*> e) {
+		if (e->type() == QEvent::Paint) {
+			auto p = QPainter(widget.get());
+			const auto inner = widget->rect().marginsRemoved(
+				{ skip, 0, skip, 0 });
+			const auto radius = std::min(
+				inner.height() / 2,
+				st::webLookComposeRadius);
+			FillRounded(p, widget, inner, radius, color->c);
+		}
+		return base::EventFilterResult::Continue;
+	});
 }
 
 } // namespace AyuGlass

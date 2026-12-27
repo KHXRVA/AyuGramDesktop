@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/sponsored_message_bar.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "core/application.h"
 #include "core/click_handler_types.h"
 #include "core/ui_integration.h" // TextContext
@@ -275,7 +276,7 @@ void FillSponsoredMessageBar(
 
 	const auto draw = [=](QPainter &p) {
 		const auto r = widget->rect();
-		p.fillRect(r, st::historyPinnedBg);
+		AyuGlass::FillBar(p, widget, r, st::historyPinnedBg->c);
 		widget->paintRipple(p, 0, 0);
 		const auto leftPadding = st::msgReplyBarSkip + st::msgReplyBarSkip;
 		const auto rightPadding = st::msgReplyBarSkip;
@@ -406,20 +407,6 @@ void FillSponsoredMessageBar(
 		auto dummy = QImage(1, 1, QImage::Format_ARGB32);
 		auto p = QPainter(&dummy);
 		draw(p);
-	}
-
-	{
-		const auto top = Ui::CreateChild<PlainShadow>(widget);
-		const auto bottom = Ui::CreateChild<PlainShadow>(widget);
-		widget->sizeValue() | rpl::on_next([=] (const QSize &s) {
-			top->show();
-			top->raise();
-			top->resizeToWidth(s.width());
-			bottom->show();
-			bottom->raise();
-			bottom->resizeToWidth(s.width());
-			bottom->moveToLeft(0, s.height() - bottom->height());
-		}, top->lifetime());
 	}
 }
 

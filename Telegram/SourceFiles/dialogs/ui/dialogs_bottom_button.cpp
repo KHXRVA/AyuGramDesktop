@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/ui/dialogs_bottom_button.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ui/effects/radial_animation.h"
 #include "ui/color_contrast.h"
 #include "ui/painter.h"
@@ -159,7 +160,9 @@ void BottomButton::paintEvent(QPaintEvent *e) {
 			paintRipple(p, 0, 0, &st::universalRippleAnimation.color->c);
 		}
 	} else {
-		p.fillRect(r, over ? _st.overBgColor : _st.bgColor);
+		if (over || !AyuGlass::Under(this)) {
+			p.fillRect(r, over ? _st.overBgColor : _st.bgColor);
+		}
 		if (!isDisabled()) {
 			paintRipple(p, 0, 0);
 		}

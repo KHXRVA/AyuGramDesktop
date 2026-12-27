@@ -142,11 +142,13 @@ int PaintSuggestionBubbleBackground(
 		int cornerRadius) {
 	const auto &margins = st::dialogsTopBarSuggestionMargins;
 	const auto pill = outer - margins;
-	PaintTopFade(
-		p,
-		outer.width(),
-		margins.top() + pill.height() / 2,
-		st::dialogsBg->c);
+	if (!AyuGlass::Enabled()) {
+		PaintTopFade(
+			p,
+			outer.width(),
+			margins.top() + pill.height() / 2,
+			st::dialogsBg->c);
+	}
 	if (pill.isEmpty()) {
 		return 0;
 	}

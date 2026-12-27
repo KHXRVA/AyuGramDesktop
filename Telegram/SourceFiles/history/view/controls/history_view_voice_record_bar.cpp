@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_voice_record_bar.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_send_progress.h"
 #include "base/event_filter.h"
 #include "base/qt_signal_producer.h"
@@ -1048,7 +1049,7 @@ void ListenWrap::paint(QPainter &p) {
 		if (!_isShowAnimation) {
 			p.setOpacity(progress);
 		} else {
-			p.fillRect(bgRect, _st.bg);
+			AyuGlass::Fill(p, _parent, bgRect, _st.bg->c);
 		}
 		p.setPen(Qt::NoPen);
 		p.setBrush(anim::with_alpha(
@@ -3824,7 +3825,7 @@ void VoiceRecordBar::paintEvent(QPaintEvent *e) {
 		p.setOpacity(showAnimationRatio());
 	}
 	if (_backgroundRect) {
-		_backgroundRect->paint(p, rect());
+		AyuGlass::FillRounded(p, this, rect(), _st.radius, _st.bg->c);
 	} else {
 		p.fillRect(e->rect(), _st.bg);
 	}

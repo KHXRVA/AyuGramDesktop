@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/dialogs_community_chats_list.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "data/data_changes.h"
 #include "data/data_channel.h"
 #include "data/data_community.h"
@@ -156,7 +157,7 @@ void CommunityChatsList::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
 	const auto clip = e->rect();
-	p.fillRect(clip, st::dialogsBg);
+	AyuGlass::Fill(p, this, clip, st::dialogsBg->c);
 	if (_view.empty()) {
 		return;
 	}
@@ -165,7 +166,7 @@ void CommunityChatsList::paintEvent(QPaintEvent *e) {
 	auto context = Ui::PaintContext{
 		.st = _st,
 		.community = _community,
-		.currentBg = st::dialogsBg,
+		.currentBg = AyuGlass::Under(this) ? QBrush() : st::dialogsBg->b,
 		.now = crl::now(),
 		.width = width(),
 		.paused = paused,

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_contact_status.h"
 
+#include "styles/style_ayu_styles.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_blocked_peers.h"
 #include "apiwrap.h"
 #include "base/timer.h"
@@ -154,7 +156,6 @@ void FinalizeSetBotPhotoFirstOpenState(not_null<PeerData*> peer) {
 	raw->paintRequest(
 	) | rpl::on_next([=, &icon] {
 		auto p = QPainter(raw);
-		p.fillRect(raw->rect(), st::historyContactStatusButton.bgColor);
 		raw->paintRipple(p, 0, 0);
 		icon.paintInCenter(p, raw->rect());
 	}, raw->lifetime());
@@ -382,13 +383,13 @@ ContactStatus::Bar::Bar(
 		}
 	}, _add->lifetime());
 	_emojiStatusInfo->paintRequest(
-	) | rpl::on_next([=, raw = _emojiStatusInfo.data()](QRect clip) {
+	) | rpl::on_next([=] {
 		_emojiStatusRepaintScheduled = false;
-		QPainter(raw).fillRect(clip, st::historyComposeButtonBg);
 	}, lifetime());
-	_explanationInfo->paintRequest(
-	) | rpl::on_next([raw = _explanationInfo.data()](QRect clip) {
-		QPainter(raw).fillRect(clip, st::historyComposeButtonBg);
+	paintRequest(
+	) | rpl::on_next([=] {
+		auto p = QPainter(this);
+		AyuGlass::FillBar(p, this, rect(), st::historyComposeButtonBg->c);
 	}, lifetime());
 }
 
@@ -780,7 +781,7 @@ void SlidingBar::setup(not_null<Ui::RpWidget*> parent) {
 			geometry.x(),
 			geometry.y() + geometry.height(),
 			geometry.width(),
-			st::lineWidth);
+			0);
 	}, _shadow.lifetime());
 
 	_shadow.showOn(rpl::combine(
@@ -1388,7 +1389,7 @@ void BusinessBotStatus::Bar::showMenu() {
 
 void BusinessBotStatus::Bar::paintEvent(QPaintEvent *e) {
 	QPainter p(this);
-	p.fillRect(e->rect(), st::historyContactStatusButton.bgColor);
+	AyuGlass::FillBar(p, this, rect(), st::historyComposeButtonBg->c);
 }
 
 int BusinessBotStatus::Bar::resizeGetHeight(int newWidth) {
@@ -1512,6 +1513,10 @@ TopicReopenBar::TopicReopenBar(
 	tr::lng_forum_topic_reopen(tr::now),
 	st::historyContactStatusButton))
 , _bar(parent, object_ptr<Ui::FlatButton>::fromRaw(_reopen)) {
+	AyuGlass::Underlay(
+		_reopen.data(),
+		st::historyComposeButtonBg,
+		st::webLookPill);
 	setupState();
 	setupHandler();
 }
@@ -1585,7 +1590,7 @@ rpl::producer<> PaysStatus::Bar::removeClicks() const {
 
 void PaysStatus::Bar::paintEvent(QPaintEvent *e) {
 	QPainter p(this);
-	p.fillRect(e->rect(), st::historyContactStatusButton.bgColor);
+	AyuGlass::FillBar(p, this, rect(), st::historyComposeButtonBg->c);
 }
 
 int PaysStatus::Bar::resizeGetHeight(int newWidth) {

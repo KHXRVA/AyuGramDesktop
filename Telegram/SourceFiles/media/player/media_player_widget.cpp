@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/player/media_player_widget.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "data/data_document.h"
@@ -282,7 +283,10 @@ void Widget::setupRightControls() {
 		auto p = QPainter(raw);
 		const auto &icon = st::mediaPlayerControlsFade;
 		const auto fade = QRect(0, 0, icon.width(), raw->height());
-		if (fade.intersects(clip)) {
+		if (AyuGlass::Under(raw)) {
+			AyuGlass::Fill(p, raw, clip, st::mediaPlayerBg->c);
+			return;
+		} else if (fade.intersects(clip)) {
 			icon.fill(p, fade);
 		}
 		const auto fill = clip.intersected(
@@ -455,7 +459,7 @@ void Widget::paintEvent(QPaintEvent *e) {
 	auto fill = e->rect().intersected(
 		QRect(0, 0, width(), st::mediaPlayerHeight + st::lineWidth));
 	if (!fill.isEmpty()) {
-		p.fillRect(fill, st::mediaPlayerBg);
+		AyuGlass::Fill(p, this, fill, st::mediaPlayerBg->c);
 	}
 }
 

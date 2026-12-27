@@ -343,12 +343,10 @@ void ChatSearchIn::showMenu() {
 void ChatSearchIn::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	const auto top = QRect(0, 0, width(), st::searchedBarHeight);
-	p.fillRect(top, st::searchedBarBg);
-	AyuGlass::Fill(
-		p,
-		this,
-		rect().translated(0, st::searchedBarHeight),
-		st::dialogsBg->c);
+	AyuGlass::Fill(p, this, rect(), st::dialogsBg->c);
+	if (!AyuGlass::Under(this)) {
+		p.fillRect(top, st::searchedBarBg);
+	}
 
 	p.setFont(st::searchedBarFont);
 	p.setPen(st::searchedBarFg);

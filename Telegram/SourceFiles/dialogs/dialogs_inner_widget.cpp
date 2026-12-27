@@ -1768,7 +1768,9 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		}
 
 		if (!_idSearchResults.empty()) {
-			p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
+			if (!AyuGlass::Enabled()) {
+				p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
+			}
 			p.setFont(st::searchedBarFont);
 			p.setPen(st::searchedBarFg);
 			Ui::DrawTextLeft(p, st::searchedBarPosition.x(), st::searchedBarPosition.y(), width(), tr::ayu_SearchByIDResults(tr::now));
@@ -1812,7 +1814,9 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		}
 
 		if (!_peerSearchResults.empty()) {
-			p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
+			if (!AyuGlass::Enabled()) {
+				p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
+			}
 			p.setFont(st::searchedBarFont);
 			p.setPen(st::searchedBarFg);
 			Ui::DrawTextLeft(
@@ -1884,7 +1888,9 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		if (_idSearchResults.empty() && _previewResults.empty() && _searchResults.empty()) {
 			if (_loadingAnimation) {
 				const auto text = tr::lng_contacts_loading(tr::now);
-				p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
+				if (!AyuGlass::Enabled()) {
+					p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
+				}
 				p.setFont(st::searchedBarFont);
 				p.setPen(st::searchedBarFg);
 				Ui::DrawTextLeft(
@@ -1899,7 +1905,9 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 		}
 		if (!_previewResults.empty()) {
 			const auto text = tr::lng_search_tab_public_posts(tr::now);
-			p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
+			if (!AyuGlass::Enabled()) {
+				p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
+			}
 			p.setFont(st::searchedBarFont);
 			p.setPen(st::searchedBarFg);
 			Ui::DrawTextLeft(
@@ -1987,7 +1995,9 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			const auto searchLowerText = (_searchHashOrCashtag == HashOrCashtag::None)
 				? _searchState.query.toLower()
 				: QString();
-			p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
+			if (!AyuGlass::Enabled()) {
+				p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
+			}
 			p.setFont(st::searchedBarFont);
 			p.setPen(st::searchedBarFg);
 			Ui::DrawTextLeft(

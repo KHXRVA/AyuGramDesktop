@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_subsection_tabs.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "core/ui_integration.h"
@@ -203,11 +204,13 @@ void SubsectionTabs::setupHorizontal(
 		auto p = QPainter(widget);
 
 		const auto line = st::lineWidth;
-		p.fillRect(
+		AyuGlass::Fill(
+			p,
+			widget,
 			clip.intersected(
 				widget->rect().marginsRemoved(
 					{ 0, bottom ? line : 0, 0, bottom ? 0 : line })),
-			st::windowBg);
+			st::windowBg->c);
 		if (bottom) {
 			const auto shadow = QRect(
 				0,
@@ -277,7 +280,8 @@ void SubsectionTabs::setupVertical(not_null<QWidget*> parent) {
 	}, scroll->lifetime());
 
 	_vertical->paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(_vertical).fillRect(clip, st::windowBg);
+		auto p = QPainter(_vertical);
+		AyuGlass::Fill(p, _vertical, clip, st::windowBg->c);
 	}, _vertical->lifetime());
 
 	_layoutRequests.fire({});
