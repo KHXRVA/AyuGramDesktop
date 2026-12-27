@@ -2820,12 +2820,12 @@ void MainWidget::paintEvent(QPaintEvent *e) {
 
 QColor MainWidget::webOuterColor() const {
 	const auto bg = st::windowBg->c;
-	auto h = 0.;
-	auto s = 0.;
-	auto l = 0.;
+	auto h = 0.f;
+	auto s = 0.f;
+	auto l = 0.f;
 	bg.getHslF(&h, &s, &l);
-	l = (l < 0.5) ? (l * 0.5) : std::max(l - 0.1, 0.);
-	return QColor::fromHslF(std::max(h, 0.), s, l);
+	l = (l < 0.5f) ? (l * 0.5f) : std::max(l - 0.1f, 0.f);
+	return QColor::fromHslF(std::max(h, 0.f), s, l);
 }
 
 void MainWidget::paintWebBackground(not_null<QWidget*> widget, QRect clip) {
