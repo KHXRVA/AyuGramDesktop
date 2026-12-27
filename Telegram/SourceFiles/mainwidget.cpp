@@ -3102,6 +3102,7 @@ void MainWidget::updateControlsGeometry() {
 	} else {
 		const auto margin = st::webLookMargin;
 		const auto gap = st::webLookGap;
+		const auto left = _controller->filtersWidth() ? 0 : margin;
 		auto thirdSectionWidth = _thirdSection ? _thirdColumnWidth : 0;
 		if (_thirdSection) {
 			auto thirdSectionTop = getThirdSectionTop();
@@ -3118,18 +3119,18 @@ void MainWidget::updateControlsGeometry() {
 				dialogsWidth,
 				width() - st::columnMinimalWidthMain);
 			const auto card = QRect(
+				left,
 				margin,
-				margin,
-				dialogsWidth - margin - gap / 2,
+				dialogsWidth - left - gap / 2,
 				height() - 2 * margin);
 			_dialogs->setGeometryToLeft(card);
 			_webCards.push_back(card);
 		}
 		if (_firstSection) {
 			const auto card = QRect(
+				left,
 				margin,
-				margin,
-				dialogsWidth - margin - gap / 2,
+				dialogsWidth - left - gap / 2,
 				height() - 2 * margin);
 			_firstSection->setGeometryToLeft(card);
 			if (!_dialogs) {
@@ -3142,7 +3143,7 @@ void MainWidget::updateControlsGeometry() {
 		if (_thirdShadow) {
 			_thirdShadow->setGeometryToLeft(0, 0, 0, 0);
 		}
-		const auto mainLeft = _dialogs ? (dialogsWidth + gap / 2) : margin;
+		const auto mainLeft = _dialogs ? (dialogsWidth + gap / 2) : left;
 		const auto mainRight = _thirdSection
 			? (width() - thirdSectionWidth - gap / 2)
 			: (width() - margin);
