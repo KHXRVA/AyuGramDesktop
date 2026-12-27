@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_top_bar_widget.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "api/api_chat_participants.h"
 #include "apiwrap.h"
 #include "base/call_delayed.h"
@@ -111,6 +112,12 @@ QString TopBarNameText(
 	return peer->topBarNameText();
 }
 
+[[nodiscard]] const style::RoundButton &SelectedButtonStyle() {
+	return AyuUiSettings::isClassicDesign()
+		? st::defaultActiveButton
+		: st::defaultLightButton;
+}
+
 } // namespace
 
 struct TopBarWidget::EmojiInteractionSeenAnimation {
@@ -131,10 +138,10 @@ TopBarWidget::TopBarWidget(
 , _controller(controller)
 , _primaryWindow(controller->isPrimary())
 , _clear(this, tr::lng_selected_clear(), st::topBarClearButton)
-, _forward(this, tr::lng_selected_forward(), st::defaultLightButton)
-, _sendNow(this, tr::lng_selected_send_now(), st::defaultLightButton)
-, _delete(this, tr::lng_selected_delete(), st::defaultLightButton)
-, _messageShot(this, tr::ayu_MessageShotTopBarText(), st::defaultLightButton)
+, _forward(this, tr::lng_selected_forward(), SelectedButtonStyle())
+, _sendNow(this, tr::lng_selected_send_now(), SelectedButtonStyle())
+, _delete(this, tr::lng_selected_delete(), SelectedButtonStyle())
+, _messageShot(this, tr::ayu_MessageShotTopBarText(), SelectedButtonStyle())
 , _back(this, st::historyTopBarBack)
 , _cancelChoose(this, st::topBarCloseChoose)
 , _call(this, st::topBarCall)

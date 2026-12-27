@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_pinned_section.h"
 
+#include "styles/style_ayu_styles.h"
 #include "api/api_messages_search.h"
 #include "apiwrap.h"
 #include "core/application.h"
@@ -631,7 +632,7 @@ void PinnedWidget::updateControlsGeometry() {
 		? std::nullopt
 		: base::make_optional(_scroll->scrollTop() + takeTopDelta());
 	_topBar->resizeToWidth(contentWidth);
-	_topBarShadow->resize(contentWidth, 0);
+	_topBarShadow->resize(contentWidth, st::webLookBarShadow);
 
 	const auto bottom = height() - _clearButton->height();
 	_clearButton->resizeToWidth(width());

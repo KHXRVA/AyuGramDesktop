@@ -38,6 +38,7 @@ void initLang() {
 void initUiSettings() {
 	const auto &settings = AyuSettings::getInstance();
 
+	AyuUiSettings::setClassicDesign(!settings.newDesign());
 	AyuUiSettings::setMonoFont(settings.monoFont());
 	AyuUiSettings::setWideMultiplier(settings.wideMultiplier());
 	AyuUiSettings::setMaterialSwitches(settings.materialSwitches());

@@ -1,4 +1,4 @@
-name: AyuGram Glass
+name: AyuGram Windows
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ayu-glass-${{ github.ref }}
+  group: ayu-win-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -245,9 +245,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.TBUILD }}\tdesktop\out
-          key: out-glass-v1-${{ steps.key.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: out-v2-${{ steps.key.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            out-glass-v1-${{ steps.key.outputs.value }}-
             out-v2-${{ steps.key.outputs.value }}-
 
       - name: Restore source timestamps
@@ -266,7 +265,7 @@ jobs:
           @(
             '@echo off',
             "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
-            'call configure.bat -G "Ninja Multi-Config" -D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH% -D CMAKE_CONFIGURATION_TYPES=Release -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF -D AYU_BUILD_PACKER=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON -D AYU_COMMUNITY_BUILD=OFF || exit /b 1'
+            'call configure.bat -G "Ninja Multi-Config" -D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH% -D CMAKE_CONFIGURATION_TYPES=Release -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF -D AYU_BUILD_PACKER=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON -D AYU_COMMUNITY_BUILD=ON || exit /b 1'
           ) | Set-Content "$env:RUNNER_TEMP\configure.bat" -Encoding ascii
           $env:API_ID = $env:API_ID.Trim()
           $env:API_HASH = $env:API_HASH.Trim()
@@ -276,8 +275,8 @@ jobs:
             exit 1
           }
 
-      - name: Build regular edition
-        id: regular
+      - name: Build community edition
+        id: community
         env:
           API_ID: ${{ secrets.TDESKTOP_API_ID }}
           API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
@@ -286,6 +285,38 @@ jobs:
           @(
             '@echo off',
             "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
+            'cmake --build ..\out --config Release --target Telegram -- -k 0 > %RUNNER_TEMP%\build.log 2>&1'
+          ) | Set-Content "$env:RUNNER_TEMP\community.bat" -Encoding ascii
+          $process = Start-Process cmd -ArgumentList '/c', "$env:RUNNER_TEMP\community.bat" -NoNewWindow -PassThru
+          $null = $process.Handle
+          if (-not $process.WaitForExit(290 * 60 * 1000)) {
+            taskkill /T /F /PID $process.Id
+            Write-Host '::error::Build did not fit into the time limit, run the workflow again.'
+            exit 1
+          }
+          if ($process.ExitCode -ne 0) {
+            python "$env:TBUILD\tdesktop\.github\scripts\annotate.py" errors "$env:RUNNER_TEMP\build.log"
+            exit 1
+          }
+          python "$env:TBUILD\tdesktop\.github\scripts\package.py" "$env:TBUILD\tdesktop" community "$env:RUNNER_TEMP\community"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AyuGram-windows-community
+          path: ${{ runner.temp }}\community
+          retention-days: 7
+
+      - name: Build regular edition
+        env:
+          API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
+        run: |
+          @(
+            '@echo off',
+            "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
+            'call configure.bat -G "Ninja Multi-Config" -D AYU_COMMUNITY_BUILD=OFF || exit /b 1',
             'cmake --build ..\out --config Release --target Telegram -- -k 0'
           ) | Set-Content "$env:RUNNER_TEMP\regular.bat" -Encoding ascii
           cmd /c "$env:RUNNER_TEMP\regular.bat > $env:RUNNER_TEMP\regular.log 2>&1"
@@ -301,17 +332,17 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: AyuGram-windows-glass
+          name: AyuGram-windows-regular
           path: ${{ runner.temp }}\regular
           retention-days: 7
 
       - name: Save source timestamps
-        if: always() && steps.regular.outcome != 'skipped'
+        if: always() && steps.community.outcome != 'skipped'
         run: python "$env:TBUILD\tdesktop\.github\scripts\source_mtime.py" save "$env:TBUILD\tdesktop"
 
       - name: Save objects
-        if: always() && steps.regular.outcome != 'skipped'
+        if: always() && steps.community.outcome != 'skipped'
         uses: actions/cache/save@v6
         with:
           path: ${{ env.TBUILD }}\tdesktop\out
-          key: out-glass-v1-${{ steps.key.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: out-v2-${{ steps.key.outputs.value }}-${{ github.run_id }}-${{ github.run_attempt }}

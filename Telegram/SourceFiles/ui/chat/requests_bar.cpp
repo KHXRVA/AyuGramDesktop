@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/requests_bar.h"
 
+#include "styles/style_ayu_styles.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "lang/lang_keys.h"
 #include "styles/palette.h"
@@ -185,7 +186,7 @@ void RequestsBar::updateShadowGeometry(QRect wrapGeometry) {
 		wrapGeometry.x(),
 		wrapGeometry.y() + wrapGeometry.height(),
 		wrapGeometry.width(),
-		0);
+		st::webLookBarShadow);
 	_shadow->setGeometry(_shadowGeometryPostprocess
 		? _shadowGeometryPostprocess(regular)
 		: regular);

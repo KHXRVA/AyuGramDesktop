@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/history_widget.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "api/api_bot.h"
 #include "api/api_chat_participants.h"
 #include "api/api_compose_with_ai.h"
@@ -8353,7 +8354,7 @@ void HistoryWidget::moveFieldControls() {
 	auto right = rightSkip + pill + st::historySendRight;
 	_send->moveToRight(right, buttonsBottom);
 	right += _send->width() + st::webLookSendGap;
-	const auto pillRight = right;
+	const auto pillRight = AyuUiSettings::isClassicDesign() ? 0 : right;
 	_voiceRecordBar->moveToLeft(
 		contentLeft + pill,
 		bottom - _voiceRecordBar->height());
@@ -9080,11 +9081,13 @@ void HistoryWidget::updateControlsGeometry() {
 		: 0;
 	const auto innerWidth = width - tabsLeftSkip;
 
-	_voiceRecordBar->resizeToWidth(width
-		- 2 * st::webLookPill
-		- st::historySendRight
-		- _send->width()
-		- st::webLookSendGap);
+	_voiceRecordBar->resizeToWidth(AyuUiSettings::isClassicDesign()
+		? width
+		: (width
+			- 2 * st::webLookPill
+			- st::historySendRight
+			- _send->width()
+			- st::webLookSendGap));
 
 	moveFieldControls();
 
@@ -9178,7 +9181,7 @@ void HistoryWidget::updateControlsGeometry() {
 		topShadowLeft,
 		_topBar->bottomNoMargins(),
 		width - topShadowLeft - topShadowRight,
-		0);
+		st::webLookBarShadow);
 }
 
 void HistoryWidget::itemRemoved(not_null<const HistoryItem*> item) {
@@ -12355,7 +12358,9 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 			radius,
 			st::historyReplyBg->c);
 	}
-	if (!_send->isHidden() && _send->type() != Ui::SendButton::Type::Send) {
+	if (!AyuUiSettings::isClassicDesign()
+		&& !_send->isHidden()
+		&& _send->type() != Ui::SendButton::Type::Send) {
 		const auto circle = _send->sendEllipseRect().translated(_send->pos());
 		AyuGlass::FillRounded(
 			p,

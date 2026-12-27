@@ -193,6 +193,40 @@ void BuildAppearance(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 
 	builder.addSubsectionTitle(tr::ayu_CategoryAppearance());
 
+	ayu.addToggle({
+		.id = u"ayu/newDesign"_q,
+		.title = tr::ayu_SettingsNewDesign(),
+		.getter = [] { return AyuSettings::getInstance().newDesign(); },
+		.setter = [controller = builder.controller()](bool value) {
+			AyuSettings::getInstance().setNewDesign(value);
+			if (controller) {
+				ShowRestartPrompt(controller);
+			}
+		},
+	});
+	if (AyuSettings::getInstance().newDesign()) {
+		ayu.addSettingToggle({
+			.id = u"ayu/glassPanels"_q,
+			.title = tr::ayu_SettingsGlassPanels(),
+			.getter = &AyuSettings::glassPanels,
+			.setter = &AyuSettings::setGlassPanels,
+		});
+		ayu.addSlider({
+			.id = u"ayu/glassOpacity"_q,
+			.title = tr::ayu_SettingsGlassOpacity(),
+			.steps = 10,
+			.current = AyuSettings::getInstance().glassOpacity() / 10 - 1,
+			.indexToValue = [](int index) { return index; },
+			.onChanged = nullptr,
+			.onFinalChanged = [](int index) {
+				AyuSettings::getInstance().setGlassOpacity((index + 1) * 10);
+			},
+			.formatLabel = [](int index) {
+				return QString::number((index + 1) * 10) + '%';
+			},
+		});
+	}
+
 	ayu.addSettingToggle({
 		.id = u"ayu/materialSwitches"_q,
 		.altIds = { u"ayu/newSwitchStyle"_q },
@@ -253,27 +287,6 @@ void BuildChatFolders(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 		.getter = &AyuSettings::chatCentered,
 		.setter = &AyuSettings::setChatCentered,
 	});
-	ayu.addSettingToggle({
-		.id = u"ayu/glassPanels"_q,
-		.title = tr::ayu_SettingsGlassPanels(),
-		.getter = &AyuSettings::glassPanels,
-		.setter = &AyuSettings::setGlassPanels,
-	});
-	ayu.addSlider({
-		.id = u"ayu/glassOpacity"_q,
-		.title = tr::ayu_SettingsGlassOpacity(),
-		.steps = 10,
-		.current = AyuSettings::getInstance().glassOpacity() / 10 - 1,
-		.indexToValue = [](int index) { return index; },
-		.onChanged = nullptr,
-		.onFinalChanged = [](int index) {
-			AyuSettings::getInstance().setGlassOpacity((index + 1) * 10);
-		},
-		.formatLabel = [](int index) {
-			return QString::number((index + 1) * 10) + '%';
-		},
-	});
-
 	ayu.addSettingToggle({
 		.id = u"ayu/hideNotificationCounters"_q,
 		.altIds = { u"ayu/tabCounter"_q },

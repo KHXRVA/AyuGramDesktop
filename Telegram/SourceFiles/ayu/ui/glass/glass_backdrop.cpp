@@ -6,6 +6,7 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/glass/glass_backdrop.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "ayu/ayu_settings.h"
 #include "base/event_filter.h"
 #include "mainwidget.h"
@@ -102,7 +103,8 @@ void Paint(
 } // namespace
 
 bool Enabled() {
-	return AyuSettings::getInstance().glassPanels();
+	return !AyuUiSettings::isClassicDesign()
+		&& AyuSettings::getInstance().glassPanels();
 }
 
 bool Under(not_null<QWidget*> widget) {
@@ -282,6 +284,10 @@ void FillBar(
 		not_null<QWidget*> widget,
 		QRect rect,
 		const QColor &color) {
+	if (AyuUiSettings::isClassicDesign()) {
+		Fill(p, widget, rect, color);
+		return;
+	}
 	const auto pill = st::webLookPill;
 	const auto line = st::lineWidth;
 	const auto inner = rect.marginsRemoved({ pill, line, pill, line });

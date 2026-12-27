@@ -1291,6 +1291,12 @@ void AyuSettings::setHideStoriesMusic(bool val) {
 	save();
 }
 
+void AyuSettings::setNewDesign(bool val) {
+	if (_newDesign.current() == val) return;
+	_newDesign = val;
+	save();
+}
+
 void AyuSettings::setGlassPanels(bool val) {
 	if (_glassPanels.current() == val) return;
 	_glassPanels = val;
@@ -1517,6 +1523,7 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"hideDictation", s._hideDictation.current()},
 		{"hideStoriesMusic", s._hideStoriesMusic.current()},
 		{"chatCentered", s._chatCentered.current()},
+		{"newDesign", s._newDesign.current()},
 		{"glassPanels", s._glassPanels.current()},
 		{"glassOpacity", s._glassOpacity.current()},
 		{"customAppName", s._customAppName.current()},
@@ -1655,6 +1662,7 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._hideDictation = j.value("hideDictation", defaults._hideDictation.current());
 	s._hideStoriesMusic = j.value("hideStoriesMusic", defaults._hideStoriesMusic.current());
 	s._chatCentered = j.value("chatCentered", defaults._chatCentered.current());
+	s._newDesign = j.value("newDesign", defaults._newDesign.current());
 	s._glassPanels = j.value("glassPanels", defaults._glassPanels.current());
 	s._glassOpacity = std::clamp(j.value("glassOpacity", defaults._glassOpacity.current()), 10, 100);
 	s._customAppName = j.value("customAppName", defaults._customAppName.current());

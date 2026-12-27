@@ -77,6 +77,7 @@ private:
 	void setupEmojiStatusDismiss();
 	void setupArchive();
 	void setupMenu();
+	void setupUpdate();
 	void updateControlsGeometry();
 	void updateInnerControlsGeometry();
 	void initResetScaleButton();

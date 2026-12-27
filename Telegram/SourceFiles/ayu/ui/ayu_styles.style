@@ -160,3 +160,4 @@ webLookSendGap: 8px;
 webLookComposeRadius: 24px;
 webLookChatWidth: 760px;
 webLookPinnedSkip: 6px;
+webLookBarShadow: 0px;

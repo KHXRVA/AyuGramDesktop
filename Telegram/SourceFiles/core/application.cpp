@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/design/classic_style.h"
 #include "data/data_abstract_structure.h"
 #include "data/data_channel.h"
 #include "data/data_forum.h"
@@ -364,6 +366,9 @@ void Application::run() {
 
 	AyuInfra::init();
 	style::StartManager(cScale());
+	if (AyuUiSettings::isClassicDesign()) {
+		AyuDesign::ApplyClassicStyle(cScale());
+	}
 	Ui::Accessible::Init();
 	Ui::InitTextOptions();
 	Ui::StartCachedCorners();

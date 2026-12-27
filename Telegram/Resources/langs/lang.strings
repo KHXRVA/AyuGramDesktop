@@ -10217,6 +10217,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_HideStoriesMusic" = "Hide music in stories";
 "ayu_SettingsFoldersOnTop" = "Folders on top";
 "ayu_SettingsChatCentered" = "Chat in the center (like Web)";
+"ayu_SettingsNewDesign" = "New design";
+"ayu_UpdateDownloading" = "Downloading update";
 "ayu_SettingsGlassPanels" = "Liquid glass";
 "ayu_SettingsGlassOpacity" = "Panel density";
 "ayu_SettingsCustomAppName" = "Custom app name";

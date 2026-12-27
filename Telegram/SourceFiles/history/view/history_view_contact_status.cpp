@@ -781,7 +781,7 @@ void SlidingBar::setup(not_null<Ui::RpWidget*> parent) {
 			geometry.x(),
 			geometry.y() + geometry.height(),
 			geometry.width(),
-			0);
+			st::webLookBarShadow);
 	}, _shadow.lifetime());
 
 	_shadow.showOn(rpl::combine(

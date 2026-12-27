@@ -432,7 +432,7 @@ void BottomControls::setupAboutHiddenAuthor() {
 			p,
 			_aboutHiddenAuthor.get(),
 			rect,
-			rect.height() / 2.,
+			st::webLookPill ? (rect.height() / 2.) : 0.,
 			st::historyReplyBg->c);
 
 		p.setFont(st::normalFont);

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "mainwidget.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "api/api_news_feed.h"
 #include "api/api_updates.h"
 #include "api/api_views.h"
@@ -2809,7 +2810,9 @@ void MainWidget::paintEvent(QPaintEvent *e) {
 	if (_background) {
 		checkChatBackground();
 	}
-	if (!isOneColumn() && !_showAnimation) {
+	if (!isOneColumn()
+		&& !_showAnimation
+		&& !AyuUiSettings::isClassicDesign()) {
 		paintWebBackground(this, e->rect());
 	}
 	if (_showAnimation) {
@@ -2842,7 +2845,7 @@ void MainWidget::paintWebBackground(not_null<QWidget*> widget, QRect clip) {
 }
 
 void MainWidget::updateWebCorners() {
-	if (!_webCorners) {
+	if (!_webCorners || AyuUiSettings::isClassicDesign()) {
 		return;
 	}
 	const auto radius = st::webLookRadius;
@@ -3137,11 +3140,22 @@ void MainWidget::updateControlsGeometry() {
 				_webCards.push_back(card);
 			}
 		}
+		const auto classic = AyuUiSettings::isClassicDesign();
+		const auto shadowTop = _controller->window().verticalShadowTop();
+		const auto shadowHeight = height() - shadowTop;
 		if (_sideShadow) {
-			_sideShadow->setGeometryToLeft(0, 0, 0, 0);
+			_sideShadow->setGeometryToLeft(classic
+				? QRect(dialogsWidth, shadowTop, st::lineWidth, shadowHeight)
+				: QRect());
 		}
 		if (_thirdShadow) {
-			_thirdShadow->setGeometryToLeft(0, 0, 0, 0);
+			_thirdShadow->setGeometryToLeft(classic
+				? QRect(
+					width() - thirdSectionWidth - st::lineWidth,
+					shadowTop,
+					st::lineWidth,
+					shadowHeight)
+				: QRect());
 		}
 		const auto mainLeft = _dialogs ? (dialogsWidth + gap / 2) : left;
 		const auto mainRight = _thirdSection

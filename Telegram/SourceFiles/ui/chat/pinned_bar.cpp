@@ -159,7 +159,7 @@ void PinnedBar::updateShadowGeometry(QRect wrapGeometry) {
 		wrapGeometry.x(),
 		wrapGeometry.y() + wrapGeometry.height(),
 		wrapGeometry.width(),
-		0);
+		st::webLookBarShadow);
 	_shadow->setGeometry(_shadowGeometryPostprocess
 		? _shadowGeometryPostprocess(regular)
 		: regular);

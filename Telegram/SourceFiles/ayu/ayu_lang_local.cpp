@@ -73,6 +73,8 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_RunWidget", "Запустить виджет" },
 	{ "ayu_SettingsFoldersOnTop", "Папки сверху" },
 	{ "ayu_SettingsChatCentered", "Чат по центру (как в вебе)" },
+	{ "ayu_SettingsNewDesign", "Новый дизайн" },
+	{ "ayu_UpdateDownloading", "Скачиваю обновление" },
 	{ "ayu_SettingsGlassPanels", "Жидкое стекло" },
 	{ "ayu_SettingsGlassOpacity", "Плотность панелей" },
 	{ "ayu_SettingsCustomAppName", "Своё имя клиента" },

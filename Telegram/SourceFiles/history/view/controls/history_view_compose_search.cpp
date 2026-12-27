@@ -422,7 +422,7 @@ TopBar::TopBar(
 			p,
 			this,
 			QRect(pill, pill, width() - 2 * pill, st::topBarHeight),
-			st::topBarHeight / 2.,
+			pill ? (st::topBarHeight / 2.) : 0.,
 			st::topBarBg->c);
 	}, lifetime());
 
@@ -779,7 +779,7 @@ BottomBar::BottomBar(not_null<Ui::RpWidget*> parent, bool fastShowChooseFrom)
 			p,
 			this,
 			rect(),
-			height() / 2.,
+			st::webLookPill ? (height() / 2.) : 0.,
 			st::dialogsBg->c);
 	}, lifetime());
 

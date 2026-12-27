@@ -1285,7 +1285,7 @@ void ScheduledWidget::updateControlsGeometry() {
 		? std::nullopt
 		: base::make_optional(_scroll->scrollTop() + takeTopDelta());
 	_topBar->resizeToWidth(contentWidth);
-	_topBarShadow->resize(contentWidth, 0);
+	_topBarShadow->resize(contentWidth, st::webLookBarShadow);
 
 	const auto bottom = height() - st::webLookPill;
 	const auto controlsHeight = _composeControls->heightCurrent();

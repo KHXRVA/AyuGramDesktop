@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_translate_bar.h"
 
+#include "styles/style_ayu_styles.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "boxes/translate_box.h"
 #include "chat_helpers/stickers_lottie.h"
@@ -258,7 +259,7 @@ void TranslateBar::updateShadowGeometry(QRect wrapGeometry) {
 		wrapGeometry.x(),
 		wrapGeometry.y() + wrapGeometry.height(),
 		wrapGeometry.width(),
-		0);
+		st::webLookBarShadow);
 	_shadow->setGeometry(_shadowGeometryPostprocess
 		? _shadowGeometryPostprocess(regular)
 		: regular);

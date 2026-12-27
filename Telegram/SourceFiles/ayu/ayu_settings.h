@@ -7,6 +7,7 @@
 #pragma once
 
 #include "ayu/libs/json.hpp"
+#include "ayu/ayu_build.h"
 #include "ayu/libs/json_ext.hpp"
 #include "rpl/event_stream.h"
 #include "rpl/lifetime.h"
@@ -407,6 +408,7 @@ public:
 	[[nodiscard]] bool hideDictation() const { return _hideDictation.current(); }
 	[[nodiscard]] bool hideStoriesMusic() const { return _hideStoriesMusic.current(); }
 	[[nodiscard]] bool chatCentered() const { return _chatCentered.current(); }
+	[[nodiscard]] bool newDesign() const { return _newDesign.current(); }
 	[[nodiscard]] bool glassPanels() const { return _glassPanels.current(); }
 	[[nodiscard]] int glassOpacity() const { return _glassOpacity.current(); }
 	[[nodiscard]] const QString &customAppName() const { return _customAppName.current(); }
@@ -440,6 +442,7 @@ public:
 	void setHideDictation(bool val);
 	void setHideStoriesMusic(bool val);
 	void setChatCentered(bool val);
+	void setNewDesign(bool val);
 	void setGlassPanels(bool val);
 	void setGlassOpacity(int val);
 	void setCustomAppName(const QString &val);
@@ -862,6 +865,7 @@ private:
 	rpl::variable<bool> _hideDictation = false;
 	rpl::variable<bool> _hideStoriesMusic = false;
 	rpl::variable<bool> _chatCentered = false;
+	rpl::variable<bool> _newDesign = !AyuBuild::IsCommunity();
 	rpl::variable<bool> _glassPanels = true;
 	rpl::variable<int> _glassOpacity = 60;
 	rpl::variable<QString> _customAppName;

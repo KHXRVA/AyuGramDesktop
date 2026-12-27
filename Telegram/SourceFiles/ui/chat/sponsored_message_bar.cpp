@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/sponsored_message_bar.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "core/application.h"
 #include "core/click_handler_types.h"
@@ -407,6 +408,20 @@ void FillSponsoredMessageBar(
 		auto dummy = QImage(1, 1, QImage::Format_ARGB32);
 		auto p = QPainter(&dummy);
 		draw(p);
+	}
+
+	if (AyuUiSettings::isClassicDesign()) {
+		const auto top = Ui::CreateChild<PlainShadow>(widget);
+		const auto bottom = Ui::CreateChild<PlainShadow>(widget);
+		widget->sizeValue() | rpl::on_next([=] (const QSize &s) {
+			top->show();
+			top->raise();
+			top->resizeToWidth(s.width());
+			bottom->show();
+			bottom->raise();
+			bottom->resizeToWidth(s.width());
+			bottom->moveToLeft(0, s.height() - bottom->height());
+		}, top->lifetime());
 	}
 }
 

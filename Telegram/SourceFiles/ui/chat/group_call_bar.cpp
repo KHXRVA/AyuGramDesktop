@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/group_call_bar.h"
 
+#include "styles/style_ayu_styles.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "base/unixtime.h"
 #include "lang/lang_keys.h"
@@ -385,7 +386,7 @@ void GroupCallBar::updateShadowGeometry(QRect wrapGeometry) {
 		wrapGeometry.x(),
 		wrapGeometry.y() + wrapGeometry.height(),
 		wrapGeometry.width(),
-		0);
+		st::webLookBarShadow);
 	_shadow->setGeometry(_shadowGeometryPostprocess
 		? _shadowGeometryPostprocess(regular)
 		: regular);

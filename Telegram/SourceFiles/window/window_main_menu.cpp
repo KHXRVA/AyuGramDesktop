@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
 
+#include "core/update_checker.h"
 #include "styles/style_ayu_styles.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_build.h"
@@ -701,8 +702,72 @@ void MainMenu::showFinished() {
 		_nightThemeToggle);
 }
 
+void MainMenu::setupUpdate() {
+	if (Core::UpdaterDisabled()) {
+		return;
+	}
+	using Checker = Core::UpdateChecker;
+	struct State {
+		Checker checker;
+		rpl::variable<QString> text;
+		rpl::variable<bool> shown = false;
+	};
+	const auto wrap = _menu->add(
+		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+			_menu,
+			object_ptr<Ui::VerticalLayout>(_menu)));
+	const auto state = wrap->lifetime().make_state<State>();
+	const auto inner = wrap->entity();
+	inner->add(
+		Settings::CreateButtonWithIcon(
+			inner,
+			state->text.value(),
+			st::mainMenuButton,
+			{ &st::menuIconDownload })
+	)->setClickedCallback([=] {
+		if (state->checker.state() == Checker::State::Ready) {
+			Core::checkReadyUpdate();
+			Core::Restart();
+		}
+	});
+	inner->add(
+		object_ptr<Ui::PlainShadow>(inner),
+		{ 0, st::mainMenuSkip, 0, st::mainMenuSkip });
+
+	const auto refresh = [=](int64 already, int64 size) {
+		const auto current = state->checker.state();
+		if (current == Checker::State::Ready) {
+			state->text = tr::ayu_UpdateAyuGram(tr::now);
+		} else if (current == Checker::State::Download) {
+			const auto percent = (size > 0)
+				? std::clamp(int(already * 100 / size), 0, 100)
+				: 0;
+			state->text = tr::ayu_UpdateDownloading(tr::now)
+				+ u" %1%"_q.arg(percent);
+		}
+		state->shown = (current != Checker::State::None);
+	};
+	rpl::merge(
+		state->checker.ready(),
+		state->checker.failed(),
+		state->checker.isLatest()
+	) | rpl::on_next([=] {
+		refresh(0, 0);
+	}, wrap->lifetime());
+	state->checker.progress(
+	) | rpl::on_next([=](const Checker::Progress &progress) {
+		refresh(progress.already, progress.size);
+	}, wrap->lifetime());
+	refresh(state->checker.already(), state->checker.size());
+
+	wrap->toggleOn(state->shown.value());
+	wrap->finishAnimating();
+}
+
 void MainMenu::setupMenu() {
 	using namespace Settings;
+
+	setupUpdate();
 
 	const auto &settings = AyuSettings::getInstance();
 
