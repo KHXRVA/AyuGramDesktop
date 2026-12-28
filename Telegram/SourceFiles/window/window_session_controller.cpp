@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_session_controller.h"
 
+#include "ui/effects/animation_value.h"
+#include "ayu/ayu_ui_settings.h"
 #include "api/api_cloud_password.h"
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
@@ -151,6 +153,43 @@ namespace {
 
 constexpr auto kCustomThemesInMemory = 5;
 constexpr auto kMaxChatEntryHistorySize = 50;
+constexpr auto kBubbleToneRatio = 0.5;
+constexpr auto kBubbleToneSaturation = 0.5f;
+
+[[nodiscard]] std::optional<QColor> WallpaperAverage() {
+	const auto background = Theme::Background();
+	const auto &paper = background->paper();
+	const auto &image = background->prepared();
+	if (!image.isNull() && !paper.isPattern()) {
+		return Ui::CountAverageColor(image.scaled(
+			64,
+			64,
+			Qt::IgnoreAspectRatio,
+			Qt::FastTransformation
+		).convertToFormat(QImage::Format_ARGB32_Premultiplied));
+	}
+	const auto colors = paper.backgroundColors();
+	return colors.empty()
+		? background->colorForFill()
+		: std::make_optional(Ui::CountAverageColor(colors));
+}
+
+[[nodiscard]] QColor BubbleTone(
+		const style::color &bubble,
+		const QColor &average,
+		float dark,
+		float light) {
+	const auto lightness = (st::windowBg->c.lightnessF() < 0.5f)
+		? dark
+		: light;
+	const auto tone = QColor::fromHslF(
+		std::max(average.hslHueF(), 0.f),
+		std::min(average.hslSaturationF(), kBubbleToneSaturation),
+		lightness);
+	auto result = anim::color(bubble->c, tone, kBubbleToneRatio);
+	result.setAlpha(bubble->c.alpha());
+	return result;
+}
 
 base::options::toggle OptionExternalMediaViewer({
 	.id = kOptionExternalMediaViewer,
@@ -1846,6 +1885,9 @@ SessionController::SessionController(
 			if (!key.theme.id) {
 				value.theme.reset();
 			}
+		}
+		if (!AyuUiSettings::isClassicDesign()) {
+			pushDefaultChatBackground();
 		}
 	}, _lifetime);
 
@@ -4053,6 +4095,21 @@ void SessionController::pushDefaultChatBackground() {
 			Theme::IsNightMode());
 		if (variant) {
 			bubbles = Theme::PrepareBubblesData(cloud, *variant);
+		}
+	}
+	if (!AyuUiSettings::isClassicDesign()) {
+		const auto average = bubbles.colors.empty()
+			? WallpaperAverage()
+			: std::nullopt;
+		if (average) {
+			_defaultChatTheme->setBubblesTone(
+				BubbleTone(st::msgOutBg, *average, 0.18f, 0.86f),
+				BubbleTone(st::msgInBg, *average, 0.1f, 0.97f));
+		} else {
+			_defaultChatTheme->clearBubblesTone();
+		}
+		if (_chatStyleTheme.lock() == _defaultChatTheme) {
+			_chatStyle->apply(_defaultChatTheme.get());
 		}
 	}
 	if (bubbles.colors != _defaultChatThemeBubblesColors) {

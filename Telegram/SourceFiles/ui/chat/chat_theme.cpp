@@ -653,6 +653,21 @@ void ChatTheme::setBubblesBackground(QImage image) {
 	//_repaintBackgroundRequests.fire({});
 }
 
+void ChatTheme::setBubblesTone(
+		const QColor &outgoing,
+		const QColor &incoming) {
+	_palette = std::make_unique<style::palette>();
+	*_palette = *style::main_palette::get();
+	set(_palette->msgOutBg(), outgoing);
+	set(_palette->msgInBg(), incoming);
+	set(_palette->historyFileOutIconFg(), outgoing);
+	set(_palette->historyFileOutRadialFg(), outgoing);
+}
+
+void ChatTheme::clearBubblesTone() {
+	_palette = nullptr;
+}
+
 void ChatTheme::finishCreateOnMain() {
 	if (_bubblesBackgroundPattern) {
 		FinishBubblePatternOnMain(_bubblesBackgroundPattern.get());

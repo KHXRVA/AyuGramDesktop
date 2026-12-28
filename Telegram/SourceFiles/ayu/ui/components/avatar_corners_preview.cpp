@@ -22,7 +22,7 @@ AvatarCornersPreview::AvatarCornersPreview(
 : RpWidget(parent) {
 	const auto &row = st::defaultDialogRow;
 	const auto side = row.photoSize * style::DevicePixelRatio();
-	_userpic = QImage(u":/gui/art/ayu/mark/avatar.png"_q).scaled(
+	_userpic = QImage(u":/gui/art/ayu/blades/avatar.png"_q).scaled(
 		side,
 		side,
 		Qt::KeepAspectRatio,

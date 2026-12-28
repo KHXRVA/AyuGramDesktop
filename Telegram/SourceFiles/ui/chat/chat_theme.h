@@ -172,6 +172,8 @@ public:
 	}
 
 	void setBubblesBackground(QImage image);
+	void setBubblesTone(const QColor &outgoing, const QColor &incoming);
+	void clearBubblesTone();
 	[[nodiscard]] const BubblePattern *bubblesBackgroundPattern() const {
 		return _bubblesBackgroundPattern.get();
 	}

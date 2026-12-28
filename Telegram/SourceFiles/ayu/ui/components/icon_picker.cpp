@@ -22,8 +22,8 @@
 namespace {
 
 const QVector<QString> icons{
-	AyuAssets::MARK_ICON,
 	AyuAssets::BLADES_ICON,
+	AyuAssets::MARK_ICON,
 	AyuAssets::WINGS_ICON,
 	AyuAssets::BEAST_EYE_ICON,
 };
