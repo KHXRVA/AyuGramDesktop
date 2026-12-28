@@ -1,7 +1,7 @@
 #define MyAppShortName "Yoru"
 #define MyAppName "Yoru Desktop"
 #define MyAppPublisher "KHXRVA"
-#define MyAppURL "https://github.com/KHXRVA/AyuGramDesktop"
+#define MyAppURL "https://github.com/KHXRVA/Yoru"
 #define MyAppExeName "Yoru.exe"
 #define MyAppId "53F49750-6209-4FBF-9CA8-7A333C87D666"
 #define CurrentYear GetDateTimeString('yyyy','','')

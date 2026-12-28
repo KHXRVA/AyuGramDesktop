@@ -10221,7 +10221,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SettingsNewDesignAbout" = "This is an experimental feature. The new design is still in beta, so you may see visual glitches and errors. You can switch back to the old look here at any time.";
 "ayu_UpdateDownloading" = "Downloading update";
 "ayu_SettingsGlassPanels" = "Liquid glass";
-"ayu_SettingsWallpaperBubbles" = "Message color from wallpaper";
 "ayu_SettingsGlassOpacity" = "Panel density";
 "ayu_SettingsCustomAppName" = "Custom app name";
 "ayu_SettingsCustomAppNameHint" = "Shown in the window title and on the login screen. Leave empty for Yoru.";

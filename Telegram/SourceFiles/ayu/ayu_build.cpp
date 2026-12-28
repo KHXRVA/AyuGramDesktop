@@ -12,7 +12,7 @@
 namespace AyuBuild {
 namespace {
 
-constexpr auto kProjectLink = "https://github.com/KHXRVA/AyuGramDesktop";
+constexpr auto kProjectLink = "https://github.com/KHXRVA/Yoru";
 
 } // namespace
 

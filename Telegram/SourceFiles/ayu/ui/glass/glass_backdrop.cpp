@@ -25,7 +25,6 @@
 #include "window/window_session_controller.h"
 #include "styles/style_ayu_styles.h"
 
-#include <QtGui/QPainterPath>
 
 namespace AyuGlass {
 namespace {
@@ -524,23 +523,6 @@ void FillNotification(QPainter &p, QRect rect, float64 radius) {
 	}
 	p.setBrush(tint);
 	p.drawRoundedRect(rect, radius, radius);
-}
-
-bool FillBubble(QPainter &p, const QPainterPath &path) {
-	const auto device = p.device();
-	if (!device || device->devType() != QInternal::Widget) {
-		return false;
-	}
-	const auto widget = static_cast<QWidget*>(device);
-	const auto backdrop = Find(widget);
-	auto brush = backdrop ? backdrop->brush(widget) : QBrush();
-	if (brush.style() == Qt::NoBrush) {
-		return false;
-	}
-	brush.setTransform(brush.transform() * p.transform().inverted());
-	auto hq = PainterHighQualityEnabler(p);
-	p.fillPath(path, brush);
-	return true;
 }
 
 void Underlay(

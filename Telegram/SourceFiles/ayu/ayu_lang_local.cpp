@@ -77,7 +77,6 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_SettingsNewDesignAbout", "Экспериментальная функция. Новый дизайн ещё в бете, поэтому возможны ошибки и огрехи в оформлении. Вернуть старый вид можно здесь же в любой момент." },
 	{ "ayu_UpdateDownloading", "Скачиваю обновление" },
 	{ "ayu_SettingsGlassPanels", "Жидкое стекло" },
-	{ "ayu_SettingsWallpaperBubbles", "Цвет сообщений от обоев" },
 	{ "ayu_SettingsGlassOpacity", "Плотность панелей" },
 	{ "ayu_SettingsCustomAppName", "Своё имя клиента" },
 	{ "ayu_SettingsCustomAppNameHint", "Показывается в заголовке окна и на экране входа. Оставьте пустым для Yoru." },

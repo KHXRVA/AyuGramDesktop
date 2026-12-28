@@ -6,7 +6,6 @@
 // Copyright @Radolyn, 2026
 #pragma once
 
-#include "ui/empty_userpic.h"
 #include "ui/rp_widget.h"
 #include "ui/userpic_view.h"
 
@@ -30,6 +29,6 @@ protected:
 	void mouseReleaseEvent(QMouseEvent *e) override;
 
 private:
-	Ui::EmptyUserpic _emptyUserpic;
+	QImage _userpic;
 	std::unique_ptr<Ui::RippleAnimation> _ripple;
 };

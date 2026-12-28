@@ -1362,12 +1362,6 @@ void AyuSettings::setRoundVideoSize(int val) {
 	save();
 }
 
-void AyuSettings::setWallpaperBubbles(bool val) {
-	if (_wallpaperBubbles.current() == val) return;
-	_wallpaperBubbles = val;
-	save();
-}
-
 void AyuSettings::setStickerSize(int val) {
 	val = std::clamp(val, 40, 150);
 	if (_stickerSize.current() == val) return;
@@ -1543,7 +1537,6 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"hideStoriesMusic", s._hideStoriesMusic.current()},
 		{"chatCentered", s._chatCentered.current()},
 		{"newDesign", s._newDesign.current()},
-		{"wallpaperBubbles", s._wallpaperBubbles.current()},
 		{"glassPanels", s._glassPanels.current()},
 		{"glassOpacity", s._glassOpacity.current()},
 		{"customAppName", s._customAppName.current()},
@@ -1690,7 +1683,6 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._hideStoriesMusic = j.value("hideStoriesMusic", defaults._hideStoriesMusic.current());
 	s._chatCentered = j.value("chatCentered", defaults._chatCentered.current());
 	s._newDesign = j.value("newDesign", defaults._newDesign.current());
-	s._wallpaperBubbles = j.value("wallpaperBubbles", defaults._wallpaperBubbles.current());
 	s._glassPanels = j.value("glassPanels", defaults._glassPanels.current());
 	s._glassOpacity = std::clamp(j.value("glassOpacity", defaults._glassOpacity.current()), 10, 100);
 	s._customAppName = j.value("customAppName", defaults._customAppName.current());

@@ -409,8 +409,6 @@ public:
 	[[nodiscard]] bool hideStoriesMusic() const { return _hideStoriesMusic.current(); }
 	[[nodiscard]] bool chatCentered() const { return _chatCentered.current(); }
 	[[nodiscard]] bool newDesign() const { return _newDesign.current(); }
-	[[nodiscard]] bool wallpaperBubbles() const { return _wallpaperBubbles.current(); }
-	[[nodiscard]] rpl::producer<bool> wallpaperBubblesChanges() const { return _wallpaperBubbles.changes(); }
 	[[nodiscard]] bool glassPanels() const { return _glassPanels.current(); }
 	[[nodiscard]] int glassOpacity() const { return _glassOpacity.current(); }
 	[[nodiscard]] const QString &customAppName() const { return _customAppName.current(); }
@@ -447,7 +445,6 @@ public:
 	void setHideStoriesMusic(bool val);
 	void setChatCentered(bool val);
 	void setNewDesign(bool val);
-	void setWallpaperBubbles(bool val);
 	void setGlassPanels(bool val);
 	void setGlassOpacity(int val);
 	void setCustomAppName(const QString &val);
@@ -873,7 +870,6 @@ private:
 	rpl::variable<bool> _hideStoriesMusic = false;
 	rpl::variable<bool> _chatCentered = false;
 	rpl::variable<bool> _newDesign = !AyuBuild::IsCommunity();
-	rpl::variable<bool> _wallpaperBubbles = true;
 	rpl::variable<bool> _glassPanels = true;
 	rpl::variable<int> _glassOpacity = 60;
 	rpl::variable<QString> _customAppName;

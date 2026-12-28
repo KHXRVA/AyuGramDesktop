@@ -7,7 +7,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/chat_style_radius.h"
 
-#include "ayu/ayu_ui_settings.h"
 #include "base/options.h"
 #include "ui/chat/message_bubble.h"
 
@@ -70,9 +69,6 @@ void ClearBubbleRadiusOverride() {
 }
 
 int BubbleRadiusSmall() {
-	if (!AyuUiSettings::isClassicDesign()) {
-		return BubbleRadiusLarge();
-	}
 	static auto cachedValue = -1;
 	static auto cachedRadius = st::bubbleRadiusSmall;
 	const auto value = EffectiveBubbleRadiusValue();

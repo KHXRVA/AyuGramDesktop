@@ -8,11 +8,9 @@
 
 #include "ayu/ayu_build.h"
 #include "ayu/ui/glass/glass_backdrop.h"
-#include "data/data_peer.h"
-#include "data/data_peer_id.h"
 #include "styles/style_dialogs.h"
 #include "styles/style_settings.h"
-#include "ui/empty_userpic.h"
+#include "ayu/ui/ayu_userpic.h"
 #include "ui/painter.h"
 #include "ui/effects/ripple_animation.h"
 
@@ -21,13 +19,14 @@
 AvatarCornersPreview::AvatarCornersPreview(
 	QWidget *parent,
 	not_null<Window::SessionController*> controller)
-: RpWidget(parent)
-, _emptyUserpic(
-	Ui::EmptyUserpic::UserpicColor(
-		Data::DecideColorIndex(
-			peerFromChannel(ChannelId(2331068091)))),
-	u"Yoru"_q) {
+: RpWidget(parent) {
 	const auto &row = st::defaultDialogRow;
+	const auto side = row.photoSize * style::DevicePixelRatio();
+	_userpic = QImage(u":/gui/art/ayu/mark/avatar.png"_q).scaled(
+		side,
+		side,
+		Qt::KeepAspectRatio,
+		Qt::SmoothTransformation);
 	setFixedHeight(row.height);
 	setCursor(Qt::PointingHandCursor);
 }
@@ -53,7 +52,17 @@ void AvatarCornersPreview::paintEvent(QPaintEvent *e) {
 		}
 	}
 
-	_emptyUserpic.paintCircle(p, userpicX, userpicY, width(), photoSize);
+	{
+		auto hq = PainterHighQualityEnabler(p);
+		auto brush = QBrush(_userpic);
+		const auto ratio = 1. / style::DevicePixelRatio();
+		brush.setTransform(
+			QTransform::fromTranslate(userpicX, userpicY).scale(ratio, ratio));
+		p.setPen(Qt::NoPen);
+		p.setBrush(brush);
+		AyuUserpic::PaintShape(p, userpicX, userpicY, photoSize);
+		p.setBrush(Qt::NoBrush);
+	}
 
 	const auto nameText = u"Yoru"_q;
 	p.setPen(st::dialogsNameFg);
