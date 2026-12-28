@@ -1584,6 +1584,11 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._showGroupReactions = j.value("showGroupReactions", defaults._showGroupReactions.current());
 	s._showPrivateChatReactions = j.value("showPrivateChatReactions", defaults._showPrivateChatReactions.current());
 	s._appIcon = j.value("appIcon", defaults._appIcon.current());
+	if (s._appIcon.current() == AyuAssets::ALT_ICON
+		|| s._appIcon.current() == AyuAssets::DISCORD_ICON
+		|| s._appIcon.current() == AyuAssets::EXTERA_ICON) {
+		s._appIcon = AyuAssets::TORII_ICON;
+	}
 	s._simpleQuotesAndReplies = j.value("simpleQuotesAndReplies", defaults._simpleQuotesAndReplies.current());
 	s._hideFastShare = j.value("hideFastShare", defaults._hideFastShare.current());
 	s._replaceBottomInfoWithIcons = j.value("replaceBottomInfoWithIcons", defaults._replaceBottomInfoWithIcons.current());
