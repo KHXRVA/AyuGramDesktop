@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_subsection_tabs.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "styles/style_ayu_styles.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "base/qt/qt_key_modifiers.h"
@@ -158,7 +160,8 @@ void SubsectionTabs::setupHorizontal(
 	toggle->setClickedCallback([=] {
 		toggleModes();
 	});
-	toggle->move(0, 0);
+	const auto inset = st::webLookPill;
+	toggle->move(inset, inset);
 	const auto scroll = Ui::CreateChild<Ui::ScrollArea>(
 		widget,
 		st::chatTabsScroll,
@@ -179,7 +182,7 @@ void SubsectionTabs::setupHorizontal(
 
 	widget->resize(
 		widget->width(),
-		std::max(toggle->height(), slider->height()));
+		std::max(toggle->height(), slider->height()) + 2 * inset);
 
 	scroll->setCustomWheelProcess([=](not_null<QWheelEvent*> e) {
 		const auto pixelDelta = e->pixelDelta();
@@ -194,14 +197,23 @@ void SubsectionTabs::setupHorizontal(
 
 	widget->sizeValue(
 	) | rpl::on_next([=](QSize size) {
-		const auto togglew = toggle->width();
-		const auto height = size.height();
-		scroll->setGeometry(togglew, 0, size.width() - togglew, height);
-		shadow->setGeometry(togglew, 0, st::lineWidth, height);
+		const auto left = inset + toggle->width();
+		const auto height = size.height() - 2 * inset;
+		const auto right = 3 * inset;
+		scroll->setGeometry(
+			left,
+			inset,
+			size.width() - left - right,
+			height);
+		shadow->setGeometry(left, inset, st::lineWidth, height);
 	}, scroll->lifetime());
 
 	widget->paintRequest() | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(widget);
+		if (!AyuUiSettings::isClassicDesign()) {
+			AyuGlass::FillBar(p, widget, widget->rect(), st::windowBg->c);
+			return;
+		}
 
 		const auto line = st::lineWidth;
 		AyuGlass::Fill(
@@ -249,7 +261,8 @@ void SubsectionTabs::setupVertical(not_null<QWidget*> parent) {
 	toggle->setClickedCallback([=] {
 		toggleModes();
 	});
-	toggle->move(0, 0);
+	const auto inset = st::webLookPill;
+	toggle->move(inset, inset);
 	const auto scroll = Ui::CreateChild<Ui::ScrollArea>(
 		_vertical,
 		st::chatTabsScroll);
@@ -268,20 +281,34 @@ void SubsectionTabs::setupVertical(not_null<QWidget*> parent) {
 	shadow->setAttribute(Qt::WA_TransparentForMouseEvents);
 
 	_vertical->resize(
-		std::max(toggle->width(), slider->width()),
+		std::max(toggle->width(), slider->width()) + 2 * inset,
 		_vertical->height());
 
 	_vertical->sizeValue(
 	) | rpl::on_next([=](QSize size) {
-		const auto toggleh = toggle->height();
-		const auto width = size.width();
-		scroll->setGeometry(0, toggleh, width, size.height() - toggleh);
-		shadow->setGeometry(0, toggleh, width, st::lineWidth);
+		const auto top = inset + toggle->height();
+		const auto width = size.width() - 2 * inset;
+		scroll->setGeometry(
+			inset,
+			top,
+			width,
+			size.height() - top - 3 * inset);
+		shadow->setGeometry(inset, top, width, st::lineWidth);
 	}, scroll->lifetime());
 
 	_vertical->paintRequest() | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(_vertical);
-		AyuGlass::Fill(p, _vertical, clip, st::windowBg->c);
+		const auto pill = st::webLookPill;
+		if (!pill) {
+			AyuGlass::Fill(p, _vertical, clip, st::windowBg->c);
+			return;
+		}
+		AyuGlass::FillRounded(
+			p,
+			_vertical,
+			_vertical->rect().marginsRemoved({ pill, pill, pill, pill }),
+			st::webLookRadius,
+			st::windowBg->c);
 	}, _vertical->lifetime());
 
 	_layoutRequests.fire({});
@@ -786,7 +813,7 @@ void SubsectionTabs::setBoundingRect(QRect boundingRect) {
 			boundingRect.x(),
 			_horizontal->y() + _horizontal->height() - st::lineWidth,
 			boundingRect.width(),
-			st::lineWidth);
+			st::webLookBarShadow);
 	} else if (_vertical) {
 		_vertical->setGeometry(
 			boundingRect.x(),
@@ -796,7 +823,7 @@ void SubsectionTabs::setBoundingRect(QRect boundingRect) {
 		_shadow->setGeometry(
 			_vertical->x() + _vertical->width(),
 			boundingRect.y(),
-			st::lineWidth,
+			st::webLookBarShadow,
 			boundingRect.height());
 	} else {
 		_bottom->setGeometry(
@@ -809,7 +836,7 @@ void SubsectionTabs::setBoundingRect(QRect boundingRect) {
 			boundingRect.x(),
 			_bottom->y(),
 			boundingRect.width(),
-			st::lineWidth);
+			st::webLookBarShadow);
 	}
 }
 

@@ -289,8 +289,8 @@ void FillBar(
 		return;
 	}
 	const auto pill = st::webLookPill;
-	const auto line = st::lineWidth;
-	const auto inner = rect.marginsRemoved({ pill, line, pill, line });
+	const auto gap = 2 * st::lineWidth;
+	const auto inner = rect.marginsRemoved({ pill, gap, pill, gap });
 	if (inner.isEmpty()) {
 		return;
 	}
