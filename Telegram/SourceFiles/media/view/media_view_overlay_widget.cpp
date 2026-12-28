@@ -190,7 +190,6 @@ namespace {
 }
 
 constexpr auto kPreloadCount = 3;
-constexpr auto kDropdownShowDelay = crl::time(200);
 constexpr auto kMaxZoomLevel = 7; // x8
 constexpr auto kZoomToScreenLevel = 1024;
 constexpr auto kPinchZoomStep = 0.25;
@@ -1007,7 +1006,6 @@ OverlayWidget::OverlayWidget()
 	_docCancel->addClickHandler([=] { saveCancel(); });
 
 	_dropdown->setHiddenCallback([this] { dropdownHidden(); });
-	_dropdownShowTimer.setCallback([=] { showDropdown(); });
 
 	orderWidgets();
 }
@@ -3451,10 +3449,8 @@ void OverlayWidget::dropdownHidden() {
 	if (_stories) {
 		_stories->menuShown(false);
 	}
-	_ignoringDropdown = true;
 	_lastMouseMovePos = _widget->mapFromGlobal(QCursor::pos());
 	updateOver(_lastMouseMovePos);
-	_ignoringDropdown = false;
 	if (!_controlsHideTimer.isActive()) {
 		hideControls(true);
 	}
@@ -8854,13 +8850,6 @@ void OverlayWidget::updateOverRect(Over state) {
 bool OverlayWidget::updateOverState(Over newState) {
 	bool result = true;
 	if (_over != newState) {
-		if (!_stories && newState == Over::More && !_ignoringDropdown) {
-			_dropdownShowTimer.callOnce(AyuUiSettings::isClassicDesign()
-				? 0
-				: kDropdownShowDelay);
-		} else {
-			_dropdownShowTimer.cancel();
-		}
 		updateOverRect(_over);
 		updateOverRect(newState);
 		if (_over != Over::None) {

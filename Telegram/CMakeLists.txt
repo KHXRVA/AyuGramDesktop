@@ -235,8 +235,6 @@ set(ayugram_files
         ayu/ui/boxes/message_shot_box.h
         ayu/ui/boxes/donate_qr_box.cpp
         ayu/ui/boxes/donate_qr_box.h
-        ayu/ui/boxes/donate_info_box.cpp
-        ayu/ui/boxes/donate_info_box.h
         ayu/ui/boxes/plugin_info_box.cpp
         ayu/ui/boxes/plugin_info_box.h
         ayu/ui/components/now_playing.cpp

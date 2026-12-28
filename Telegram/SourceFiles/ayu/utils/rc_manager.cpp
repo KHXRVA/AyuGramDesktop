@@ -187,27 +187,6 @@ bool RCManager::applyResponse(const QByteArray &response) {
 		_customBadges[id] = customBadge;
 	}
 
-	if (const auto donateUsername = root.value("donateUsername"); donateUsername.isString()) {
-		if (const auto value = donateUsername.toString(); !value.isEmpty()) {
-			_donateUsername = value;
-		}
-	}
-	if (const auto donateAmountUsd = root.value("donateAmountUsd"); donateAmountUsd.isString()) {
-		if (const auto value = donateAmountUsd.toString(); !value.isEmpty()) {
-			_donateAmountUsd = value;
-		}
-	}
-	if (const auto donateAmountTon = root.value("donateAmountTon"); donateAmountTon.isString()) {
-		if (const auto value = donateAmountTon.toString(); !value.isEmpty()) {
-			_donateAmountTon = value;
-		}
-	}
-	if (const auto donateAmountRub = root.value("donateAmountRub"); donateAmountRub.isString()) {
-		if (const auto value = donateAmountRub.toString(); !value.isEmpty()) {
-			_donateAmountRub = value;
-		}
-	}
-
 	initialized = true;
 
 	LOG(("RCManager: Loaded %1 developers, %2 official channels"

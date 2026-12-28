@@ -138,6 +138,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller_link_info.h"
 
 #include "styles/style_chat_helpers.h"
+#include "styles/style_ayu_styles.h"
 #include "styles/style_dialogs.h"
 #include "styles/style_layers.h" // st::boxLabel
 #include "styles/style_window.h"
@@ -2956,7 +2957,9 @@ void SessionController::floatPlayerAreaUpdated() {
 int SessionController::dialogsSmallColumnWidth() const {
 	return st::defaultDialogRow.padding.left()
 		+ st::defaultDialogRow.photoSize
-		+ st::defaultDialogRow.padding.left();
+		+ st::defaultDialogRow.padding.left()
+		+ st::webLookMargin
+		+ st::webLookGap / 2;
 }
 
 int SessionController::minimalThreeColumnWidth() const {

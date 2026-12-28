@@ -61,22 +61,6 @@ public:
 		return _customBadges;
 	}
 
-	[[nodiscard]] QString donateUsername() const {
-		return _donateUsername;
-	}
-
-	[[nodiscard]] QString donateAmountUsd() const {
-		return _donateAmountUsd;
-	}
-
-	[[nodiscard]] QString donateAmountTon() const {
-		return _donateAmountTon;
-	}
-
-	[[nodiscard]] QString donateAmountRub() const {
-		return _donateAmountRub;
-	}
-
 private:
 	RCManager() = default;
 	~RCManager();
@@ -99,10 +83,6 @@ private:
 	std::unordered_set<ID> _supporterChannels = {};
 	std::unordered_map<ID, CustomBadge> _customBadges = {};
 
-	QString _donateUsername = QString("@ayugramOwner");
-	QString _donateAmountUsd = QString("5.00");
-	QString _donateAmountTon = QString("3.50");
-	QString _donateAmountRub = QString("386");
 
 	QTimer* _timer = nullptr;
 
