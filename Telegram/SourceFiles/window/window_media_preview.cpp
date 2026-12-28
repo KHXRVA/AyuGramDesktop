@@ -431,7 +431,7 @@ void MediaPreviewWidget::setupLottie() {
 
 	const auto factor = style::DevicePixelRatio();
 	if (_document->isPremiumSticker()) {
-		const auto size = HistoryView::Sticker::Size(_document);
+		const auto size = HistoryView::Sticker::DefaultSize(_document);
 		_cachedSize = size;
 		_lottie = ChatHelpers::LottiePlayerFromDocument(
 			_documentMedia.get(),

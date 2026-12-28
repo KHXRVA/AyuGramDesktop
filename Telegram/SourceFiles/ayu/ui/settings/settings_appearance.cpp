@@ -214,6 +214,12 @@ void BuildAppearance(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 			.getter = &AyuSettings::glassPanels,
 			.setter = &AyuSettings::setGlassPanels,
 		});
+		ayu.addSettingToggle({
+			.id = u"ayu/wallpaperBubbles"_q,
+			.title = tr::ayu_SettingsWallpaperBubbles(),
+			.getter = &AyuSettings::wallpaperBubbles,
+			.setter = &AyuSettings::setWallpaperBubbles,
+		});
 		ayu.addSlider({
 			.id = u"ayu/glassOpacity"_q,
 			.title = tr::ayu_SettingsGlassOpacity(),

@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QPainter>
 
 // AyuGram includes
+#include "ayu/ayu_settings.h"
 #include "history/view/media/history_view_media.h"
 #include "ui/chat/message_bubble.h"
 
@@ -160,7 +161,7 @@ bool Sticker::webpagePart() const {
 
 void Sticker::initSize(int customSize) {
 	if (customSize > 0) {
-		const auto original = Size(_data);
+		const auto original = DefaultSize(_data);
 		const auto proposed = QSize{ customSize, customSize };
 		_size = original.isEmpty()
 			? proposed
@@ -172,8 +173,9 @@ void Sticker::initSize(int customSize) {
 		}
 	} else {
 		_size = Size(_data);
+		return;
 	}
-	_size = DownscaledSize(_size, Size());
+	_size = DownscaledSize(_size, DefaultSize());
 }
 
 QSize Sticker::countOptimalSize() {
@@ -207,7 +209,7 @@ bool Sticker::readyToDrawAnimationFrame() {
 	return ready();
 }
 
-QSize Sticker::Size() {
+QSize Sticker::DefaultSize() {
 	const auto side = std::min(st::maxStickerSize, kMaxSizeFixed);
 	if (OptionStickerSize.value() > 0) [[unlikely]] {
 		const auto scaled = std::clamp(
@@ -216,6 +218,17 @@ QSize Sticker::Size() {
 			side);
 		return { scaled, scaled };
 	}
+	return { side, side };
+}
+
+QSize Sticker::DefaultSize(not_null<DocumentData*> document) {
+	return DownscaledSize(document->dimensions, DefaultSize());
+}
+
+QSize Sticker::Size() {
+	const auto side = std::min(
+		DefaultSize().width() * AyuSettings::getInstance().stickerSize() / 100,
+		kMaxSizeFixed);
 	return { side, side };
 }
 

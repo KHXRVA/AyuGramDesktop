@@ -409,6 +409,8 @@ public:
 	[[nodiscard]] bool hideStoriesMusic() const { return _hideStoriesMusic.current(); }
 	[[nodiscard]] bool chatCentered() const { return _chatCentered.current(); }
 	[[nodiscard]] bool newDesign() const { return _newDesign.current(); }
+	[[nodiscard]] bool wallpaperBubbles() const { return _wallpaperBubbles.current(); }
+	[[nodiscard]] rpl::producer<bool> wallpaperBubblesChanges() const { return _wallpaperBubbles.changes(); }
 	[[nodiscard]] bool glassPanels() const { return _glassPanels.current(); }
 	[[nodiscard]] int glassOpacity() const { return _glassOpacity.current(); }
 	[[nodiscard]] const QString &customAppName() const { return _customAppName.current(); }
@@ -417,6 +419,8 @@ public:
 	[[nodiscard]] QString brand(const QString &text) const;
 	[[nodiscard]] rpl::producer<QString> branded(rpl::producer<QString> text) const;
 	[[nodiscard]] int roundVideoSize() const { return _roundVideoSize.current(); }
+	[[nodiscard]] int stickerSize() const { return _stickerSize.current(); }
+	[[nodiscard]] int voiceBitrate() const { return _voiceBitrate.current(); }
 	[[nodiscard]] bool pinnedReactionsInChats() const { return _pinnedReactionsInChats.current(); }
 	[[nodiscard]] bool pinnedReactionsInChannels() const { return _pinnedReactionsInChannels.current(); }
 	[[nodiscard]] const std::vector<QString> &pinnedReactionsChatsList() const { return _pinnedReactionsChatsList; }
@@ -443,10 +447,13 @@ public:
 	void setHideStoriesMusic(bool val);
 	void setChatCentered(bool val);
 	void setNewDesign(bool val);
+	void setWallpaperBubbles(bool val);
 	void setGlassPanels(bool val);
 	void setGlassOpacity(int val);
 	void setCustomAppName(const QString &val);
 	void setRoundVideoSize(int val);
+	void setStickerSize(int val);
+	void setVoiceBitrate(int val);
 	void setPinnedReactionsInChats(bool val);
 	void setPinnedReactionsInChannels(bool val);
 	void setHideReplyOnForward(bool val);
@@ -866,10 +873,13 @@ private:
 	rpl::variable<bool> _hideStoriesMusic = false;
 	rpl::variable<bool> _chatCentered = false;
 	rpl::variable<bool> _newDesign = !AyuBuild::IsCommunity();
+	rpl::variable<bool> _wallpaperBubbles = true;
 	rpl::variable<bool> _glassPanels = true;
 	rpl::variable<int> _glassOpacity = 60;
 	rpl::variable<QString> _customAppName;
 	rpl::variable<int> _roundVideoSize = 100;
+	rpl::variable<int> _stickerSize = 100;
+	rpl::variable<int> _voiceBitrate = 128;
 	rpl::variable<bool> _pinnedReactionsInChats = false;
 	rpl::variable<bool> _pinnedReactionsInChannels = false;
 	std::vector<QString> _pinnedReactionsChatsList;

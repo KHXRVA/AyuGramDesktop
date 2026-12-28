@@ -149,6 +149,7 @@ struct ChatThemeDescriptor {
 	ChatThemeBackgroundData backgroundData;
 	ChatThemeBubblesData bubblesData;
 	bool basedOnDark = false;
+	bool adjustSelected = false;
 };
 
 class ChatTheme final : public base::has_weak_ptr {
@@ -172,6 +173,11 @@ public:
 	}
 
 	void setBubblesBackground(QImage image);
+	void setBubblesPalette(
+		const ChatThemeBubblesData &data,
+		QColor incoming,
+		bool dark);
+	void clearBubblesPalette();
 	[[nodiscard]] const BubblePattern *bubblesBackgroundPattern() const {
 		return _bubblesBackgroundPattern.get();
 	}

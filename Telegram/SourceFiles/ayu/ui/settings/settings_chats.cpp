@@ -400,6 +400,44 @@ void BuildWideMessagesMultiplier(
 	builder.addSkip();
 	builder.addDividerText(tr::ayu_SettingsRoundVideoSizeHint());
 	builder.addSkip();
+
+	ayu.addSlider({
+		.id = u"ayu/stickerSize"_q,
+		.title = tr::ayu_SettingsStickerSize(),
+		.steps = 12,
+		.current = std::clamp((settings->stickerSize() - 40) / 10, 0, 11),
+		.indexToValue = [](int index) { return index; },
+		.onChanged = nullptr,
+		.onFinalChanged = [=](int index) {
+			AyuSettings::getInstance().setStickerSize(40 + index * 10);
+			ShowRestartPrompt(controller);
+		},
+		.formatLabel = [=](int index) {
+			return QString::number(40 + index * 10) + '%';
+		},
+	});
+	builder.addSkip();
+	builder.addDividerText(tr::ayu_SettingsStickerSizeHint());
+	builder.addSkip();
+
+	const auto bitrate = settings->voiceBitrate();
+	ayu.addChooseButton({
+		.id = u"ayu/voiceQuality"_q,
+		.title = tr::ayu_SettingsVoiceQuality(),
+		.boxTitle = tr::ayu_SettingsVoiceQuality(),
+		.initialSelection = (bitrate >= 128) ? 2 : (bitrate >= 64) ? 1 : 0,
+		.options = {
+			tr::ayu_SettingsVoiceQualityNormal(tr::now),
+			tr::ayu_SettingsVoiceQualityHigh(tr::now),
+			tr::ayu_SettingsVoiceQualityBest(tr::now),
+		},
+		.setter = [](int index) {
+			AyuSettings::getInstance().setVoiceBitrate(32 << index);
+		},
+	});
+	builder.addSkip();
+	builder.addDividerText(tr::ayu_SettingsVoiceQualityHint());
+	builder.addSkip();
 }
 
 void BuildContextMenuElements(SectionBuilder &builder, AyuSectionBuilder &ayu) {

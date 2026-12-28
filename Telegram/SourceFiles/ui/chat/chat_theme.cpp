@@ -460,7 +460,7 @@ void ChatTheme::adjustPalette(const ChatThemeDescriptor &descriptor) {
 		adjust(p.historySendingOutIconFg(), colorizer);
 		adjust(p.historyCallArrowOutFg(), colorizer);
 
-		if (!descriptor.basedOnDark) {
+		if (!descriptor.basedOnDark || descriptor.adjustSelected) {
 			adjust(p.msgOutBgSelected(), by);
 			adjust(p.msgOutShadowSelected(), by);
 			adjust(p.msgOutServiceFgSelected(), by);
@@ -651,6 +651,26 @@ void ChatTheme::setBubblesBackground(QImage image) {
 	_bubblesBackgroundPattern->pixmap = _bubblesBackground.pixmap;
 	// setBubblesBackground called only from background thread.
 	//_repaintBackgroundRequests.fire({});
+}
+
+void ChatTheme::setBubblesPalette(
+		const ChatThemeBubblesData &data,
+		QColor incoming,
+		bool dark) {
+	_palette = std::make_unique<style::palette>();
+	*_palette = *style::main_palette::get();
+	if (incoming.isValid()) {
+		set(_palette->msgInBg(), incoming);
+	}
+	adjustPalette({
+		.bubblesData = data,
+		.basedOnDark = dark,
+		.adjustSelected = true,
+	});
+}
+
+void ChatTheme::clearBubblesPalette() {
+	_palette = nullptr;
 }
 
 void ChatTheme::finishCreateOnMain() {

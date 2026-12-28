@@ -1151,8 +1151,8 @@ void SetupChannelBox::keyPressEvent(QKeyEvent *e) {
 void SetupChannelBox::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
-	if (!AyuGlass::Active(this)) {
-		p.fillRect(e->rect(), st::boxBg);
+	for (const auto &rect : e->region()) {
+		AyuGlass::FillBase(p, this, rect, st::boxBg->c);
 	}
 	p.setPen(st::newGroupAboutFg);
 

@@ -4242,7 +4242,9 @@ TopBarActionButtonStyle TopBar::mapActionStyle(
 		};
 	} else if (AyuGlass::Enabled()) {
 		return TopBarActionButtonStyle{
-			.bgColor = anim::with_alpha(st::windowBoldFg->c, 0.08),
+			.bgColor = anim::with_alpha(
+				anim::color(st::windowBoldFg, st::windowActiveTextFg, 0.5),
+				0.055),
 			.fgColor = std::nullopt,
 			.shadowColor = std::nullopt,
 		};

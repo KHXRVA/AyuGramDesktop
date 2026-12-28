@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_session_controller.h"
 
+#include "ayu/ui/design/bubble_colors.h"
 #include "ayu/ayu_ui_settings.h"
 #include "api/api_cloud_password.h"
 #include "api/api_text_entities.h"
@@ -167,6 +168,27 @@ constexpr auto kOutgoingHueShift = 0.14f;
 		QColor::fromHslF(shifted, s, l),
 		QColor::fromHslF(h, s, l),
 	};
+}
+
+[[nodiscard]] QImage WallpaperSample() {
+	const auto background = Theme::Background();
+	const auto &paper = background->paper();
+	const auto &image = background->prepared();
+	if (!image.isNull() && !paper.isPattern()) {
+		return AyuDesign::SampleWallpaper(image);
+	}
+	const auto &gradient = background->gradientForFill();
+	if (!gradient.isNull()) {
+		return AyuDesign::SampleWallpaper(gradient);
+	}
+	const auto fill = background->colorForFill();
+	const auto colors = paper.backgroundColors();
+	if (!fill && colors.empty()) {
+		return QImage();
+	}
+	auto result = QImage(1, 1, QImage::Format_RGB32);
+	result.fill(fill ? *fill : Ui::CountAverageColor(colors));
+	return result;
 }
 
 base::options::toggle OptionExternalMediaViewer({
@@ -1868,6 +1890,12 @@ SessionController::SessionController(
 			pushDefaultChatBackground();
 		}
 	}, _lifetime);
+	if (!AyuUiSettings::isClassicDesign()) {
+		AyuSettings::getInstance().wallpaperBubblesChanges(
+		) | rpl::on_next([=] {
+			pushDefaultChatBackground();
+		}, _lifetime);
+	}
 
 	if (_isPrimary) {
 		session->data().communityAdminPromotions(
@@ -4075,15 +4103,32 @@ void SessionController::pushDefaultChatBackground() {
 			bubbles = Theme::PrepareBubblesData(cloud, *variant);
 		}
 	}
+	auto wallpaper = std::optional<AyuDesign::BubbleColors>();
 	if (bubbles.colors.size() < 2 && !AyuUiSettings::isClassicDesign()) {
-		bubbles.colors = OutgoingGradient();
+		if (AyuSettings::getInstance().wallpaperBubbles()) {
+			wallpaper = AyuDesign::BubbleColorsFrom(WallpaperSample());
+		}
+		bubbles.colors = wallpaper ? wallpaper->outgoing : OutgoingGradient();
 		bubbles.dark = false;
+	}
+	const auto hadPalette = (_defaultChatTheme->palette() != nullptr);
+	if (wallpaper) {
+		_defaultChatTheme->setBubblesPalette(
+			bubbles,
+			wallpaper->incoming,
+			wallpaper->dark);
+	} else {
+		_defaultChatTheme->clearBubblesPalette();
 	}
 	if (bubbles.colors != _defaultChatThemeBubblesColors) {
 		_defaultChatThemeBubblesColors = bubbles.colors;
 		_defaultChatTheme->setBubblesBackground(
 			Ui::PrepareBubblesBackground(bubbles));
 		_defaultChatTheme->finishCreateOnMain();
+	}
+	if ((hadPalette || wallpaper)
+		&& _chatStyleTheme.lock() == _defaultChatTheme) {
+		_chatStyle->apply(_defaultChatTheme.get());
 	}
 }
 

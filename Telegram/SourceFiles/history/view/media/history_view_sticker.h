@@ -90,6 +90,9 @@ public:
 	}
 	[[nodiscard]] bool readyToDrawAnimationFrame();
 
+	[[nodiscard]] static QSize DefaultSize();
+	[[nodiscard]] static QSize DefaultSize(
+		not_null<DocumentData*> document);
 	[[nodiscard]] static QSize Size();
 	[[nodiscard]] static QSize Size(not_null<DocumentData*> document);
 	[[nodiscard]] static QSize PremiumEffectSize(

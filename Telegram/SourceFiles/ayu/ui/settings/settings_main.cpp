@@ -168,12 +168,12 @@ void BuildLinks(SectionBuilder &builder) {
 	});
 	builder.addButton({
 		.id = u"ayu/channel"_q,
-		.title = rpl::single(QString("AyuGram")),
+		.title = rpl::single(QString("YoruGram")),
 		.icon = { &st::menuIconChannel },
-		.label = rpl::single(QString("@ayugram")),
+		.label = rpl::single(QString("@YoruGram")),
 		.onClick = [=] {
 			controller->showPeerByLink(Window::PeerByLinkInfo{
-				.usernameOrId = QString("ayugram"),
+				.usernameOrId = QString("YoruGram"),
 			});
 		},
 	});

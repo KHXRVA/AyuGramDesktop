@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/audio/media_audio_capture.h"
 
+#include "ayu/ayu_settings.h"
 #include "base/timer.h"
 #include "ffmpeg/ffmpeg_utility.h"
 #include "media/audio/media_audio_capture_common.h"
@@ -145,6 +146,7 @@ public:
 
 	void start(
 		Webrtc::DeviceResolvedId id,
+		int bitrate,
 		Fn<void(Update)> updated,
 		Fn<void()> error,
 		Fn<void(Chunk)> externalProcessing,
@@ -170,6 +172,7 @@ private:
 	Fn<void(gsl::span<const int16>)> _tap;
 	Fn<void(Update)> _updated;
 	Fn<void()> _error;
+	int _bitrate = 32000;
 
 	struct Private;
 	const std::unique_ptr<Private> d;
@@ -200,8 +203,9 @@ void Instance::start(
 		Fn<void(gsl::span<const int16>)> tap) {
 	_updates.fire_done();
 	const auto id = Audio::Current().captureDeviceId();
+	const auto bitrate = AyuSettings::getInstance().voiceBitrate() * 1000;
 	InvokeQueued(_inner.get(), [=] {
-		_inner->start(id, [=](Update update) {
+		_inner->start(id, bitrate, [=](Update update) {
 			crl::on_main(this, [=] {
 				_updates.fire_copy(update);
 			});
@@ -376,6 +380,7 @@ void Instance::Inner::fail() {
 
 void Instance::Inner::start(
 		Webrtc::DeviceResolvedId id,
+		int bitrate,
 		Fn<void(Update)> updated,
 		Fn<void()> error,
 		Fn<void(Chunk)> externalProcessing,
@@ -384,6 +389,7 @@ void Instance::Inner::start(
 	_tap = std::move(tap);
 	_updated = std::move(updated);
 	_error = std::move(error);
+	_bitrate = bitrate;
 	if (_paused) {
 		_paused = false;
 	}
@@ -464,7 +470,7 @@ bool Instance::Inner::initializeFFmpeg() {
 	av_opt_set_int(d->codecContext, "refcounted_frames", 1, 0);
 
 	d->codecContext->sample_fmt = AV_SAMPLE_FMT_FLTP;
-	d->codecContext->bit_rate = 32000;
+	d->codecContext->bit_rate = _bitrate;
 	d->codecContext->ch_layout = AV_CHANNEL_LAYOUT_MONO;
 	d->channels = d->codecContext->ch_layout.nb_channels;
 	d->codecContext->sample_rate = kCaptureFrequency;

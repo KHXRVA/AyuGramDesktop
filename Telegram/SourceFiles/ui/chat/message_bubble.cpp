@@ -28,7 +28,10 @@ namespace {
 
 using Corner = BubbleCornerRounding;
 
-constexpr auto kIncomingOpacity = 0.88;
+constexpr auto kIncomingOpacityLight = 0.88;
+constexpr auto kIncomingOpacityDark = 0.72;
+constexpr auto kOutlineOpacityLight = 0.05;
+constexpr auto kOutlineOpacityDark = 0.09;
 
 [[nodiscard]] bool UsePatternBubble(const SimpleBubble &args) {
 	return !args.selected
@@ -44,15 +47,27 @@ constexpr auto kIncomingOpacity = 0.88;
 	return args.st->msgOutBg()->c.alphaF() * wasOpacity;
 }
 
-[[nodiscard]] QPainterPath BubblePath(const SimpleBubble &args) {
+[[nodiscard]] bool DarkBubble(const SimpleBubble &args) {
+	const auto &st = args.st->messageStyle(args.outbg, args.selected);
+	return (st.msgBg->c.lightnessF() < 0.5);
+}
+
+[[nodiscard]] QPainterPath BubblePath(
+		const SimpleBubble &args,
+		float64 inset = 0.) {
 	auto result = QPainterPath();
-	const auto rect = QRectF(args.geometry);
-	const auto radius = [](Corner corner) {
-		return (corner == Corner::Large)
-			? float64(BubbleRadiusLarge())
+	const auto rect = QRectF(args.geometry).adjusted(
+		inset,
+		inset,
+		-inset,
+		-inset);
+	const auto radius = [&](Corner corner) {
+		const auto full = (corner == Corner::Large)
+			? BubbleRadiusLarge()
 			: (corner == Corner::Small)
-			? float64(BubbleRadiusSmall())
-			: 0.;
+			? BubbleRadiusSmall()
+			: 0;
+		return std::max(full - inset, 0.);
 	};
 	const auto bottom = [&](Corner corner) {
 		const auto round = (corner == Corner::Tail)
@@ -95,8 +110,54 @@ constexpr auto kIncomingOpacity = 0.88;
 		&& !args.selected
 		&& !AyuUiSettings::isClassicDesign()
 		&& AyuGlass::FillBubble(p, BubblePath(args)))
-		? kIncomingOpacity
+		? (DarkBubble(args) ? kIncomingOpacityDark : kIncomingOpacityLight)
 		: 1.;
+}
+
+void PaintBubbleOutline(QPainter &p, const SimpleBubble &args) {
+	const auto &rounding = args.rounding;
+	const auto top = (rounding.topLeft != Corner::None)
+		|| (rounding.topRight != Corner::None);
+	const auto bottom = (rounding.bottomLeft != Corner::None)
+		|| (rounding.bottomRight != Corner::None);
+	const auto line = st::lineWidth;
+	auto full = args;
+	if (!top) {
+		full.geometry.setTop(full.geometry.top() - 2 * line);
+	}
+	if (!bottom) {
+		full.geometry.setBottom(full.geometry.bottom() + 2 * line);
+	}
+	auto clip = QRegion(args.geometry);
+	if (!AyuSettings::getInstance().removeMessageTail()) {
+		const auto &st = args.st->messageStyle(args.outbg, args.selected);
+		const auto skip = [&](int left, int height) {
+			clip -= QRect(
+				left,
+				args.geometry.y() + args.geometry.height() - height,
+				line,
+				height);
+		};
+		if (rounding.bottomLeft == Corner::Tail) {
+			skip(args.geometry.x(), st.tailLeft.height());
+		}
+		if (rounding.bottomRight == Corner::Tail) {
+			skip(
+				args.geometry.x() + args.geometry.width() - line,
+				st.tailRight.height());
+		}
+	}
+	const auto dark = DarkBubble(args);
+	auto color = dark ? QColor(255, 255, 255) : QColor(0, 0, 0);
+	color.setAlphaF(dark ? kOutlineOpacityDark : kOutlineOpacityLight);
+
+	p.save();
+	p.setClipRegion(clip, Qt::IntersectClip);
+	p.setRenderHint(QPainter::Antialiasing);
+	p.setPen(QPen(color, line));
+	p.setBrush(Qt::NoBrush);
+	p.drawPath(BubblePath(full, line / 2.));
+	p.restore();
 }
 
 void PaintBubblePiece(
@@ -437,6 +498,9 @@ void PaintBubble(QPainter &p, const SimpleBubble &args) {
 		PaintPatternBubble(p, args);
 	} else {
 		PaintSolidBubble(p, args);
+	}
+	if (!AyuUiSettings::isClassicDesign()) {
+		PaintBubbleOutline(p, args);
 	}
 }
 

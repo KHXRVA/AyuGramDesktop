@@ -82,10 +82,8 @@ private:
 	void refreshQualityLevels();
 	void setupTapToPause();
 	void updateBubble();
-	void startCapture();
 	void showScrubFrame(crl::time position);
 	[[nodiscard]] QSize scrubBox() const;
-	[[nodiscard]] QRect captureFrom() const;
 	[[nodiscard]] QSize bubbleSize() const;
 	void refreshCoverPreview();
 	void invalidateCoverPreview();
@@ -150,8 +148,6 @@ private:
 	base::unique_qptr<Ui::FlatLabel> _about;
 	base::unique_qptr<Ui::FlatLabel> _hint;
 	base::unique_qptr<Ui::RpWidget> _bubble;
-	base::unique_qptr<Ui::RpWidget> _capture;
-	Ui::Animations::Simple _captureShown;
 	QImage _bubblePreview;
 
 	QRect _frameRect;

@@ -1362,6 +1362,26 @@ void AyuSettings::setRoundVideoSize(int val) {
 	save();
 }
 
+void AyuSettings::setWallpaperBubbles(bool val) {
+	if (_wallpaperBubbles.current() == val) return;
+	_wallpaperBubbles = val;
+	save();
+}
+
+void AyuSettings::setStickerSize(int val) {
+	val = std::clamp(val, 40, 150);
+	if (_stickerSize.current() == val) return;
+	_stickerSize = val;
+	save();
+}
+
+void AyuSettings::setVoiceBitrate(int val) {
+	val = std::clamp(val, 32, 128);
+	if (_voiceBitrate.current() == val) return;
+	_voiceBitrate = val;
+	save();
+}
+
 void AyuSettings::setPinnedReactionsInChats(bool val) {
 	if (_pinnedReactionsInChats.current() == val) return;
 	_pinnedReactionsInChats = val;
@@ -1523,10 +1543,13 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"hideStoriesMusic", s._hideStoriesMusic.current()},
 		{"chatCentered", s._chatCentered.current()},
 		{"newDesign", s._newDesign.current()},
+		{"wallpaperBubbles", s._wallpaperBubbles.current()},
 		{"glassPanels", s._glassPanels.current()},
 		{"glassOpacity", s._glassOpacity.current()},
 		{"customAppName", s._customAppName.current()},
 		{"roundVideoSize", s._roundVideoSize.current()},
+		{"stickerSize", s._stickerSize.current()},
+		{"voiceBitrate", s._voiceBitrate.current()},
 		{"pinnedReactionsInChats", s._pinnedReactionsInChats.current()},
 		{"pinnedReactionsInChannels", s._pinnedReactionsInChannels.current()},
 		{"pinnedReactionsChatsList", s._pinnedReactionsChatsList},
@@ -1667,10 +1690,13 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._hideStoriesMusic = j.value("hideStoriesMusic", defaults._hideStoriesMusic.current());
 	s._chatCentered = j.value("chatCentered", defaults._chatCentered.current());
 	s._newDesign = j.value("newDesign", defaults._newDesign.current());
+	s._wallpaperBubbles = j.value("wallpaperBubbles", defaults._wallpaperBubbles.current());
 	s._glassPanels = j.value("glassPanels", defaults._glassPanels.current());
 	s._glassOpacity = std::clamp(j.value("glassOpacity", defaults._glassOpacity.current()), 10, 100);
 	s._customAppName = j.value("customAppName", defaults._customAppName.current());
 	s._roundVideoSize = std::clamp(j.value("roundVideoSize", defaults._roundVideoSize.current()), 100, 300);
+	s._stickerSize = std::clamp(j.value("stickerSize", defaults._stickerSize.current()), 40, 150);
+	s._voiceBitrate = std::clamp(j.value("voiceBitrate", defaults._voiceBitrate.current()), 32, 128);
 	s._pinnedReactionsInChats = j.value("pinnedReactionsInChats", defaults._pinnedReactionsInChats.current());
 	s._pinnedReactionsInChannels = j.value("pinnedReactionsInChannels", defaults._pinnedReactionsInChannels.current());
 	s._pinnedReactionsChatsList = j.value("pinnedReactionsChatsList", defaults._pinnedReactionsChatsList);

@@ -46,8 +46,6 @@ constexpr auto kBubbleMinVisible = crl::time(600);
 
 constexpr auto kBubbleDuration = crl::time(500);
 
-constexpr auto kCaptureDuration = crl::time(420);
-
 constexpr auto kMaxGifSize = 10 * 1024 * 1024;
 
 constexpr auto kCanvasZoomMin = 0.5;
@@ -358,8 +356,7 @@ void VideoEditor::setupTimeline() {
 		}
 		if (!dragging && _draggingHead) {
 			_draggingHead = false;
-			startCapture();
-			return;
+			_bubbleShownAt = crl::now();
 		}
 		updateBubble();
 	}, _timeline->lifetime());
@@ -549,57 +546,6 @@ void VideoEditor::setupControls() {
 	}, _bubble->lifetime());
 
 	_bubbleHideTimer.setCallback([=] { updateBubble(); });
-
-	_capture = base::make_unique_q<Ui::RpWidget>(this);
-	_capture->setAttribute(Qt::WA_TransparentForMouseEvents);
-	_capture->hide();
-	_capture->paintRequest(
-	) | rpl::on_next([=] {
-		if (_bubblePreview.isNull()) {
-			return;
-		}
-		const auto value = _captureShown.value(1.);
-		auto p = QPainter(_capture.get());
-		auto hq = PainterHighQualityEnabler(p);
-
-		const auto from = captureFrom();
-
-		const auto to = QRect(_bubble->pos(), bubbleSize());
-		if (from.isEmpty() || to.isEmpty()) {
-			return;
-		}
-		const auto lerp = [&](int a, int b) {
-			return int(base::SafeRound(a + (b - a) * value));
-		};
-		const auto rect = QRectF(QRect(
-			lerp(from.x(), to.x()),
-			lerp(from.y(), to.y()),
-			lerp(from.width(), to.width()),
-			lerp(from.height(), to.height())));
-		const auto type = _geometry.cropType;
-		const auto corners = _geometry.cornersLevel;
-		p.setClipPath(ShapePath(rect, type, corners, value));
-		p.drawImage(rect, _bubblePreview);
-		p.setClipping(false);
-
-		p.setOpacity(value * value);
-		p.setBrush(Qt::NoBrush);
-		const auto border = st::videoEditorBubbleBorder;
-		const auto half = border / 2.;
-		p.setPen(QPen(st::mediaviewControlFg, border));
-		p.drawPath(ShapePath(
-			rect.adjusted(half, half, -half, -half),
-			type,
-			corners,
-			value));
-		p.setOpacity(1.);
-
-		const auto flash = std::clamp(1. - value * 3., 0., 1.);
-		if (flash > 0. && !from.isEmpty()) {
-			p.setOpacity(flash);
-			p.fillRect(from, st::videoEditorFlashFg);
-		}
-	}, _capture->lifetime());
 
 	if (!_data.editor.about.text.isEmpty()) {
 		_about = base::make_unique_q<Ui::FlatLabel>(
@@ -845,13 +791,6 @@ void VideoEditor::refreshCoverPreview() {
 	});
 }
 
-QRect VideoEditor::captureFrom() const {
-	if (!_crop || _innerRect.isEmpty()) {
-		return {};
-	}
-	return _crop->paintRect().translated(_crop->pos());
-}
-
 QSize VideoEditor::bubbleSize() const {
 	const auto side = st::videoEditorBubbleSize;
 	const auto preview = _bubblePreview.size();
@@ -864,32 +803,6 @@ QSize VideoEditor::bubbleSize() const {
 		std::max(scaled.height(), 1));
 }
 
-void VideoEditor::startCapture() {
-	if (!_capture || _bubblePreview.isNull() || captureFrom().isEmpty()) {
-		return;
-	}
-	_bubbleShown.stop();
-	_bubbleVisible = false;
-	_bubble->hide();
-
-	_capture->setGeometry(rect());
-	_capture->show();
-	_capture->raise();
-	_captureShown.start([=] {
-		_capture->update();
-		if (!_captureShown.animating()) {
-			_capture->hide();
-			_bubbleVisible = true;
-			_bubbleShownAt = crl::now();
-			_bubble->show();
-			_bubble->raise();
-			_bubble->update();
-			_bubbleHideTimer.callOnce(kBubbleMinVisible);
-		}
-	}, 0., 1., kCaptureDuration, anim::easeOutQuint);
-	_capture->update();
-}
-
 void VideoEditor::updateBubble() {
 	if (!_bubble || !_timeline) {
 		return;
@@ -897,13 +810,6 @@ void VideoEditor::updateBubble() {
 	auto visible = _dragging
 		&& _timeline->draggingHead()
 		&& !_bubblePreview.isNull();
-	if (_captureShown.animating()) {
-		if (!visible) {
-			return; // Let the flight finish on its own.
-		}
-		_captureShown.stop();
-		_capture->hide();
-	}
 	if (!visible && _bubbleVisible) {
 		const auto shownFor = crl::now() - _bubbleShownAt;
 		if (shownFor < kBubbleMinVisible) {
