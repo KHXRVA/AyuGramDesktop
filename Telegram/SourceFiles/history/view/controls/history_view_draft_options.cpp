@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_draft_options.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "base/random.h"
 #include "base/timer_rpl.h"
 #include "base/unixtime.h"
@@ -972,7 +973,9 @@ void AddFilledSkip(not_null<Ui::VerticalLayout*> container) {
 		container,
 		st::settingsPrivacySkipTop));
 	skip->paintRequest() | rpl::on_next([=](QRect clip) {
-		QPainter(skip).fillRect(clip, st::boxBg);
+		if (!AyuGlass::Active(skip)) {
+			QPainter(skip).fillRect(clip, st::boxBg);
+		}
 	}, skip->lifetime());
 };
 

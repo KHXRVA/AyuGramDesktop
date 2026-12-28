@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "inline_bots/inline_results_widget.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "inline_bots/inline_bot_result.h"
@@ -158,7 +159,12 @@ void Widget::paintEvent(QPaintEvent *e) {
 		hideFinished();
 	} else {
 		if (!_cache.isNull()) _cache = QPixmap();
-		if (!_inPanelGrab) _shadow.paint(p, innerRect(), st::roundRadiusSmall);
+		if (!_inPanelGrab) _shadow.paint(
+			p,
+			innerRect(),
+			(AyuGlass::Active(this)
+				? st::emojiPanRadius
+				: st::roundRadiusSmall));
 		paintContent(p);
 	}
 }
@@ -166,6 +172,14 @@ void Widget::paintEvent(QPaintEvent *e) {
 void Widget::paintContent(QPainter &p) {
 	auto inner = innerRect();
 	const auto radius = st::roundRadiusSmall;
+	if (AyuGlass::FillPanel(
+			p,
+			this,
+			inner,
+			st::emojiPanRadius,
+			st::emojiPanBg->c)) {
+		return;
+	}
 
 	const auto top = Ui::CornersPixmaps{
 		.p = { _innerRounding.p[0], _innerRounding.p[1], QPixmap(), QPixmap() },

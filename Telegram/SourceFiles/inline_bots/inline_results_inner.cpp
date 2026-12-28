@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "inline_bots/inline_results_inner.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_common.h"
 #include "chat_helpers/gifs_list_widget.h" // ChatHelpers::AddGifAction
 #include "core/click_handler_types.h"
@@ -62,7 +64,7 @@ Inner::Inner(
 	resize(st::emojiPanWidth - st::emojiScroll.width - st::roundRadiusSmall, st::inlineResultsMinHeight);
 
 	setMouseTracking(true);
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	setAttribute(Qt::WA_OpaquePaintEvent, AyuUiSettings::isClassicDesign());
 
 	_controller->session().downloaderTaskFinished(
 	) | rpl::on_next([=] {
@@ -216,7 +218,9 @@ void Inner::paintEvent(QPaintEvent *e) {
 	if (r != rect()) {
 		p.setClipRect(r);
 	}
-	p.fillRect(r, st::emojiPanBg);
+	if (!AyuGlass::Active(this)) {
+		p.fillRect(r, st::emojiPanBg);
+	}
 
 	paintInlineItems(p, r);
 }

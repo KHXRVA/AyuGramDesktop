@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/history_drag_area.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "base/event_filter.h"
 #include "core/application.h"
 #include "core/local_url_handlers.h"
@@ -644,7 +645,14 @@ void DragArea::paintEvent(QPaintEvent *e) {
 	}
 
 	Ui::Shadow::paint(p, inner, width(), st::boxRoundShadow);
-	Ui::FillRoundRect(p, inner, st::boxBg, Ui::BoxCorners);
+	if (!AyuGlass::FillPanel(
+			p,
+			this,
+			inner,
+			st::boxRadius,
+			st::boxBg->c)) {
+		Ui::FillRoundRect(p, inner, st::boxBg, Ui::BoxCorners);
+	}
 
 	const auto color = anim::color(
 		st::dragColor,

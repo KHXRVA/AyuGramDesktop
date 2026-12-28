@@ -6,6 +6,7 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/components/avatar_corners_preview.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "data/data_peer.h"
 #include "data/data_peer_id.h"
@@ -47,7 +48,9 @@ void AvatarCornersPreview::paintEvent(QPaintEvent *e) {
 	const auto userpicX = row.padding.left() + xShift;
 	const auto userpicY = (height() - photoSize) / 2;
 
-	p.fillRect(rect(), st::windowBg);
+	if (!AyuGlass::Active(this)) {
+		p.fillRect(rect(), st::windowBg);
+	}
 
 	if (_ripple) {
 		_ripple->paint(p, 0, 0, width());

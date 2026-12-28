@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/filter_icon_panel.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "core/application.h"
 #include "lang/lang_keys.h"
 #include "ui/effects/panel_animation.h"
@@ -120,7 +121,14 @@ void FilterIconPanel::setupInner() {
 	_inner->paintRequest(
 		) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(_inner);
-		_innerBg.paint(p, _inner->rect());
+		if (!AyuGlass::FillPanel(
+				p,
+				_inner,
+				_inner->rect(),
+				st::emojiPanRadius,
+				st::dialogsBg->c)) {
+			_innerBg.paint(p, _inner->rect());
+		}
 		p.setFont(st::emojiPanHeaderFont);
 		p.setPen(st::emojiPanHeaderFg);
 		Ui::DrawTextLeft(

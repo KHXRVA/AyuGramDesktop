@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/choose_theme_controller.h"
 
+#include "styles/style_ayu_styles.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "boxes/background_box.h"
 #include "boxes/transfer_gift_box.h"
@@ -246,7 +248,16 @@ void ChooseThemeController::init(rpl::producer<QSize> outer) {
 		st::boxTitle);
 	_wrap->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
-		QPainter(_wrap.get()).fillRect(clip, st::windowBg);
+		auto p = QPainter(_wrap.get());
+		const auto pill = st::webLookPill;
+		if (!AyuGlass::FillPanel(
+				p,
+				_wrap.get(),
+				_wrap->rect().marginsRemoved({ pill, 0, pill, pill }),
+				st::webLookRadius,
+				st::windowBg->c)) {
+			p.fillRect(clip, st::windowBg);
+		}
 	}, lifetime());
 
 	const auto close = Ui::CreateChild<Ui::IconButton>(

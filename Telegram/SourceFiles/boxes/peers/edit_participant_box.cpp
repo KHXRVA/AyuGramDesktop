@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/peers/edit_participant_box.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
 #include "boxes/peers/add_bot_to_chat_box.h"
@@ -300,7 +301,9 @@ int EditParticipantBox::Inner::resizeGetHeight(int newWidth) {
 void EditParticipantBox::Inner::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
-	p.fillRect(e->rect(), st::boxBg);
+	if (!AyuGlass::Active(this)) {
+		p.fillRect(e->rect(), st::boxBg);
+	}
 
 	if (_coverMode) {
 		return;

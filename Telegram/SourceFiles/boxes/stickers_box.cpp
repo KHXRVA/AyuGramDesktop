@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/stickers_box.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "base/timer.h"
 #include "boxes/peers/edit_peer_color_box.h"
@@ -1325,7 +1326,9 @@ void StickersBox::Inner::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
 	const auto clip = e->rect();
-	p.fillRect(clip, st::boxBg);
+	if (!AyuGlass::Active(this)) {
+		p.fillRect(clip, st::boxBg);
+	}
 	p.setClipRect(clip);
 
 	if (_megagroupSelectedSet) {

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/create_poll_box.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
@@ -416,7 +417,9 @@ Options::Option::Option(
 	_content->paintRequest(
 	) | rpl::on_next([content = _content.get()] {
 		auto p = QPainter(content);
-		p.fillRect(content->rect(), st::boxBg);
+		if (!AyuGlass::Active(content)) {
+			p.fillRect(content->rect(), st::boxBg);
+		}
 	}, _content->lifetime());
 
 	_content->widthValue(

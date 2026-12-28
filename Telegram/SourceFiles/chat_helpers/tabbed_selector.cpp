@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/tabbed_selector.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "boxes/premium_preview_box.h"
 #include "chat_helpers/emoji_list_widget.h"
@@ -51,7 +52,7 @@ public:
 	void setFinalImages(Direction direction, QImage &&left, QImage &&right, QRect inner, bool wasSectionIcons);
 
 	void start();
-	void paintFrame(QPainter &p, const style::EmojiPan &st, float64 dt, float64 opacity);
+	void paintFrame(QPainter &p, const style::EmojiPan &st, float64 dt, float64 opacity, bool transparent);
 
 private:
 	Direction _direction = Direction::LeftToRight;
@@ -136,7 +137,8 @@ void TabbedSelector::SlideAnimation::paintFrame(
 		QPainter &p,
 		const style::EmojiPan &st,
 		float64 dt,
-		float64 opacity) {
+		float64 opacity,
+		bool transparent) {
 	Expects(started());
 	Expects(dt >= 0.);
 
@@ -167,14 +169,16 @@ void TabbedSelector::SlideAnimation::paintFrame(
 		+ std::clamp(_innerWidth + leftCoord, 0, _innerWidth);
 	auto rightFrom = _innerLeft + std::clamp(rightCoord, 0, _innerWidth);
 	auto painterRightFrom = rightFrom / style::DevicePixelRatio();
-	if (opacity < 1.) {
+	if (opacity < 1. || transparent) {
 		_frame.fill(Qt::transparent);
 	}
 	{
 		auto p = QPainter(&_frame);
 		p.setOpacity(opacity);
-		p.fillRect(_painterInnerLeft, _painterInnerTop, _painterInnerWidth, _painterCategoriesTop - _painterInnerTop, st.bg);
-		p.fillRect(_painterInnerLeft, _painterCategoriesTop, _painterInnerWidth, _painterInnerBottom - _painterCategoriesTop, _wasSectionIcons ? st.categoriesBg : st.bg);
+		if (!transparent) {
+			p.fillRect(_painterInnerLeft, _painterInnerTop, _painterInnerWidth, _painterCategoriesTop - _painterInnerTop, st.bg);
+			p.fillRect(_painterInnerLeft, _painterCategoriesTop, _painterInnerWidth, _painterInnerBottom - _painterCategoriesTop, _wasSectionIcons ? st.categoriesBg : st.bg);
+		}
 		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
 		if (leftTo > _innerLeft) {
 			p.setOpacity(opacity * leftAlpha);
@@ -945,13 +949,17 @@ void TabbedSelector::refreshRounding() {
 }
 
 void TabbedSelector::paintSlideFrame(QPainter &p) {
-	if (_roundRadius > 0) {
+	const auto transparent = (_st.bg.get() == st::emojiPanBg.get())
+		&& AyuGlass::Active(this);
+	if (transparent) {
+		paintContent(p);
+	} else if (_roundRadius > 0) {
 		paintBgRoundedPart(p);
 	} else if (_tabsSlider) {
 		p.fillRect(0, 0, width(), _tabsSlider->height(), _st.bg);
 	}
 	auto slideDt = _a_slide.value(1.);
-	_slideAnimation->paintFrame(p, _st, slideDt, 1.);
+	_slideAnimation->paintFrame(p, _st, slideDt, 1., transparent);
 }
 
 void TabbedSelector::paintBgRoundedPart(QPainter &p) {
@@ -977,6 +985,12 @@ void TabbedSelector::paintBgRoundedPart(QPainter &p) {
 }
 
 void TabbedSelector::paintContent(QPainter &p) {
+	if ((_st.bg.get() == st::emojiPanBg.get()) && AyuGlass::Active(this)) {
+		if (_roundRadius <= 0) {
+			AyuGlass::FillBase(p, this, rect(), _st.bg->c);
+		}
+		return;
+	}
 	const auto &footerBg = hasSectionIcons() ? _st.categoriesBg : _st.bg;
 	if (_roundRadius > 0) {
 		paintBgRoundedPart(p);

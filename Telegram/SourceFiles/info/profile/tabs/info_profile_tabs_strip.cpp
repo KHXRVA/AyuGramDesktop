@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/tabs/info_profile_tabs_strip.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ui/effects/animation_value.h"
 #include "ui/effects/animation_value_f.h"
 #include "ui/effects/ripple_animation.h"
@@ -481,9 +482,11 @@ void TabsStrip::paintEvent(QPaintEvent *e) {
 	_shadow.paint(p, island, int(radius));
 
 	auto hq = PainterHighQualityEnabler(p);
-	p.setBrush(_st.bg);
-	p.setPen(Qt::NoPen);
-	p.drawRoundedRect(island, radius, radius);
+	if (!AyuGlass::FillPanel(p, this, island, radius, _st.bg->c)) {
+		p.setBrush(_st.bg);
+		p.setPen(Qt::NoPen);
+		p.drawRoundedRect(island, radius, radius);
+	}
 
 	validateContent(island);
 

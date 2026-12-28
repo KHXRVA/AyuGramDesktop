@@ -8026,7 +8026,9 @@ void HistoryWidget::showMembersDropdown() {
 		_membersDropdown->resizeToWidth(st::membersInnerWidth);
 
 		_membersDropdown->setMaxHeight(countMembersDropdownHeightMax());
-		_membersDropdown->moveToLeft(contentLeft(), _topBar->height());
+		_membersDropdown->moveToLeft(
+			contentLeft() + st::webLookPill,
+			_topBar->height());
 		_membersDropdown->setHiddenCallback([this] {
 			_membersDropdown.destroyDelayed();
 		});

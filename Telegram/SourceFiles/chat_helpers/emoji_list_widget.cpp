@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/emoji_list_widget.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_peer_photo.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
@@ -524,7 +526,7 @@ EmojiListWidget::EmojiListWidget(
 , _showPickerTimer([=] { showPicker(); })
 , _previewTimer([=] { showPreview(); }) {
 	setMouseTracking(true);
-	if (st().bg->c.alpha() > 0) {
+	if (st().bg->c.alpha() > 0 && AyuUiSettings::isClassicDesign()) {
 		setAttribute(Qt::WA_OpaquePaintEvent);
 	}
 
@@ -2214,7 +2216,7 @@ void EmojiListWidget::paintEvent(QPaintEvent *e) {
 		p.setCompositionMode(QPainter::CompositionMode_Source);
 		p.fillRect(clip, Qt::transparent);
 		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
-	} else if (st().bg->c.alpha() > 0) {
+	} else if (st().bg->c.alpha() > 0 && !AyuGlass::Active(this)) {
 		p.fillRect(clip, st().bg);
 	}
 	if (!_searchExpandCache.isNull()) {

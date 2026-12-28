@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/tabbed_panel.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "base/options.h"
 #include "chat_helpers/tabbed_selector.h"
 #include "core/application.h"
@@ -254,6 +255,12 @@ void TabbedPanel::paintEvent(QPaintEvent *e) {
 	} else {
 		if (!_cache.isNull()) _cache = QPixmap();
 		_shadow.paint(p, innerRect(), st::emojiPanRadius);
+		AyuGlass::FillPanel(
+			p,
+			this,
+			innerRect(),
+			st::emojiPanRadius,
+			st::emojiPanBg->c);
 	}
 }
 
@@ -419,6 +426,12 @@ QImage TabbedPanel::grabForAnimation() {
 	result.fill(Qt::transparent);
 	if (_selector) {
 		QPainter p(&result);
+		AyuGlass::FillPanel(
+			p,
+			this,
+			innerRect(),
+			st::emojiPanRadius,
+			st::emojiPanBg->c);
 		Ui::RenderWidget(p, _selector, _selector->pos());
 	}
 

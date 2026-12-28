@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/emoji_suggestions_widget.h"
 
+#include "ayu/ayu_panel_base.h"
 #include "base/event_filter.h"
 #include "base/integration.h"
 #include "chat_helpers/emoji_keywords.h"
@@ -401,7 +402,9 @@ void SuggestionsWidget::paintEvent(QPaintEvent *e) {
 	_repaintScheduled = false;
 
 	const auto clip = e->rect();
-	p.fillRect(clip, _st.bg);
+	if (!AyuUiSettings::IsPanelBase(_st.bg)) {
+		p.fillRect(clip, _st.bg);
+	}
 
 	const auto shift = innerShift();
 	p.translate(-shift);

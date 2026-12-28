@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/history_view_pull_to_next_channel.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "base/platform/base_platform_haptic.h"
 #include "base/call_delayed.h"
@@ -722,7 +723,7 @@ void PullToNextChannel::HintOverlay::paintEvent(QPaintEvent *e) {
 	p.setRenderHint(QPainter::Antialiasing);
 
 	p.setOpacity(panel);
-	p.fillRect(rect(), st::windowBg);
+	AyuGlass::FillBase(p, this, rect(), st::windowBg->c);
 
 	const auto release = _releaseProgress.value(_ready ? 1. : 0.);
 	const auto slide = st::historyPullNextHintSlide;

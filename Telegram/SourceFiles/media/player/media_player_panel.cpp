@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/player/media_player_panel.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
 #include "data/data_document.h"
@@ -167,7 +168,14 @@ void Panel::paintEvent(QPaintEvent *e) {
 		| (rtl() ? RectPart::Left : RectPart::Right)
 		| RectPart::Top;
 	Ui::Shadow::paint(p, shadowedRect, width(), st::roundShadowRadius8px, shadowedSides);
-	Ui::FillRoundRect(p, shadowedRect, st::menuBg, Ui::MenuCorners);
+	if (!AyuGlass::FillPanel(
+			p,
+			this,
+			shadowedRect,
+			st::innerDropdownRadius,
+			st::menuBg->c)) {
+		Ui::FillRoundRect(p, shadowedRect, st::menuBg, Ui::MenuCorners);
+	}
 }
 
 void Panel::enterEventHook(QEnterEvent *e) {

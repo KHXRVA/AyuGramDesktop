@@ -84,6 +84,7 @@ void ApplyClassicStyle(int scale) {
 	Set(st::defaultInputField.menu, st::defaultPopupMenu);
 	Set(st::defaultMultiSelectSearchField.menu, st::defaultPopupMenu);
 	Set(st::defaultMultiSelect.field, st::defaultMultiSelectSearchField);
+	Set(st::innerDropdownRadius, px(8));
 	Set(st::defaultInnerDropdown.shadow, st::roundShadowRadius8px);
 	Set(st::defaultDropdownMenu.wrap.shadow, st::roundShadowRadius8px);
 	Set(st::defaultDropdownMenu.menu, st::defaultMenu);

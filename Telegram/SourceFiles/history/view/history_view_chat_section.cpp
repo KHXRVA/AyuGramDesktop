@@ -1226,7 +1226,9 @@ void ChatWidget::showMembersDropdown() {
 		orderWidgets();
 	}
 	_membersDropdown->setMaxHeight(countMembersDropdownHeightMax());
-	_membersDropdown->moveToLeft(0, _topBar->height());
+	_membersDropdown->moveToLeft(
+		st::webLookPill,
+		_topBar->height());
 	_membersDropdown->otherEnter();
 }
 
@@ -4995,7 +4997,9 @@ void ChatWidget::updateControlsGeometry() {
 	_cornerButtons.updatePositions();
 	_pullToNext->updateGeometry();
 	if (_membersDropdown) {
-		_membersDropdown->moveToLeft(0, _topBar->height());
+		_membersDropdown->moveToLeft(
+		st::webLookPill,
+		_topBar->height());
 		_membersDropdown->setMaxHeight(countMembersDropdownHeightMax());
 	}
 }

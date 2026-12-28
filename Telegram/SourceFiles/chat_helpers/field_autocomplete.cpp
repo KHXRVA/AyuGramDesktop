@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/field_autocomplete.h"
 
+#include "styles/style_ayu_styles.h"
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_chat_participants.h"
 #include "api/api_common.h"
 #include "apiwrap.h"
@@ -383,7 +386,14 @@ void FieldAutocomplete::paintEvent(QPaintEvent *e) {
 		return;
 	}
 
-	p.fillRect(rect(), _st.bg);
+	if (!AyuGlass::FillPanel(
+			p,
+			this,
+			rect(),
+			st::webLookRadius,
+			_st.bg->c)) {
+		p.fillRect(rect(), _st.bg);
+	}
 }
 
 void FieldAutocomplete::showFiltered(
@@ -907,7 +917,8 @@ void FieldAutocomplete::hideEphemeralHint() {
 }
 
 void FieldAutocomplete::setBoundings(QRect boundings) {
-	_boundings = boundings;
+	const auto skip = st::webLookPill;
+	_boundings = boundings.marginsRemoved({ skip, 0, skip, 0 });
 	recount();
 }
 
@@ -1010,7 +1021,9 @@ void FieldAutocomplete::animationCallback() {
 	update();
 	if (!_opacityAnimation.animating()) {
 		_cache = QPixmap();
-		setAttribute(Qt::WA_OpaquePaintEvent);
+		setAttribute(
+			Qt::WA_OpaquePaintEvent,
+			AyuUiSettings::isClassicDesign());
 		if (_hiding) {
 			hideFinish();
 		} else {

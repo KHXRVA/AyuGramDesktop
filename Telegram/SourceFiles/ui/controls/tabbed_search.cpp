@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/controls/tabbed_search.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "base/event_filter.h"
 #include "base/qt_signal_producer.h"
 #include "lang/lang_keys.h"
@@ -599,7 +600,9 @@ void SearchWithGroups::initEdges() {
 			const auto radius = height() / 2.;
 			p.drawRoundedRect(rect(), radius, radius);
 		} else {
-			p.fillRect(clip, _st.bg);
+			if (!AyuGlass::Active(this)) {
+				p.fillRect(clip, _st.bg);
+			}
 		}
 	}, lifetime());
 

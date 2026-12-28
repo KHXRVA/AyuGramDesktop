@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/sticker_set_box.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_common.h"
 #include "api/api_stickers_creator.h"
 #include "api/api_toggling_media.h"
@@ -1235,7 +1237,9 @@ StickerSetBox::Inner::Inner(
 	? st::emojiSetPadding
 	: st::stickersPadding)
 , _previewTimer([=] { showPreview(); }) {
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	setAttribute(
+		Qt::WA_OpaquePaintEvent,
+		AyuUiSettings::isClassicDesign());
 
 	_api.request(MTPmessages_GetStickerSet(
 		Data::InputStickerSet(_input),
@@ -2209,7 +2213,9 @@ void StickerSetBox::Inner::paintEvent(QPaintEvent *e) {
 
 	_repaintScheduled = false;
 
-	p.fillRect(e->rect(), st::boxBg);
+	if (!AyuGlass::Active(this)) {
+		p.fillRect(e->rect(), st::boxBg);
+	}
 	if (_elements.empty()) {
 		return;
 	}

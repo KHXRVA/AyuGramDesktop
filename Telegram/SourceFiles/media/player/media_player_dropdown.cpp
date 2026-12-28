@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/player/media_player_dropdown.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
+#include "ayu/ayu_panel_base.h"
 #include "base/invoke_queued.h"
 #include "base/timer.h"
 #include "lang/lang_keys.h"
@@ -124,7 +126,9 @@ SpeedSliderItem::SpeedSliderItem(
 	) | rpl::on_next([=](const QRect &clip) {
 		auto p = QPainter(this);
 
-		p.fillRect(clip, _st.dropdown.menu.itemBg);
+		if (!AyuUiSettings::IsPanelBase(_st.dropdown.menu.itemBg)) {
+			p.fillRect(clip, _st.dropdown.menu.itemBg);
+		}
 
 		const auto left = (_st.sliderPadding.left() - _text.maxWidth()) / 2;
 		const auto top = _st.dropdown.menu.itemPadding.top();
@@ -393,6 +397,14 @@ void Dropdown::paintEvent(QPaintEvent *e) {
 	auto shadowedRect = rect().marginsRemoved(getMargin());
 	auto shadowedSides = RectPart::Left | RectPart::Right | RectPart::Bottom;
 	Ui::Shadow::paint(p, shadowedRect, width(), st::roundShadowRadius8px, shadowedSides);
+	if (AyuGlass::FillPanel(
+			p,
+			this,
+			shadowedRect,
+			st::innerDropdownRadius,
+			st::menuBg->c)) {
+		return;
+	}
 	const auto &corners = Ui::CachedCornerPixmaps(Ui::MenuCorners);
 	const auto fill = Ui::CornersPixmaps{
 		.p = { QPixmap(), QPixmap(), corners.p[2], corners.p[3] },

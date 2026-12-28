@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/gifs_list_widget.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_toggling_media.h" // Api::ToggleSavedGif
 #include "base/qt/qt_key_modifiers.h"
 #include "boxes/stickers_box.h"
@@ -116,7 +118,7 @@ GifsListWidget::GifsListWidget(
 , _previewTimer([=] { showPreview(); }) {
 	setInlineQueryPeer(descriptor.inlineQueryPeer);
 	setMouseTracking(true);
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	setAttribute(Qt::WA_OpaquePaintEvent, AyuUiSettings::isClassicDesign());
 
 	setupSearch();
 
@@ -353,7 +355,9 @@ void GifsListWidget::inlineResultsDone(const MTPmessages_BotResults &result) {
 void GifsListWidget::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	auto clip = e->rect();
-	p.fillRect(clip, st().bg);
+	if (!AyuGlass::Active(this)) {
+		p.fillRect(clip, st().bg);
+	}
 
 	paintInlineItems(p, clip);
 }

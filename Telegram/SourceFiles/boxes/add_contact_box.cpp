@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/add_contact_box.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_invite_links.h"
 #include "api/api_peer_photo.h"
 #include "api/api_self_destruct.h"
@@ -1150,7 +1151,9 @@ void SetupChannelBox::keyPressEvent(QKeyEvent *e) {
 void SetupChannelBox::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
-	p.fillRect(e->rect(), st::boxBg);
+	if (!AyuGlass::Active(this)) {
+		p.fillRect(e->rect(), st::boxBg);
+	}
 	p.setPen(st::newGroupAboutFg);
 
 	if (_public) {

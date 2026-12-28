@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_chat_switch_process.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "core/application.h"
 #include "core/shortcuts.h"
 #include "data/components/recent_peers.h"
@@ -408,7 +409,14 @@ void ChatSwitchProcess::setupView() {
 		auto p = QPainter(_view);
 		p.translate(-_shadowed.topLeft());
 		Ui::Shadow::paint(p, _outer, _view->width(), st::boxRoundShadow);
-		_bg.paint(p, _outer);
+		if (!AyuGlass::FillPanel(
+				p,
+				_view,
+				_outer,
+				st::boxRadius,
+				st::boxBg->c)) {
+			_bg.paint(p, _outer);
+		}
 	}, _view->lifetime());
 
 	_view->events() | rpl::on_next([=](not_null<QEvent*> e) {

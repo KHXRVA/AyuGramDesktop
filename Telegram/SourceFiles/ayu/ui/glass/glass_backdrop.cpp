@@ -412,6 +412,20 @@ bool FillPanel(
 	return true;
 }
 
+bool Active(not_null<QWidget*> widget) {
+	return Find(widget) || FindInWindow(widget);
+}
+
+void FillBase(
+		QPainter &p,
+		not_null<QWidget*> widget,
+		QRect rect,
+		const QColor &color) {
+	if (!FillPanel(p, widget, rect, 0., color)) {
+		p.fillRect(rect, color);
+	}
+}
+
 void FillAround(QPainter &p, not_null<QWidget*> widget) {
 	if (const auto backdrop = FindInWindow(widget)) {
 		backdrop->paintAround(p, widget);

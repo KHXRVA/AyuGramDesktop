@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/share_box.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_premium.h"
 #include "api/api_sending.h"
 #include "apiwrap.h"
@@ -972,7 +974,9 @@ ShareBox::Inner::Inner(
 	_hasStoryRepost = (_descriptor.repostStoryCallback != nullptr);
 	_rowsTop = st::shareRowsTop;
 	_rowHeight = st::shareRowHeight;
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	setAttribute(
+		Qt::WA_OpaquePaintEvent,
+		AyuUiSettings::isClassicDesign());
 	_storyRepostName.setText(
 		_st.item.nameStyle,
 		tr::lng_repost_to_story(tr::now));
@@ -1498,7 +1502,9 @@ void ShareBox::Inner::paintEvent(QPaintEvent *e) {
 
 	auto r = e->rect();
 	p.setClipRect(r);
-	p.fillRect(r, _st.bg);
+	if (!AyuGlass::Active(this)) {
+		p.fillRect(r, _st.bg);
+	}
 	auto yFrom = r.y(), yTo = r.y() + r.height();
 	auto rowFrom = yFrom / _rowHeight;
 	auto rowTo = (yTo + _rowHeight - 1) / _rowHeight;

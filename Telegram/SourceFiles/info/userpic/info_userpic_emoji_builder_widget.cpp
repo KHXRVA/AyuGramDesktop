@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/userpic/info_userpic_emoji_builder_widget.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_peer_photo.h"
 #include "apiwrap.h"
 #include "chat_helpers/emoji_list_widget.h"
@@ -318,7 +319,7 @@ void EmojiSelector::createSelector(Type type) {
 			auto p = QPainter(toggleButton);
 			const auto r = toggleButton->rect()
 				- QMargins(pos.x(), pos.y(), pos.x(), pos.y());
-			p.fillRect(r, st::boxBg);
+			AyuGlass::FillBase(p, toggleButton, r, st::boxBg->c);
 			if (isEmoji) {
 				st::userpicBuilderEmojiToggleStickersIcon.paintInCenter(p, r);
 			} else {

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/controls/download_bar.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "lang/lang_keys.h"
 #include "ui/image/image_prepare.h"
 #include "ui/text/format_values.h"
@@ -183,7 +184,9 @@ void DownloadBar::paint(QPainter &p, QRect clip) {
 	const auto outerw = button->width();
 	const auto over = button->isOver() || button->isDown();
 	const auto &icon = over ? st::downloadArrowOver : st::downloadArrow;
-	p.fillRect(clip, st::windowBg);
+	if (!AyuGlass::Active(button)) {
+		p.fillRect(clip, st::windowBg);
+	}
 	button->paintRipple(p, 0, 0);
 
 	const auto finished = _finishedAnimation.value(_finished ? 1. : 0.);

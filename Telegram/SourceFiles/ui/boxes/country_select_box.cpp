@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/boxes/country_select_box.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "base/event_filter.h"
 #include "base/invoke_queued.h"
 #include "countries/countries_instance.h"
@@ -243,7 +245,9 @@ CountrySelectBox::Inner::Inner(
 : RpWidget(parent)
 , _type(type)
 , _rowHeight(st::countryRowHeight) {
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	setAttribute(
+		Qt::WA_OpaquePaintEvent,
+		AyuUiSettings::isClassicDesign());
 
 	if (Countries::Instance().byISO2().contains(iso)) {
 		LastValidISO = iso;
@@ -354,7 +358,7 @@ void CountrySelectBox::Inner::paintEvent(QPaintEvent *e) {
 
 	const auto &list = current();
 	if (list.empty()) {
-		p.fillRect(clip, st::boxBg);
+		AyuGlass::FillBase(p, this, clip, st::boxBg->c);
 		p.setFont(st::noContactsFont);
 		p.setPen(st::noContactsColor);
 		p.drawText(
@@ -365,7 +369,11 @@ void CountrySelectBox::Inner::paintEvent(QPaintEvent *e) {
 	}
 	const auto skip = QRect(0, 0, width(), st::countriesSkip);
 	if (clip.intersects(skip)) {
-		p.fillRect(clip.intersected(skip), st::countryRowBg);
+		AyuGlass::FillBase(
+			p,
+			this,
+			clip.intersected(skip),
+			st::countryRowBg->c);
 	}
 	const auto [from, till] = RowsInRange(
 		clip.y() - st::countriesSkip,
@@ -380,7 +388,11 @@ void CountrySelectBox::Inner::paintEvent(QPaintEvent *e) {
 		const auto y = rowTop(i);
 		const auto row = QRect(0, y, width(), _rowHeight);
 
-		p.fillRect(row, selected ? st::countryRowBgOver : st::countryRowBg);
+		if (selected) {
+			p.fillRect(row, st::countryRowBgOver);
+		} else {
+			AyuGlass::FillBase(p, this, row, st::countryRowBg->c);
+		}
 		if (i < int(_ripples.size()) && _ripples[i]) {
 			_ripples[i]->paint(p, 0, y, width());
 			if (_ripples[i]->empty()) {

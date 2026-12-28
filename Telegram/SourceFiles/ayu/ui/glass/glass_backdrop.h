@@ -92,6 +92,12 @@ bool FillPanel(
 	QRect rect,
 	float64 radius,
 	const QColor &color);
+[[nodiscard]] bool Active(not_null<QWidget*> widget);
+void FillBase(
+	QPainter &p,
+	not_null<QWidget*> widget,
+	QRect rect,
+	const QColor &color);
 void FillAround(QPainter &p, not_null<QWidget*> widget);
 [[nodiscard]] QColor OuterColor();
 void ReplaceBackground(

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/translate_box_content.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "lang/lang_keys.h"
 #include "ui/boxes/choose_language_box.h"
 #include "ui/effects/skeleton_rows.h"
@@ -54,7 +55,7 @@ void TranslateShowButton::paintEvent(QPaintEvent *e) {
 	const auto fill = clip.intersected(
 		{ icon.width(), 0, width() - icon.width(), height() });
 	if (!fill.isEmpty()) {
-		p.fillRect(fill, st::boxBg);
+		AyuGlass::FillBase(p, this, fill, st::boxBg->c);
 	}
 }
 
