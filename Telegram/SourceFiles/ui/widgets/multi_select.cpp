@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/widgets/multi_select.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "lang/lang_keys.h"
 #include "ui/effects/animations.h"
 #include "ui/effects/cross_animation.h"
@@ -557,7 +558,9 @@ MultiSelect::MultiSelect(
 		}
 	});
 
-	setAttribute(Qt::WA_OpaquePaintEvent, _st.bg->c.alpha() == 255);
+	setAttribute(
+		Qt::WA_OpaquePaintEvent,
+		(_st.bg->c.alpha() == 255) && AyuUiSettings::isClassicDesign());
 	auto defaultWidth = _st.item.maxWidth + _st.fieldMinWidth + _st.fieldCancelSkip;
 	resizeToWidth(_st.padding.left() + defaultWidth + _st.padding.right());
 }
@@ -851,7 +854,10 @@ void MultiSelect::Inner::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
 	auto paintRect = e->rect();
-	p.fillRect(paintRect, _st.bg);
+	if (AyuUiSettings::isClassicDesign()
+		|| _st.bg.get() != st::boxSearchBg.get()) {
+		p.fillRect(paintRect, _st.bg);
+	}
 
 	auto offset = QPoint(
 		style::RightToLeft() ? _st.padding.right() : _st.padding.left(),

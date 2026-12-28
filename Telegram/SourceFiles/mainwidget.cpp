@@ -2822,13 +2822,7 @@ void MainWidget::paintEvent(QPaintEvent *e) {
 }
 
 QColor MainWidget::webOuterColor() const {
-	const auto bg = st::windowBg->c;
-	auto h = 0.f;
-	auto s = 0.f;
-	auto l = 0.f;
-	bg.getHslF(&h, &s, &l);
-	l = (l < 0.5f) ? (l * 0.5f) : std::max(l - 0.1f, 0.f);
-	return QColor::fromHslF(std::max(h, 0.f), s, l);
+	return AyuGlass::OuterColor();
 }
 
 void MainWidget::paintWebBackground(not_null<QWidget*> widget, QRect clip) {
@@ -3105,7 +3099,6 @@ void MainWidget::updateControlsGeometry() {
 	} else {
 		const auto margin = st::webLookMargin;
 		const auto gap = st::webLookGap;
-		const auto left = _controller->filtersWidth() ? 0 : margin;
 		auto thirdSectionWidth = _thirdSection ? _thirdColumnWidth : 0;
 		if (_thirdSection) {
 			auto thirdSectionTop = getThirdSectionTop();
@@ -3122,18 +3115,18 @@ void MainWidget::updateControlsGeometry() {
 				dialogsWidth,
 				width() - st::columnMinimalWidthMain);
 			const auto card = QRect(
-				left,
 				margin,
-				dialogsWidth - left - gap / 2,
+				margin,
+				dialogsWidth - margin - gap / 2,
 				height() - 2 * margin);
 			_dialogs->setGeometryToLeft(card);
 			_webCards.push_back(card);
 		}
 		if (_firstSection) {
 			const auto card = QRect(
-				left,
 				margin,
-				dialogsWidth - left - gap / 2,
+				margin,
+				dialogsWidth - margin - gap / 2,
 				height() - 2 * margin);
 			_firstSection->setGeometryToLeft(card);
 			if (!_dialogs) {
@@ -3157,7 +3150,7 @@ void MainWidget::updateControlsGeometry() {
 					shadowHeight)
 				: QRect());
 		}
-		const auto mainLeft = _dialogs ? (dialogsWidth + gap / 2) : left;
+		const auto mainLeft = _dialogs ? (dialogsWidth + gap / 2) : margin;
 		const auto mainRight = _thirdSection
 			? (width() - thirdSectionWidth - gap / 2)
 			: (width() - margin);

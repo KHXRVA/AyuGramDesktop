@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_top_bar.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_news_feed.h"
 #include "api/api_peer_colors.h"
 #include "api/api_peer_photo.h"
@@ -2165,7 +2167,19 @@ void TopBar::paintEdges(
 
 void TopBar::paintEdges(QPainter &p, const QRect &clip) const {
 	if (!_solidBg) {
-		paintEdges(p, clip, st::boxDividerBg);
+		const auto radius = _roundEdges ? st::boxRadius : 0;
+		p.save();
+		p.setClipRect(rect().intersected(clip));
+		const auto glass = AyuGlass::FillPanel(
+			p,
+			const_cast<TopBar*>(this),
+			rect().marginsAdded({ 0, 0, 0, 2 * radius }),
+			radius,
+			st::boxBg->c);
+		p.restore();
+		if (!glass) {
+			paintEdges(p, clip, st::boxDividerBg);
+		}
 	} else {
 		paintEdges(p, clip, *_solidBg);
 	}
@@ -4224,6 +4238,12 @@ TopBarActionButtonStyle TopBar::mapActionStyle(
 				Qt::black,
 				st::infoProfileTopBarActionButtonBgOpacity),
 			.fgColor = ContentColorOverBackground(*c),
+			.shadowColor = std::nullopt,
+		};
+	} else if (AyuGlass::Enabled()) {
+		return TopBarActionButtonStyle{
+			.bgColor = anim::with_alpha(st::windowBoldFg->c, 0.08),
+			.fgColor = std::nullopt,
 			.shadowColor = std::nullopt,
 		};
 	} else {

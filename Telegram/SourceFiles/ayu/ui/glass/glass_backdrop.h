@@ -38,6 +38,8 @@ public:
 	[[nodiscard]] not_null<QWidget*> content() const;
 	[[nodiscard]] QBrush brush(not_null<QWidget*> widget);
 	void invalidate();
+	void captureLayer();
+	void paintAround(QPainter &p, not_null<QWidget*> widget);
 
 private:
 	void prepare();
@@ -49,6 +51,7 @@ private:
 	Ui::ChatTheme *_theme = nullptr;
 	QString _backgroundKey;
 	QPixmap _pixmap;
+	QPixmap _layerPixmap;
 	QSize _size;
 	bool _stale = true;
 
@@ -83,6 +86,14 @@ void Underlay(
 	not_null<QWidget*> widget,
 	const style::color &color,
 	int skip = 0);
+bool FillPanel(
+	QPainter &p,
+	not_null<QWidget*> widget,
+	QRect rect,
+	float64 radius,
+	const QColor &color);
+void FillAround(QPainter &p, not_null<QWidget*> widget);
+[[nodiscard]] QColor OuterColor();
 void ReplaceBackground(
 	not_null<QWidget*> widget,
 	const style::color &color);

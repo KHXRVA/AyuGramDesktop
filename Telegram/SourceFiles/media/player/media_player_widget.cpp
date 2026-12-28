@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/player/media_player_widget.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "core/application.h"
 #include "core/core_settings.h"
@@ -86,7 +87,7 @@ Widget::Widget(
 	}, _speedToggle->lifetime());
 	_speedToggle->finishAnimating();
 
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	setAttribute(Qt::WA_OpaquePaintEvent, AyuUiSettings::isClassicDesign());
 	setMouseTracking(true);
 	resize(width(), st::mediaPlayerHeight + st::lineWidth);
 
@@ -284,7 +285,12 @@ void Widget::setupRightControls() {
 		const auto &icon = st::mediaPlayerControlsFade;
 		const auto fade = QRect(0, 0, icon.width(), raw->height());
 		if (AyuGlass::Under(raw)) {
-			AyuGlass::Fill(p, raw, clip, st::mediaPlayerBg->c);
+			const auto line = st::lineWidth;
+			AyuGlass::Fill(
+				p,
+				raw,
+				raw->rect().marginsRemoved({ 0, line, 0, line }),
+				st::mediaPlayerBg->c);
 			return;
 		} else if (fade.intersects(clip)) {
 			icon.fill(p, fade);
@@ -335,7 +341,7 @@ void Widget::stopAndClose() {
 }
 
 void Widget::setShadowGeometryToLeft(int x, int y, int w, int h) {
-	_shadow->setGeometryToLeft(x, y, w, h);
+	_shadow->setGeometryToLeft(x, y, w, AyuUiSettings::isClassicDesign() ? h : 0);
 }
 
 void Widget::showShadowAndDropdowns() {
@@ -430,10 +436,11 @@ void Widget::updateControlsGeometry() {
 
 	updatePlayPrevNextPositions();
 
+	const auto inset = AyuUiSettings::isClassicDesign() ? 0 : (height() / 2);
 	_playbackSlider->setGeometry(
-		0,
+		inset,
 		height() - st::mediaPlayerPlayback.fullWidth,
-		width(),
+		width() - 2 * inset,
 		st::mediaPlayerPlayback.fullWidth);
 
 	updateDropdownsGeometry();
@@ -458,8 +465,15 @@ void Widget::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	auto fill = e->rect().intersected(
 		QRect(0, 0, width(), st::mediaPlayerHeight + st::lineWidth));
-	if (!fill.isEmpty()) {
-		AyuGlass::Fill(p, this, fill, st::mediaPlayerBg->c);
+	if (!AyuUiSettings::isClassicDesign()) {
+		AyuGlass::FillRounded(
+			p,
+			this,
+			rect(),
+			height() / 2.,
+			st::mediaPlayerBg->c);
+	} else if (!fill.isEmpty()) {
+		p.fillRect(fill, st::mediaPlayerBg);
 	}
 }
 

@@ -400,6 +400,7 @@ void ApplyClassicStyle(int scale) {
 	Set(st::createThemeImportButton.toggle, st::defaultSettingsToggle);
 	Set(st::createThemeImportButton.toggleOver, st::defaultSettingsToggleOver);
 	Set(st::createThemeLink.menu, st::defaultPopupMenu);
+	Set(st::windowFiltersWidth, px(72));
 	Set(st::windowFiltersButton.textBg, st::sideBarBg);
 	Set(st::windowFiltersButtonTextOnly.textBg, st::sideBarBg);
 	Set(st::windowFiltersButtonIconsOnly.textBg, st::sideBarBg);

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/info_layer_widget.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "core/application.h"
 #include "info/info_content_widget.h"
 #include "info/info_memento.h"
@@ -368,6 +369,17 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
 
 	const auto clip = e->rect();
 	const auto radius = st::boxRadius;
+	p.setClipRect(rect());
+	const auto glass = AyuGlass::FillPanel(
+		p,
+		this,
+		rect().marginsAdded({ 0, 0, 0, _tillBottom ? (2 * radius) : 0 }),
+		radius,
+		st::boxBg->c);
+	p.setClipping(false);
+	if (glass) {
+		return;
+	}
 	const auto &corners = Ui::CachedCornerPixmaps(Ui::BoxCorners);
 	if (!_tillBottom) {
 		const auto bottom = QRect{ 0, height() - radius, width(), radius };

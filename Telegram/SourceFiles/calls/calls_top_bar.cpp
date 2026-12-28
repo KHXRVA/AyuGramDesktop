@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "calls/calls_top_bar.h"
 
+#include "ui/painter.h"
+#include "ayu/ayu_ui_settings.h"
 #include "base/timer.h"
 #include "boxes/abstract_box.h"
 #include "calls/group/calls_group_call.h"
@@ -828,7 +830,14 @@ void TopBar::paintEvent(QPaintEvent *e) {
 	auto brush = _groupCall
 		? _groupBrush
 		: (_muted ? st::callBarBgMuted : st::callBarBg);
-	p.fillRect(e->rect(), std::move(brush));
+	if (AyuUiSettings::isClassicDesign()) {
+		p.fillRect(e->rect(), std::move(brush));
+	} else {
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(std::move(brush));
+		p.drawRoundedRect(rect(), height() / 2., height() / 2.);
+	}
 
 	if (_userpicsWidth) {
 		const auto size = st::groupCallTopBarUserpics.size;

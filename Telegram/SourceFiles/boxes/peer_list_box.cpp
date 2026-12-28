@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/peer_list_box.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/unixtime.h"
 #include "boxes/peer_list_section_headers.h"
@@ -49,6 +50,16 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "styles/style_ayu_icons.h"
 #include "ayu/ui/ayu_userpic.h"
+
+namespace {
+
+[[nodiscard]] bool TransparentRows(const style::color &bg) {
+	return !AyuUiSettings::isClassicDesign()
+		&& (bg.get() == st::contactsBg.get()
+			|| bg.get() == st::windowBg.get());
+}
+
+} // namespace
 
 
 [[nodiscard]] PeerListRowId UniqueRowIdFromString(const QString &d) {
@@ -1728,8 +1739,10 @@ void PeerListContent::paintEvent(QPaintEvent *e) {
 				}
 			}
 		}
-		for (const auto &rect : fill) {
-			p.fillRect(rect, _st.item.button.textBg);
+		if (!TransparentRows(_st.item.button.textBg)) {
+			for (const auto &rect : fill) {
+				p.fillRect(rect, _st.item.button.textBg);
+			}
 		}
 	}
 	p.translate(0, rowsTopCached);
@@ -2208,7 +2221,9 @@ void PeerListContent::paintRowContent(
 		}
 	});
 
-	p.fillRect(0, 0, outerWidth, _rowHeight, bg);
+	if (selected || !TransparentRows(bg)) {
+		p.fillRect(0, 0, outerWidth, _rowHeight, bg);
+	}
 	row->paintRipple(p, st, 0, 0, outerWidth);
 	row->paintUserpic(
 		p,

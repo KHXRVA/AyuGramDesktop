@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "calls/calls_panel_background.h"
 
+#include "ui/image/image_prepare.h"
+#include "ayu/ayu_ui_settings.h"
 #include "api/api_peer_colors.h"
 #include "apiwrap.h"
 #include "data/stickers/data_custom_emoji.h"
@@ -22,6 +24,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Calls {
 namespace {
 
+constexpr auto kBlurredUserpicSize = 64;
+constexpr auto kBlurredDarkness = 0.62;
 constexpr auto kDarkOverlayOpacity = 0.14;
 constexpr auto kDarkenAboveLightness = 0.3;
 
@@ -34,6 +38,21 @@ PanelBackground::PanelBackground(
 , _updateCallback(std::move(updateCallback)) {
 	updateColors();
 	updateEmojiId();
+
+	rpl::merge(
+		_peer->session().downloaderTaskFinished(),
+		_peer->session().changes().peerUpdates(
+			_peer,
+			Data::PeerUpdate::Flag::Photo
+		) | rpl::to_empty
+	) | rpl::filter([=] {
+		return !_blurred.isNull();
+	}) | rpl::on_next([=] {
+		_blurred = QPixmap();
+		if (_updateCallback) {
+			_updateCallback();
+		}
+	}, _lifetime);
 
 	_peer->session().changes().peerFlagsValue(
 		_peer,
@@ -59,6 +78,47 @@ PanelBackground::PanelBackground(
 	}, _lifetime);
 }
 
+bool PanelBackground::paintBlurred(
+		QPainter &p,
+		QSize widgetSize,
+		const QRegion &region) {
+	if (AyuUiSettings::isClassicDesign() || widgetSize.isEmpty()) {
+		return false;
+	}
+	if (_blurred.isNull() || _blurredSize != widgetSize) {
+		auto image = PeerData::GenerateUserpicImage(
+			_peer,
+			_userpicView,
+			kBlurredUserpicSize,
+			0);
+		if (image.isNull()) {
+			return false;
+		}
+		image.setDevicePixelRatio(1.);
+		image = Images::Blur(Images::Blur(std::move(image), true), true);
+		image = image.scaled(
+			widgetSize,
+			Qt::KeepAspectRatioByExpanding,
+			Qt::SmoothTransformation);
+		{
+			auto q = QPainter(&image);
+			auto dark = st::callBgOpaque->c;
+			dark.setAlphaF(kBlurredDarkness);
+			q.fillRect(image.rect(), dark);
+		}
+		_blurred = QPixmap::fromImage(image.copy(QRect(
+			QPoint(
+				(image.width() - widgetSize.width()) / 2,
+				(image.height() - widgetSize.height()) / 2),
+			widgetSize)));
+		_blurredSize = widgetSize;
+	}
+	for (const auto &rect : region) {
+		p.drawPixmap(rect, _blurred, rect);
+	}
+	return true;
+}
+
 void PanelBackground::paint(
 		QPainter &p,
 		QSize widgetSize,
@@ -67,6 +127,9 @@ void PanelBackground::paint(
 		int photoSize,
 		const QRegion &region) {
 	if (!_colors || _colors->bg.empty()) {
+		if (paintBlurred(p, widgetSize, region)) {
+			return;
+		}
 		for (const auto &rect : region) {
 			p.fillRect(rect, st::callBgOpaque);
 		}

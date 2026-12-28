@@ -6,6 +6,7 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/glass/glass_backdrop.h"
 
+#include "ui/ui_utility.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ayu_settings.h"
 #include "base/event_filter.h"
@@ -25,6 +26,7 @@ namespace {
 constexpr auto kDownscale = 8;
 constexpr auto kBlurPasses = 2;
 constexpr auto kEdgeOpacity = 0.14;
+constexpr auto kPanelMinOpacity = 80;
 
 std::vector<Backdrop*> Backdrops;
 
@@ -51,8 +53,23 @@ std::vector<Backdrop*> Backdrops;
 	return (i != end(Backdrops)) ? *i : nullptr;
 }
 
-[[nodiscard]] QColor Tint(QColor color) {
-	const auto opacity = AyuSettings::getInstance().glassOpacity();
+[[nodiscard]] QImage Blurred(QImage image) {
+	const auto size = image.size();
+	image = image.scaled(
+		std::max(size.width() / kDownscale, 1),
+		std::max(size.height() / kDownscale, 1),
+		Qt::IgnoreAspectRatio,
+		Qt::SmoothTransformation);
+	for (auto i = 0; i != kBlurPasses; ++i) {
+		image = Images::Blur(std::move(image), true);
+	}
+	return image;
+}
+
+[[nodiscard]] QColor Tint(QColor color, int minimum) {
+	const auto opacity = std::max(
+		AyuSettings::getInstance().glassOpacity(),
+		minimum);
 	color.setAlphaF(color.alphaF() * opacity / 100.);
 	return color;
 }
@@ -63,10 +80,13 @@ void Paint(
 		not_null<QWidget*> widget,
 		QRect rect,
 		float64 radius,
-		const QColor &color) {
+		const QColor &color,
+		bool panel = false) {
 	const auto brush = backdrop ? backdrop->brush(widget) : QBrush();
 	const auto glass = (brush.style() != Qt::NoBrush);
-	const auto tint = glass ? Tint(color) : color;
+	const auto tint = glass
+		? Tint(color, panel ? kPanelMinOpacity : 0)
+		: color;
 	if (radius <= 0.) {
 		if (glass) {
 			p.fillRect(rect, brush);
@@ -82,7 +102,7 @@ void Paint(
 	}
 	p.setBrush(tint);
 	p.drawRoundedRect(rect, radius, radius);
-	if (!glass) {
+	if (!glass || panel) {
 		return;
 	}
 	auto edge = QLinearGradient(rect.topLeft(), rect.bottomLeft());
@@ -117,9 +137,23 @@ Backdrop::Backdrop(
 : _content(content)
 , _controller(controller) {
 	Backdrops.push_back(this);
+	AyuUiSettings::setPanelPainter([](
+			QPainter &p,
+			QWidget *widget,
+			QRect rect,
+			int radius,
+			QColor color) {
+		return FillPanel(p, widget, rect, radius, color);
+	});
+	AyuUiSettings::setLayerCapture([](QWidget *widget) {
+		if (const auto backdrop = FindInWindow(widget)) {
+			backdrop->captureLayer();
+		}
+	});
 
 	_content->sizeValue() | rpl::skip(1) | rpl::on_next([=] {
-		invalidate();
+		_stale = true;
+		updatePanels();
 	}, _lifetime);
 
 	Window::Theme::Background()->updates(
@@ -148,8 +182,37 @@ not_null<QWidget*> Backdrop::content() const {
 	return _content;
 }
 
+void Backdrop::captureLayer() {
+	_layerPixmap = QPixmap();
+	if (!_content->isVisible() || _content->size().isEmpty()) {
+		return;
+	}
+	auto image = Ui::GrabWidgetToImage(_content, QRect(), Qt::black);
+	image.setDevicePixelRatio(1.);
+	_layerPixmap = QPixmap::fromImage(Blurred(std::move(image)).scaled(
+		_content->size(),
+		Qt::IgnoreAspectRatio,
+		Qt::SmoothTransformation));
+}
+
+void Backdrop::paintAround(QPainter &p, not_null<QWidget*> widget) {
+	const auto window = widget->window();
+	const auto shift = _content->mapTo(window, QPoint())
+		- widget->mapTo(window, QPoint());
+	p.save();
+	p.translate(shift);
+	p.scale(-1., 1.);
+	Window::SectionWidget::PaintBackground(
+		p,
+		_controller->currentChatTheme(),
+		_content->size(),
+		QRect(0, -shift.y(), widget->width(), widget->height()));
+	p.restore();
+}
+
 void Backdrop::invalidate() {
 	_stale = true;
+	_layerPixmap = QPixmap();
 	updatePanels();
 }
 
@@ -254,6 +317,13 @@ QBrush Backdrop::brush(not_null<QWidget*> widget) {
 			top);
 		mirrored.scale(-1., 1.);
 		result.setTransform(mirrored);
+	} else if (!_layerPixmap.isNull()) {
+		result = QBrush(_layerPixmap);
+		auto stretched = QTransform::fromTranslate(-position.x(), top);
+		stretched.scale(
+			window->width() / float64(_layerPixmap.width()),
+			_size.height() / float64(_layerPixmap.height()));
+		result.setTransform(stretched);
 	} else {
 		auto stretched = QTransform::fromTranslate(-position.x(), top);
 		stretched.scale(stretch, 1.);
@@ -325,6 +395,39 @@ void Underlay(
 		}
 		return base::EventFilterResult::Continue;
 	});
+}
+
+bool FillPanel(
+		QPainter &p,
+		not_null<QWidget*> widget,
+		QRect rect,
+		float64 radius,
+		const QColor &color) {
+	const auto inside = Find(widget);
+	const auto backdrop = inside ? inside : FindInWindow(widget);
+	if (!backdrop) {
+		return false;
+	}
+	Paint(p, backdrop, widget, rect, radius, color, true);
+	return true;
+}
+
+void FillAround(QPainter &p, not_null<QWidget*> widget) {
+	if (const auto backdrop = FindInWindow(widget)) {
+		backdrop->paintAround(p, widget);
+	} else {
+		p.fillRect(widget->rect(), OuterColor());
+	}
+}
+
+QColor OuterColor() {
+	const auto bg = st::windowBg->c;
+	auto h = 0.f;
+	auto s = 0.f;
+	auto l = 0.f;
+	bg.getHslF(&h, &s, &l);
+	l = (l < 0.5f) ? (l * 0.5f) : std::max(l - 0.1f, 0.f);
+	return QColor::fromHslF(std::max(h, 0.f), s, l);
 }
 
 void ReplaceBackground(

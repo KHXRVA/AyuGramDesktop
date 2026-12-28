@@ -235,8 +235,9 @@ createThemeLink: InputField(defaultInputField) {
 	heightMin: 34px;
 }
 
-windowFiltersWidth: 72px;
+windowFiltersWidth: 76px;
 windowFiltersButton: SideBarButton(defaultSideBarButton) {
+	bgMargin: 4px;
 	textBg: transparent;
 	textTop: 40px;
 	textSkip: 6px;

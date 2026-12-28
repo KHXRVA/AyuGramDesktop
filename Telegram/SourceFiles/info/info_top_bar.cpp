@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/info_top_bar.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "boxes/delete_messages_box.h"
 #include "dialogs/ui/dialogs_stories_list.h"
 #include "info/profile/info_profile_values.h"
@@ -42,7 +44,9 @@ TopBar::TopBar(
 	if (_st.radius) {
 		_roundRect.emplace(_st.radius, _st.bg);
 	}
-	setAttribute(Qt::WA_OpaquePaintEvent, !_roundRect);
+	setAttribute(
+		Qt::WA_OpaquePaintEvent,
+		!_roundRect && AyuUiSettings::isClassicDesign());
 	setSelectedItems(std::move(selectedItems));
 	updateControlsVisibility(anim::type::instant);
 }
@@ -510,7 +514,17 @@ void TopBar::updateStoriesGeometry(int newWidth) {
 void TopBar::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
-	if (!_roundRect) {
+	p.setClipRect(rect());
+	const auto glass = AyuGlass::FillPanel(
+		p,
+		this,
+		rect().marginsAdded({ 0, 0, 0, 2 * _st.radius }),
+		_st.radius,
+		_st.bg->c);
+	p.setClipping(false);
+	if (glass) {
+		return;
+	} else if (!_roundRect) {
 		p.fillRect(e->rect(), _st.bg);
 	} else {
 		_roundRect->paintSomeRounded(

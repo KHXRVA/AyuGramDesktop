@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_filters_menu.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "styles/style_ayu_styles.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
@@ -147,18 +149,32 @@ void FiltersMenu::setup() {
 	_outer.paintRequest(
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(&_outer);
-		AyuGlass::FillWindow(p, &_outer, clip, 0., st::sideBarBg->c);
+		if (AyuUiSettings::isClassicDesign()) {
+			p.fillRect(clip, st::sideBarBg);
+			return;
+		}
+		const auto margin = st::webLookMargin;
+		AyuGlass::FillAround(p, &_outer);
+		AyuGlass::FillWindow(
+			p,
+			&_outer,
+			_outer.rect().marginsRemoved({ margin, margin, 0, margin }),
+			st::webLookRadius,
+			st::sideBarBg->c);
 	}, _outer.lifetime());
 
 	_parent->heightValue(
 	) | rpl::on_next([=](int height) {
 		const auto width = st::windowFiltersWidth;
 		_outer.setGeometry({ 0, 0, width, height });
-		_menu.resizeToWidth(width);
-		_menu.move(0, 0);
+		const auto margin = st::webLookMargin;
+		const auto inner = width - margin;
+		_menu.resizeToWidth(inner);
+		_menu.move(margin, margin);
+		const auto top = margin + _menu.height();
 		_scroll.setGeometry(
-			{ 0, _menu.height(), width, height - _menu.height() });
-		_container->resizeToWidth(width);
+			{ margin, top, inner, std::max(height - top - margin, 0) });
+		_container->resizeToWidth(inner);
 		_container->move(0, 0);
 	}, _outer.lifetime());
 
@@ -473,7 +489,7 @@ void FiltersMenu::refresh() {
 	}
 	_reorder->start();
 
-	_container->resizeToWidth(_outer.width());
+	_container->resizeToWidth(_outer.width() - st::webLookMargin);
 
 	// After the filters are refreshed, the scroll is reset,
 	// so we have to restore it.

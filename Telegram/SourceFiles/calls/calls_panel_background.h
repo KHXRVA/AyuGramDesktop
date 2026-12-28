@@ -8,6 +8,7 @@
 
 #include "data/data_peer_colors.h"
 
+#include "ui/userpic_view.h"
 class DocumentData;
 class PeerData;
 
@@ -52,11 +53,19 @@ private:
 		const std::vector<QColor> &colors);
 	void renderPattern(const QRect &rect, DocumentId emojiId);
 	void updateColors();
+	bool paintBlurred(
+		QPainter &p,
+		QSize widgetSize,
+		const QRegion &region);
 	void updateEmojiId();
 	[[nodiscard]] std::optional<QColor> edgeColor() const;
 
 	const not_null<PeerData*> _peer;
 	const Fn<void()> _updateCallback;
+
+	Ui::PeerUserpicView _userpicView;
+	QPixmap _blurred;
+	QSize _blurredSize;
 
 	QBrush _brush;
 	QSize _brushSize;

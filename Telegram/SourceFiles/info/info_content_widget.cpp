@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/info_content_widget.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_who_reacted.h"
 #include "boxes/peer_list_box.h"
 #include "data/data_channel.h"
@@ -83,7 +85,7 @@ ContentWidget::ContentWidget(
 		: st::defaultScrollArea)) {
 	using namespace rpl::mappers;
 
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	setAttribute(Qt::WA_OpaquePaintEvent, AyuUiSettings::isClassicDesign());
 	_controller->wrapValue(
 	) | rpl::on_next([this](Wrap value) {
 		if (value != Wrap::Layer) {
@@ -159,7 +161,9 @@ bool ContentWidget::isStackBottom() const {
 
 void ContentWidget::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
-	if (_paintPadding.isNull()) {
+	if (AyuGlass::FillPanel(p, this, e->rect(), 0., _bg->c)) {
+		return;
+	} else if (_paintPadding.isNull()) {
 		p.fillRect(e->rect(), _bg);
 	} else {
 		const auto &r = e->rect();
