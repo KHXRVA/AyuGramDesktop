@@ -54,7 +54,7 @@ rpl::producer<TextWithEntities> Text() {
 		lt_github_link,
 		rpl::single(Ui::Text::Link(
 			"GitHub",
-			"https://github.com/AyuGram/AyuGramDesktop")),
+			"https://github.com/KHXRVA/AyuGramDesktop")),
 		tr::marked);
 }
 
@@ -112,6 +112,17 @@ void AboutBox(not_null<Ui::GenericBox*> box, Window::SessionController* controll
 		Ui::AddSkip(layout, st::aboutSkip);
 	};
 
+	addText(rpl::single(tr::ayu_AboutBasedOn(
+		tr::now,
+		lt_ayugram,
+		Ui::Text::Link(
+			u"AyuGram"_q,
+			u"https://github.com/AyuGram/AyuGramDesktop"_q),
+		lt_telegram,
+		Ui::Text::Link(
+			u"Telegram Desktop"_q,
+			u"https://github.com/telegramdesktop/tdesktop"_q),
+		tr::marked)));
 	addText(Text());
 
 	box->addButton(tr::lng_close(), [=] { box->closeBox(); });

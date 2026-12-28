@@ -11,9 +11,9 @@ import zipfile
 KEY_ID = "ayu-2026a"
 WINDOWS = sys.platform == "win32"
 FILES = (
-    ("AyuGram.exe", "Updater.exe", "modules/x64/TelegramWidgetHelper.exe")
+    ("Yoru.exe", "Updater.exe", "modules/x64/TelegramWidgetHelper.exe")
     if WINDOWS
-    else ("AyuGram", "Updater", "TelegramHelpers/TelegramWidgetHelper")
+    else ("Yoru", "Updater", "TelegramHelpers/TelegramWidgetHelper")
 )
 
 
@@ -69,7 +69,7 @@ def archive(folder, path):
                 f.write(os.path.join(folder, *name.split("/")), name)
     else:
         with tarfile.open(path, "w:xz") as f:
-            f.add(folder, "AyuGram")
+            f.add(folder, "Yoru")
 
 
 def pack(root, source, folder, number, revision, destination, name):
@@ -114,11 +114,11 @@ def main():
     system = "windows" if WINDOWS else "linux"
     os.makedirs(destination, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:
-        folder = os.path.join(temp, "AyuGram")
+        folder = os.path.join(temp, "Yoru")
         stage(source, folder)
         archive(folder, os.path.join(
             destination,
-            "AyuGram-%s%s-%s.%s" % (text, suffix, system, "zip" if WINDOWS else "tar.xz")))
+            "Yoru-%s%s-%s.%s" % (text, suffix, system, "zip" if WINDOWS else "tar.xz")))
         pack(root, source, folder, number, revision, destination,
              "td-update-%s-x64-%s%s" % ("win" if WINDOWS else "linux", number, suffix))
     for name in sorted(os.listdir(destination)):

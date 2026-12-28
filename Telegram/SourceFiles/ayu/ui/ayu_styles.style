@@ -164,4 +164,6 @@ webLookBarShadow: 0px;
 webLookKeyboardRadius: 18px;
 webLookKeyboardSkip: 6px;
 webLookShotPadding: 16px;
+webLookNotifyRadius: 20px;
+webLookNotifySkip: 12px;
 webLookViewButtonMargins: margins(10px, 12px, 10px, 14px);

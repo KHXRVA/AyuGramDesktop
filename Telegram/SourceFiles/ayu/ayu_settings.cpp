@@ -408,9 +408,7 @@ void from_json(const nlohmann::json &j, MessageShotSettings &s) {
 }
 
 AyuSettings::AyuSettings()
-: _appIcon(AyuBuild::IsCommunity()
-	? AyuAssets::DEFAULT_ICON
-	: AyuAssets::YORU_ICON)
+: _appIcon(AyuAssets::TORII_ICON)
 , _editedMark(Core::IsAppLaunched() ? tr::lng_edited(tr::now) : QString("edited")) {
 }
 
@@ -1330,21 +1328,18 @@ void AyuSettings::setCustomAppName(const QString &val) {
 QString AyuSettings::effectiveAppName() const {
 	const auto &custom = _customAppName.current();
 	return (custom.isEmpty() || AyuBuild::IsCommunity())
-		? QString::fromUtf8("AyuGram")
+		? QString::fromUtf8("Yoru")
 		: custom;
 }
 
 QString AyuSettings::effectiveAppNameFull() const {
 	const auto &custom = _customAppName.current();
 	return (custom.isEmpty() || AyuBuild::IsCommunity())
-		? QString::fromUtf8("AyuGram Desktop")
+		? QString::fromUtf8("Yoru Desktop")
 		: custom;
 }
 
 QString AyuSettings::brand(const QString &text) const {
-	if (_customAppName.current().isEmpty() || AyuBuild::IsCommunity()) {
-		return text;
-	}
 	auto result = text;
 	result.replace(QString::fromUtf8("AyuGram Desktop"), effectiveAppNameFull());
 	result.replace(QString::fromUtf8("AyuGram"), effectiveAppName());

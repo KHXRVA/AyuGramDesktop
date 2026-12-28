@@ -18,6 +18,7 @@
 static QString LAST_LOADED_NAME;
 static QImage LAST_LOADED;
 static QImage LAST_LOADED_PAD;
+static QImage LAST_LOADED_SMALL;
 
 namespace AyuAssets {
 
@@ -100,6 +101,12 @@ void loadIcons() {
 		LAST_LOADED_NAME = settings.appIcon();
 		LAST_LOADED = CreateImage(settings.appIcon(), Size(256));
 		LAST_LOADED_PAD = CreateImage(settings.appIcon(), Size(256), 12);
+
+		const auto small = qsl(":/gui/art/ayu/%1/app_small.png").arg(
+			settings.appIcon());
+		LAST_LOADED_SMALL = QFile::exists(small)
+			? QImage(small).convertToFormat(QImage::Format_ARGB32_Premultiplied)
+			: LAST_LOADED;
 	}
 }
 
@@ -114,6 +121,11 @@ QString currentAppLogoName() {
 QImage currentAppLogo() {
 	loadIcons();
 	return LAST_LOADED;
+}
+
+QImage currentAppLogoSmall() {
+	loadIcons();
+	return LAST_LOADED_SMALL;
 }
 
 QImage currentAppLogoPad() {

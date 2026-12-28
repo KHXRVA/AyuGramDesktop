@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_chat_preview.h"
 
+#include "ui/image/image_prepare.h"
+#include "ui/painter.h"
+#include "ayu/ayu_ui_settings.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
 #include "data/data_changes.h"
@@ -49,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/section_widget.h"
 #include "window/window_session_controller.h"
 
+#include "styles/style_ayu_styles.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_settings.h"
@@ -61,6 +65,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace HistoryView {
 namespace {
+
+constexpr auto kPillOpacity = 0.72;
+constexpr auto kBlurDownscale = 8;
+
+[[nodiscard]] int PillSkip() {
+	return AyuUiSettings::isClassicDesign() ? 0 : st::webLookPreviewSkip;
+}
 
 class Item final
 	: public Ui::Menu::ItemBase
@@ -85,6 +96,7 @@ private:
 	void setupHistory();
 	void setupAboutView();
 	void updateInnerVisibleArea();
+	void paintPill(QPainter &p, QRect rect);
 
 	// ListDelegate delegate.
 	Context listContext() override;
@@ -213,6 +225,7 @@ private:
 	rpl::event_stream<ChatPreviewAction> _actions;
 
 	QImage _bg;
+	QImage _blurred;
 
 };
 
@@ -300,7 +313,9 @@ Item::Item(not_null<Ui::Menu::Menu*> parent, not_null<Data::Thread*> thread)
 	std::make_unique<Ui::FlatButton>(
 		this,
 		tr::lng_context_mark_read(tr::now),
-		st::previewMarkRead))
+		(AyuUiSettings::isClassicDesign()
+			? st::previewMarkRead
+			: st::webLookPreviewMarkRead)))
 , _badge(
 		_top.get(),
 		st::settingsInfoPeerBadge,
@@ -328,7 +343,12 @@ int Item::contentHeight() const {
 }
 
 void Item::setupTop() {
-	_top->setGeometry(0, 0, width(), st::previewTop.height);
+	const auto pill = PillSkip();
+	_top->setGeometry(
+		pill,
+		pill,
+		width() - 2 * pill,
+		st::previewTop.height);
 	_top->setClickedCallback([=] {
 		_actions.fire({ .openInfo = true });
 	});
@@ -339,7 +359,9 @@ void Item::setupTop() {
 	};
 	_top->paintRequest() | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(_top.get());
-		p.fillRect(clip, st::topBarBg);
+		if (AyuUiSettings::isClassicDesign()) {
+			p.fillRect(clip, st::topBarBg);
+		}
 		const auto sendAction = currentSendAction();
 		if (sendAction && !sendAction->actionText().isEmpty()) {
 			const auto &st = st::previewTop;
@@ -483,8 +505,9 @@ void Item::setupTop() {
 }
 
 void Item::setupMarkRead() {
-	_markRead->resizeToWidth(width());
-	_markRead->move(0, height() - _markRead->height());
+	const auto pill = PillSkip();
+	_markRead->resizeToWidth(width() - 2 * pill);
+	_markRead->move(pill, height() - pill - _markRead->height());
 
 	rpl::single(
 		rpl::empty
@@ -520,6 +543,9 @@ void Item::setupMarkRead() {
 			st::lineWidth);
 	}, shadow->lifetime());
 	shadow->showOn(_markRead->shownValue());
+	_markRead->shownValue() | rpl::on_next([=] {
+		update();
+	}, _markRead->lifetime());
 }
 
 void Item::setupBackground() {
@@ -535,6 +561,13 @@ void Item::setupBackground() {
 			_theme.get(),
 			QSize(width(), height() * 2),
 			QRect(QPoint(), size()));
+		p.end();
+		if (!AyuUiSettings::isClassicDesign()) {
+			_blurred = Images::Blur(Images::Blur(_bg.scaled(
+				_bg.size() / kBlurDownscale,
+				Qt::IgnoreAspectRatio,
+				Qt::SmoothTransformation), true), true);
+		}
 	};
 	paint();
 	_theme->repaintBackgroundRequests() | rpl::on_next([=] {
@@ -554,8 +587,11 @@ void Item::setupHistory() {
 		static_cast<CornerButtonsDelegate*>(this));
 
 	_markRead->shownValue() | rpl::on_next([=](bool shown) {
-		const auto top = _top->height();
-		const auto bottom = shown ? _markRead->height() : 0;
+		const auto pill = PillSkip();
+		const auto top = _top->y() + _top->height() + pill / 2;
+		const auto bottom = shown
+			? (_markRead->height() + pill + pill / 2)
+			: 0;
 		_scroll->setGeometry(rect().marginsRemoved({ 0, top, 0, bottom }));
 		_cornerButtons->updatePositions();
 	}, _markRead->lifetime());
@@ -645,6 +681,31 @@ void Item::setupAboutView() {
 void Item::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	p.drawImage(0, 0, _bg);
+	if (!AyuUiSettings::isClassicDesign()) {
+		paintPill(p, _top->geometry());
+		if (!_markRead->isHidden()) {
+			paintPill(p, _markRead->geometry());
+		}
+	}
+}
+
+void Item::paintPill(QPainter &p, QRect rect) {
+	auto hq = PainterHighQualityEnabler(p);
+	const auto radius = rect.height() / 2.;
+	p.setPen(Qt::NoPen);
+	auto tint = st::topBarBg->c;
+	if (!_blurred.isNull()) {
+		auto brush = QBrush(_blurred);
+		brush.setTransform(QTransform::fromScale(
+			width() / float64(_blurred.width()),
+			height() / float64(_blurred.height())));
+		p.setRenderHint(QPainter::SmoothPixmapTransform);
+		p.setBrush(brush);
+		p.drawRoundedRect(rect, radius, radius);
+		tint.setAlphaF(kPillOpacity);
+	}
+	p.setBrush(tint);
+	p.drawRoundedRect(rect, radius, radius);
 }
 
 void Item::updateInnerVisibleArea() {

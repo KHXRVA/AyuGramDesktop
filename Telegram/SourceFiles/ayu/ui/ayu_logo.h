@@ -25,6 +25,9 @@ ICON(EXTERA2, "extera2");
 ICON(YORU, "yoru");
 ICON(YORU_SHADE, "yorushade");
 ICON(TORII, "torii");
+ICON(TIDE, "tide");
+ICON(KITSUNE, "kitsune");
+ICON(NIGHTCAT, "nightcat");
 
 void loadAppIco();
 QString appIcoPath();
@@ -33,6 +36,7 @@ QImage loadPreview(const QString& name);
 
 QString currentAppLogoName();
 QImage currentAppLogo();
+QImage currentAppLogoSmall();
 QImage currentAppLogoPad();
 
 }

@@ -328,6 +328,7 @@ void ApplyClassicStyle(int scale) {
 	Set(st::repliesComposeControls.files, st::defaultComposeFiles);
 	Set(st::repliesComposeControls.boxField, st::defaultInputField);
 	Set(st::previewMenu.shadow, st::defaultBoxShadow);
+	Set(st::previewMenu.maxHeight, px(420));
 	Set(st::previewMenu.menu.itemPadding, style::margins(px(17), px(8), px(17), px(7)));
 	Set(st::previewMenu.menu.itemToggle, st::defaultMenuToggle);
 	Set(st::previewMenu.menu.itemToggleOver, st::defaultMenuToggleOver);
@@ -399,6 +400,14 @@ void ApplyClassicStyle(int scale) {
 	Set(st::windowTitlePopup.scrollPadding, style::margins(0, px(5), 0, px(5)));
 	Set(st::windowTitlePopup.menu, st::windowTitleMenu);
 	Set(st::windowTitlePopup.radius, px(6));
+	Set(st::notifyPhotoSize, px(62));
+	Set(st::notifyPhotoPos, style::point(px(9), px(9)));
+	Set(st::notifyClosePos, style::point(px(1), px(2)));
+	Set(st::notifyItemTop, px(12));
+	Set(st::notifyTextTop, px(7));
+	Set(st::notifyWidth, px(320));
+	Set(st::notifyDeltaX, px(6));
+	Set(st::notifyDeltaY, px(7));
 	Set(st::notifyReplyArea.menu, st::defaultPopupMenu);
 	Set(st::mainMenuButton.textBg, st::windowBg);
 	Set(st::mainMenuButton.toggle, st::defaultSettingsToggle);

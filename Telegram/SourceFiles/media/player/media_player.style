@@ -310,6 +310,24 @@ mediaPlayerPlayback: FilledSlider {
 	duration: 150;
 }
 
+webLookNowPlayingSlider: FilledSlider(mediaPlayerPlayback) {
+	fullWidth: 12px;
+	lineWidth: 6px;
+	activeFg: windowFgActive;
+	inactiveFg: mediaviewPipPlaybackInactive;
+	disabledFg: mediaviewPipPlaybackInactive;
+}
+webLookNowPlayingPadding: 16px;
+webLookNowPlayingCover: 88px;
+webLookNowPlayingCoverRadius: 12px;
+webLookNowPlayingSliderSkip: 12px;
+webLookNowPlayingTextSkip: 5px;
+webLookNowPlayingTitleFont: font(15px semibold);
+webLookNowPlayingTimeFont: font(11px);
+webLookNowPlayingButton: 36px;
+webLookNowPlayingPlay: 44px;
+webLookNowPlayingButtonSkip: 14px;
+
 mediaPlayerPanelMarginLeft: 10px;
 mediaPlayerPanelMarginBottom: 10px;
 mediaPlayerPanelWidth: 344px;

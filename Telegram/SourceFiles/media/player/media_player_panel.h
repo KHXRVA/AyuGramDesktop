@@ -21,6 +21,8 @@ class ScrollArea;
 class Shadow;
 } // namespace Ui
 
+class NowPlaying;
+
 namespace Media {
 namespace Player {
 
@@ -31,6 +33,8 @@ public:
 	Panel(
 		QWidget *parent,
 		not_null<Window::SessionController*> controller);
+
+	~Panel();
 
 	bool overlaps(const QRect &globalRect);
 
@@ -61,6 +65,7 @@ private:
 	bool preventAutoHide() const;
 	void listHeightUpdated(int newHeight);
 	int emptyInnerHeight() const;
+	[[nodiscard]] int nowPlayingHeight() const;
 	bool contentTooSmall() const;
 
 	void ensureCreated();
@@ -103,6 +108,7 @@ private:
 	base::Timer _hideTimer;
 
 	object_ptr<Ui::ScrollArea> _scroll;
+	std::unique_ptr<NowPlaying> _nowPlaying;
 
 	rpl::lifetime _refreshListLifetime;
 	PeerData *_listPeer = nullptr;

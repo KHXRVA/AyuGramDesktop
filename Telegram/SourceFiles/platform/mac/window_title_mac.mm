@@ -88,10 +88,10 @@ void PreviewWindowTitle(
 		constexpr auto kTrafficLightsWidth = 8 + 3 * (12 + 8);
 		p.drawText(
 			titleRect.adjusted(kTrafficLightsWidth, 0, 0, 0),
-			u"AyuGram"_q,
+			u"Yoru"_q,
 			style::al_left);
 	} else {
-		p.drawText(titleRect, u"AyuGram"_q, style::al_center);
+		p.drawText(titleRect, u"Yoru"_q, style::al_center);
 	}
 
 	auto isGraphite = ([NSColor currentControlTint] == NSGraphiteControlTint);

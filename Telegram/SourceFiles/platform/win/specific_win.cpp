@@ -217,6 +217,31 @@ bool ManageAppLink(
 	return true;
 }
 
+void MoveOldAutostart() {
+	const auto appdata = QDir::fromNativeSeparators(
+		qEnvironmentVariable("APPDATA"));
+	if (appdata.isEmpty()) {
+		return;
+	}
+	const auto folder = appdata
+		+ u"/Microsoft/Windows/Start Menu/Programs/Startup/"_q;
+	const auto was = folder + u"AyuGram.lnk"_q;
+	const auto target = QFile::symLinkTarget(was);
+	if (target.isEmpty()
+		|| QFileInfo(target).absolutePath() != QDir(cExeDir()).absolutePath()
+		|| QFileInfo(target).fileName() == cExeName()) {
+		return;
+	}
+	if (ManageAppLink(
+			true,
+			true,
+			FOLDERID_Startup,
+			L"-autostart",
+			L"Yoru autorun link.")) {
+		QFile::remove(was);
+	}
+}
+
 } // namespace
 
 QString psAppDataPath() {
@@ -227,7 +252,7 @@ QString psAppDataPath() {
 #ifdef OS_WIN_STORE
 		return appData.absolutePath() + u"/Telegram Desktop UWP/"_q;
 #else // OS_WIN_STORE
-		return appData.absolutePath() + '/' + AppName.utf16() + '/';
+		return appData.absolutePath() + '/' + AppNameData.utf16() + '/';
 #endif // OS_WIN_STORE
 	}
 	return QString();
@@ -307,10 +332,10 @@ void psDoFixPrevious() {
 		HRESULT userDesktopRes = SHGetFolderPath(0, CSIDL_DESKTOPDIRECTORY, 0, SHGFP_TYPE_CURRENT, userDesktopFolder);
 		HRESULT commonDesktopRes = SHGetFolderPath(0, CSIDL_COMMON_DESKTOPDIRECTORY, 0, SHGFP_TYPE_CURRENT, commonDesktopFolder);
 		if (SUCCEEDED(userDesktopRes)) {
-			userDesktopLnk = QString::fromWCharArray(userDesktopFolder) + "\\AyuGram.lnk";
+			userDesktopLnk = QString::fromWCharArray(userDesktopFolder) + "\\Yoru.lnk";
 		}
 		if (SUCCEEDED(commonDesktopRes)) {
-			commonDesktopLnk = QString::fromWCharArray(commonDesktopFolder) + "\\AyuGram.lnk";
+			commonDesktopLnk = QString::fromWCharArray(commonDesktopFolder) + "\\Yoru.lnk";
 		}
 		QFile userDesktopFile(userDesktopLnk), commonDesktopFile(commonDesktopLnk);
 		if (QFile::exists(userDesktopLnk) && QFile::exists(commonDesktopLnk) && userDesktopLnk != commonDesktopLnk) {
@@ -363,6 +388,7 @@ void start() {
 	const auto appUserModelId = AppUserModelId::Id();
 	SetCurrentProcessExplicitAppUserModelID(appUserModelId.c_str());
 	LOG(("AppUserModelID: %1").arg(appUserModelId));
+	MoveOldAutostart();
 }
 
 void finish() {

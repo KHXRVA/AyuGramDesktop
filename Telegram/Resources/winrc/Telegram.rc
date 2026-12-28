@@ -36,11 +36,7 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
-#ifdef AYU_COMMUNITY_BUILD
-IDI_ICON1               ICON                    "..\\art\\icon256.ico"
-#else
-IDI_ICON1               ICON                    "..\\art\\ayu\\yoru\\app_icon.ico"
-#endif
+IDI_ICON1               ICON                    "..\\art\\ayu\\torii\\app_icon.ico"
 
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -66,16 +62,16 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Radolyn Labs"
 #ifdef AYU_COMMUNITY_BUILD
-            VALUE "FileDescription", "AyuGram Desktop - by wastelxnd"
+            VALUE "FileDescription", "Yoru Desktop - by wastelxnd"
 #else
-            VALUE "FileDescription", "AyuGram Desktop"
+            VALUE "FileDescription", "Yoru Desktop"
 #endif
             VALUE "FileVersion", "7.5.4.0"
             VALUE "LegalCopyright", "Copyright (C) 2014-2026"
 #ifdef AYU_COMMUNITY_BUILD
-            VALUE "ProductName", "AyuGram Desktop - by wastelxnd"
+            VALUE "ProductName", "Yoru Desktop - by wastelxnd"
 #else
-            VALUE "ProductName", "AyuGram Desktop"
+            VALUE "ProductName", "Yoru Desktop"
 #endif
             VALUE "ProductVersion", "7.5.4.0"
         END

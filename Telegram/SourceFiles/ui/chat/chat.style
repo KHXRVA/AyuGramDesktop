@@ -990,8 +990,8 @@ previewMenu: PopupMenu(defaultPopupMenu) {
 		widthMin: 380px;
 		widthMax: 380px;
 	}
-	maxHeight: 420px;
-	radius: boxRadius;
+	maxHeight: 440px;
+	radius: 24px;
 }
 previewTop: PeerListItem(defaultPeerListItem) {
 	height: 52px;
@@ -1004,6 +1004,13 @@ previewMarkRead: FlatButton(historyComposeButton) {
 	height: 39px;
 	textTop: 10px;
 }
+webLookPreviewMarkRead: FlatButton(previewMarkRead) {
+	height: 42px;
+	textTop: 12px;
+	bgColor: transparent;
+	radius: 21px;
+}
+webLookPreviewSkip: 8px;
 previewName: FlatLabel(defaultFlatLabel) {
 	style: semiboldTextStyle;
 	textFg: windowFg;

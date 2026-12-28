@@ -307,7 +307,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: AyuGram-windows-regular
+          name: Yoru-windows-regular
           path: ${{ runner.temp }}\regular
           retention-days: 7
 
@@ -336,7 +336,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: AyuGram-windows-community
+          name: Yoru-windows-community
           path: ${{ runner.temp }}\community
           retention-days: 7
 

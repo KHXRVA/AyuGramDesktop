@@ -110,7 +110,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: AyuGram-linux-community
+          name: Yoru-linux-community
           path: ${{ runner.temp }}/work/community
           retention-days: 7
 
@@ -126,7 +126,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: AyuGram-linux-regular
+          name: Yoru-linux-regular
           path: ${{ runner.temp }}/work/regular
           retention-days: 7
 

@@ -158,7 +158,7 @@ QImage Logo() {
 }
 
 QImage LogoNoMargin() {
-	return AyuAssets::currentAppLogo();
+	return AyuAssets::currentAppLogoSmall();
 }
 
 const QImage &LogoTelegramDefault() {

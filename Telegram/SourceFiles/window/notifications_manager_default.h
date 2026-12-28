@@ -165,6 +165,7 @@ protected:
 	void hideFast();
 	void hideStop();
 	QPoint computePosition(int height) const;
+	[[nodiscard]] int appearShift() const;
 
 	virtual void updateGeometry(int x, int y, int width, int height);
 

@@ -30,6 +30,7 @@ namespace {
 constexpr auto kDownscale = 8;
 constexpr auto kBlurPasses = 2;
 constexpr auto kPanelMinOpacity = 80;
+constexpr auto kNotificationOpacity = 0.82;
 constexpr auto kCoverShadeNight = 128;
 constexpr auto kCoverShadeDay = 192;
 
@@ -204,6 +205,10 @@ void Backdrop::watch(not_null<QWidget*> widget) {
 		}
 		return base::EventFilterResult::Continue;
 	});
+}
+
+const QPixmap *Backdrop::blurred() const {
+	return _pixmap.isNull() ? nullptr : &_pixmap;
 }
 
 void Backdrop::updateAbove() {
@@ -493,6 +498,29 @@ void CoverAbove(not_null<QWidget*> widget) {
 	if (const auto backdrop = FindInWindow(widget)) {
 		backdrop->coverLayer(widget);
 	}
+}
+
+void FillNotification(QPainter &p, QRect rect, float64 radius) {
+	auto hq = PainterHighQualityEnabler(p);
+	auto tint = st::notificationBg->c;
+	p.setPen(Qt::NoPen);
+	if (Enabled() && !Backdrops.empty()) {
+		if (const auto pixmap = Backdrops.front()->blurred()) {
+			auto brush = QBrush(*pixmap);
+			auto transform = QTransform();
+			const auto scale = std::max(
+				rect.width() / float64(pixmap->width()),
+				rect.height() / float64(pixmap->height()));
+			transform.translate(rect.x(), rect.y());
+			transform.scale(scale, scale);
+			brush.setTransform(transform);
+			p.setBrush(brush);
+			p.drawRoundedRect(rect, radius, radius);
+			tint.setAlphaF(kNotificationOpacity);
+		}
+	}
+	p.setBrush(tint);
+	p.drawRoundedRect(rect, radius, radius);
 }
 
 bool FillBubble(QPainter &p, const QPainterPath &path) {

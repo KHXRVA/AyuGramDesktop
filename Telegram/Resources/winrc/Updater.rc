@@ -52,10 +52,10 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName", "Radolyn Labs"
-            VALUE "FileDescription", "AyuGram Desktop Updater"
+            VALUE "FileDescription", "Yoru Desktop Updater"
             VALUE "FileVersion", "7.5.4.0"
             VALUE "LegalCopyright", "Copyright (C) 2014-2026"
-            VALUE "ProductName", "AyuGram Desktop"
+            VALUE "ProductName", "Yoru Desktop"
             VALUE "ProductVersion", "7.5.4.0"
         END
     END

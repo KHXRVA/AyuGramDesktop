@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/player/media_player_panel.h"
 
+#include "ayu/ui/components/now_playing.h"
+#include "ayu/ayu_ui_settings.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
@@ -46,9 +48,18 @@ Panel::Panel(
 , AbstractController(window)
 , _showTimer([=] { startShow(); })
 , _hideTimer([=] { startHideChecked(); })
-, _scroll(this, st::mediaPlayerScroll) {
+, _scroll(this, st::mediaPlayerScroll)
+, _nowPlaying(AyuUiSettings::isClassicDesign()
+	? nullptr
+	: std::make_unique<NowPlaying>(this)) {
 	hide();
 	updateSize();
+}
+
+Panel::~Panel() = default;
+
+int Panel::nowPlayingHeight() const {
+	return _nowPlaying ? _nowPlaying->height() : 0;
 }
 
 bool Panel::overlaps(const QRect &globalRect) {
@@ -64,7 +75,7 @@ void Panel::resizeEvent(QResizeEvent *e) {
 }
 
 void Panel::listHeightUpdated(int newHeight) {
-	if (newHeight > emptyInnerHeight()) {
+	if (_nowPlaying || newHeight > emptyInnerHeight()) {
 		updateSize();
 	} else {
 		_hideTimer.callOnce(0);
@@ -72,6 +83,9 @@ void Panel::listHeightUpdated(int newHeight) {
 }
 
 bool Panel::contentTooSmall() const {
+	if (_nowPlaying && _nowPlaying->available()) {
+		return false;
+	}
 	const auto innerHeight = _scroll->widget()
 		? _scroll->widget()->height()
 		: emptyInnerHeight();
@@ -87,6 +101,9 @@ int Panel::emptyInnerHeight() const {
 }
 
 bool Panel::preventAutoHide() const {
+	if (_nowPlaying && _nowPlaying->seeking()) {
+		return true;
+	}
 	if (const auto list = static_cast<ListWidget*>(_scroll->widget())) {
 		return list->preventAutoHide();
 	}
@@ -94,8 +111,12 @@ bool Panel::preventAutoHide() const {
 }
 
 void Panel::updateControlsGeometry() {
-	const auto scrollTop = contentTop();
 	const auto width = contentWidth();
+	if (_nowPlaying) {
+		_nowPlaying->resizeToWidth(width);
+		_nowPlaying->moveToRight(contentRight(), contentTop());
+	}
+	const auto scrollTop = contentTop() + nowPlayingHeight();
 	const auto scrollHeight = std::max(
 		height() - scrollTop - contentBottom() - scrollMarginBottom(),
 		0);
@@ -123,7 +144,10 @@ void Panel::scrollPlaylistToCurrentTrack() {
 
 void Panel::updateSize() {
 	auto width = contentLeft() + st::mediaPlayerPanelWidth + contentRight();
-	auto height = contentTop();
+	if (_nowPlaying) {
+		_nowPlaying->resizeToWidth(st::mediaPlayerPanelWidth);
+	}
+	auto height = contentTop() + nowPlayingHeight();
 	auto listHeight = 0;
 	if (auto widget = _scroll->widget()) {
 		listHeight = widget->height();

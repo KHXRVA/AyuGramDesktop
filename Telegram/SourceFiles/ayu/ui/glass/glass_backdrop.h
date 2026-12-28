@@ -37,6 +37,7 @@ public:
 	~Backdrop();
 
 	[[nodiscard]] not_null<QWidget*> content() const;
+	[[nodiscard]] const QPixmap *blurred() const;
 	[[nodiscard]] QBrush brush(not_null<QWidget*> widget);
 	void invalidate();
 	void captureLayer();
@@ -100,6 +101,7 @@ void FillWindow(
 	float64 radius,
 	const QColor &color);
 void CoverAbove(not_null<QWidget*> widget);
+void FillNotification(QPainter &p, QRect rect, float64 radius);
 bool FillBubble(QPainter &p, const QPainterPath &path);
 void Underlay(
 	not_null<QWidget*> widget,

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/notifications_manager_default.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
+#include "ayu/ayu_ui_settings.h"
 #include "base/platform/base_platform_last_input.h"
 #include "base/call_delayed.h"
 #include "base/qt_signal_producer.h"
@@ -40,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "window/window_controller.h"
 
+#include "styles/style_ayu_styles.h"
 #include "styles/style_dialogs.h"
 #include "styles/style_layers.h"
 #include "styles/style_window.h"
@@ -527,6 +530,23 @@ Manager::~Manager() {
 }
 
 namespace internal {
+namespace {
+
+constexpr auto kAppearShift = 0.18;
+constexpr auto kReplyFieldOpacity = 0.55;
+
+void ClearRect(QPainter &p, QRect rect) {
+	if (AyuUiSettings::isClassicDesign()) {
+		p.fillRect(rect, st::notificationBg);
+		return;
+	}
+	const auto mode = p.compositionMode();
+	p.setCompositionMode(QPainter::CompositionMode_Source);
+	p.fillRect(rect, Qt::transparent);
+	p.setCompositionMode(mode);
+}
+
+} // namespace
 
 Widget::Widget(
 	not_null<Manager*> manager,
@@ -548,7 +568,12 @@ Widget::Widget(
 		| Qt::NoDropShadowWindowHint
 		| Qt::Tool);
 	setAttribute(Qt::WA_MacAlwaysShowToolWindow);
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	if (AyuUiSettings::isClassicDesign()) {
+		setAttribute(Qt::WA_OpaquePaintEvent);
+	} else {
+		setAttribute(Qt::WA_NoSystemBackground);
+		setAttribute(Qt::WA_TranslucentBackground);
+	}
 
 	Ui::Platform::InitOnTopPanel(this);
 
@@ -623,6 +648,9 @@ void Widget::hideAnimated(float64 duration, const anim::transition &func) {
 
 void Widget::updateOpacity() {
 	setWindowOpacity(_a_opacity.value(_hiding ? 0. : 1.) * _manager->demoMasterOpacity());
+	if (!AyuUiSettings::isClassicDesign() && !_hiding) {
+		moveByShift();
+	}
 }
 
 void Widget::changeShift(int top) {
@@ -663,14 +691,36 @@ QPoint Widget::computePosition(int height) const {
 	if (_direction == Direction::Up) {
 		realShift = -realShift - height;
 	}
-	return QPoint(_startPosition.x(), _startPosition.y() + realShift);
+	return QPoint(
+		_startPosition.x() + appearShift(),
+		_startPosition.y() + realShift);
+}
+
+int Widget::appearShift() const {
+	if (AyuUiSettings::isClassicDesign()
+		|| _hiding
+		|| !_a_opacity.animating()) {
+		return 0;
+	}
+	const auto screen = QGuiApplication::screenAt(_startPosition);
+	const auto center = screen
+		? screen->geometry().center().x()
+		: _startPosition.x();
+	const auto part = (1. - _a_opacity.value(1.)) * kAppearShift;
+	const auto shift = int(base::SafeRound(st::notifyWidth * part));
+	return (_startPosition.x() >= center) ? shift : -shift;
 }
 
 Background::Background(QWidget *parent) : RpWidget(parent) {
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	if (AyuUiSettings::isClassicDesign()) {
+		setAttribute(Qt::WA_OpaquePaintEvent);
+	}
 }
 
 void Background::paintEvent(QPaintEvent *e) {
+	if (!AyuUiSettings::isClassicDesign()) {
+		return;
+	}
 	auto p = QPainter(this);
 
 	p.fillRect(rect(), st::notificationBg);
@@ -790,8 +840,20 @@ void Notification::prepareActionsCache() {
 	actionsCacheImg.fill(Qt::transparent);
 	{
 		auto p = QPainter(&actionsCacheImg);
-		st::notifyFadeRight.fill(p, style::rtlrect(0, 0, fadeWidth, actionsCacheHeight, actionsCacheWidth));
-		p.fillRect(style::rtlrect(fadeWidth, 0, actionsCacheWidth - fadeWidth, actionsCacheHeight, actionsCacheWidth), st::notificationBg);
+		if (AyuUiSettings::isClassicDesign()) {
+			st::notifyFadeRight.fill(p, style::rtlrect(0, 0, fadeWidth, actionsCacheHeight, actionsCacheWidth));
+			p.fillRect(style::rtlrect(fadeWidth, 0, actionsCacheWidth - fadeWidth, actionsCacheHeight, actionsCacheWidth), st::notificationBg);
+		} else {
+			auto hq = PainterHighQualityEnabler(p);
+			const auto pill = QRect(
+				actionsCacheWidth - replyRight - _reply->width(),
+				_reply->y() - actionsTop,
+				_reply->width(),
+				_reply->height());
+			p.setPen(Qt::NoPen);
+			p.setBrush(st::windowBgOver);
+			p.drawRoundedRect(pill, pill.height() / 2., pill.height() / 2.);
+		}
 		Ui::DrawPixmapRight(
 			p,
 			replyRight,
@@ -823,7 +885,9 @@ bool Notification::checkLastInput(
 }
 
 void Notification::replyResized() {
-	changeHeight(st::notifyMinHeight + _replyArea->height() + st::notifyBorderWidth);
+	changeHeight(st::notifyMinHeight + _replyArea->height() + (AyuUiSettings::isClassicDesign()
+		? st::notifyBorderWidth
+		: st::webLookNotifySkip));
 }
 
 void Notification::replyCancel() {
@@ -847,6 +911,22 @@ void Notification::paintEvent(QPaintEvent *e) {
 
 	auto p = QPainter(this);
 	p.setClipRect(e->rect());
+	if (!AyuUiSettings::isClassicDesign()) {
+		ClearRect(p, rect());
+		AyuGlass::FillNotification(p, rect(), st::webLookNotifyRadius);
+		if (_replyArea) {
+			auto hq = PainterHighQualityEnabler(p);
+			const auto field = _replyArea->geometry();
+			const auto radius = std::min(
+				field.height() / 2.,
+				float64(st::webLookNotifyRadius));
+			auto bg = st::windowBgOver->c;
+			bg.setAlphaF(bg.alphaF() * kReplyFieldOpacity);
+			p.setPen(Qt::NoPen);
+			p.setBrush(bg);
+			p.drawRoundedRect(field, radius, radius);
+		}
+	}
 	p.drawImage(0, 0, _cache);
 
 	auto buttonsTop = st::notifyTextTop + st::semiboldFont->height;
@@ -895,8 +975,8 @@ void Notification::repaintText() {
 	const auto adjusted = Ui::Text::AdjustCustomEmojiSize(st::emojiSize);
 	const auto skip = (adjusted - st::emojiSize + 1) / 2;
 	const auto margin = QMargins{ skip, skip, skip, skip };
-	p.fillRect(_titleRect.marginsAdded(margin), st::notificationBg);
-	p.fillRect(_textRect.marginsAdded(margin), st::notificationBg);
+	ClearRect(p, _titleRect.marginsAdded(margin));
+	ClearRect(p, _textRect.marginsAdded(margin));
 	paintTitle(p);
 	paintText(p);
 	update();
@@ -947,14 +1027,17 @@ void Notification::updateNotifyDisplay() {
 		size() * style::DevicePixelRatio(),
 		QImage::Format_ARGB32_Premultiplied);
 	img.setDevicePixelRatio(style::DevicePixelRatio());
-	img.fill(st::notificationBg->c);
+	const auto classic = AyuUiSettings::isClassicDesign();
+	img.fill(classic ? st::notificationBg->c : QColor(Qt::transparent));
 
 	{
 		auto p = QPainter(&img);
-		p.fillRect(0, 0, w - st::notifyBorderWidth, st::notifyBorderWidth, st::notifyBorder);
-		p.fillRect(w - st::notifyBorderWidth, 0, st::notifyBorderWidth, h - st::notifyBorderWidth, st::notifyBorder);
-		p.fillRect(st::notifyBorderWidth, h - st::notifyBorderWidth, w - st::notifyBorderWidth, st::notifyBorderWidth, st::notifyBorder);
-		p.fillRect(0, st::notifyBorderWidth, st::notifyBorderWidth, h - st::notifyBorderWidth, st::notifyBorder);
+		if (classic) {
+			p.fillRect(0, 0, w - st::notifyBorderWidth, st::notifyBorderWidth, st::notifyBorder);
+			p.fillRect(w - st::notifyBorderWidth, 0, st::notifyBorderWidth, h - st::notifyBorderWidth, st::notifyBorder);
+			p.fillRect(st::notifyBorderWidth, h - st::notifyBorderWidth, w - st::notifyBorderWidth, st::notifyBorderWidth, st::notifyBorder);
+			p.fillRect(0, st::notifyBorderWidth, st::notifyBorderWidth, h - st::notifyBorderWidth, st::notifyBorder);
+		}
 
 		if (!options.hideNameAndPhoto) {
 			if (_fromScheduled && _history->peer->isSelf()) {
@@ -1108,13 +1191,11 @@ void Notification::updatePeerPhoto() {
 	_userpicLoaded = true;
 
 	auto p = QPainter(&_cache);
-	p.fillRect(
-		style::rtlrect(
-			QRect(
-				st::notifyPhotoPos,
-				QSize(st::notifyPhotoSize, st::notifyPhotoSize)),
-			width()),
-		st::notificationBg);
+	ClearRect(p, style::rtlrect(
+		QRect(
+			st::notifyPhotoPos,
+			QSize(st::notifyPhotoSize, st::notifyPhotoSize)),
+		width()));
 	_peer->paintUserpicLeft(
 		p,
 		_userpicView,
@@ -1178,8 +1259,11 @@ void Notification::showReplyField() {
 		st::notifyReplyArea,
 		Ui::InputField::Mode::MultiLine,
 		tr::lng_message_ph());
-	_replyArea->resize(width() - st::notifySendReply.width - 2 * st::notifyBorderWidth, st::notifySendReply.height);
-	_replyArea->moveToLeft(st::notifyBorderWidth, st::notifyMinHeight);
+	const auto side = AyuUiSettings::isClassicDesign()
+		? st::notifyBorderWidth
+		: st::webLookNotifySkip;
+	_replyArea->resize(width() - st::notifySendReply.width - 2 * side, st::notifySendReply.height);
+	_replyArea->moveToLeft(side, st::notifyMinHeight);
 	_replyArea->show();
 	_replyArea->setFocus();
 	_replyArea->setMaxLength(
@@ -1217,7 +1301,7 @@ void Notification::showReplyField() {
 	}, _replyArea->lifetime());
 
 	_replySend.create(this, st::notifySendReply);
-	_replySend->moveToRight(st::notifyBorderWidth, st::notifyMinHeight);
+	_replySend->moveToRight(side, st::notifyMinHeight);
 	_replySend->show();
 	_replySend->setClickedCallback([this] { sendReply(); });
 
@@ -1402,6 +1486,21 @@ void HideAllButton::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	p.setClipRect(e->rect());
 
+	if (!AyuUiSettings::isClassicDesign()) {
+		const auto radius = height() / 2.;
+		ClearRect(p, rect());
+		AyuGlass::FillNotification(p, rect(), radius);
+		if (_mouseOver) {
+			auto hq = PainterHighQualityEnabler(p);
+			p.setPen(Qt::NoPen);
+			p.setBrush(st::lightButtonBgOver);
+			p.drawRoundedRect(rect(), radius, radius);
+		}
+		p.setFont(st::defaultLinkButton.font);
+		p.setPen(_mouseOver ? st::lightButtonFgOver : st::lightButtonFg);
+		p.drawText(rect(), tr::lng_notification_hide_all(tr::now), style::al_center);
+		return;
+	}
 	p.fillRect(rect(), _mouseOver ? st::lightButtonBgOver : st::lightButtonBg);
 	p.fillRect(0, 0, width(), st::notifyBorderWidth, st::notifyBorder);
 	p.fillRect(0, height() - st::notifyBorderWidth, width(), st::notifyBorderWidth, st::notifyBorder);
