@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg width="16px" height="16px" viewBox="0 0 16 16" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-    <g id="torii" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
-        <path d="M0.8 1.9C4 3.3 12 3.3 15.2 1.9L14.4 4.9C11 5.8 5 5.8 1.6 4.9ZM2.2 7.2H13.8V8.9H12.6L13.3 14.6H10.9L10.3 8.9H5.7L5.1 14.6H2.7L3.4 8.9H2.2ZM4.1 5.9H6L5.9 7.2H4ZM10 5.9H11.9L12 7.2H10.1Z" id="Path-1" fill="#FFFFFF"></path>
+    <g id="mark" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <path d="M8.00 3.59C11.06 3.59 13.76 2.73 15.60 0.77C14.13 3.83 10.94 5.43 8.00 6.90C5.06 5.43 1.87 3.83 0.40 0.77C2.24 2.73 4.94 3.59 8.00 3.59ZM8.83 8.37C10.08 7.51 11.43 6.96 12.60 6.22L12.84 15.23 8.80 12.17ZM7.17 8.37C5.92 7.51 4.57 6.96 3.40 6.22L3.16 15.23 7.20 12.17Z" id="Path-1" fill="#FFFFFF"></path>
     </g>
     <circle fill="#888888" cx="3.9" cy="12.7" r="2.2"/>
 </svg>

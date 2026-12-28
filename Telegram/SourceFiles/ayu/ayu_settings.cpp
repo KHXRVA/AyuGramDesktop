@@ -408,7 +408,7 @@ void from_json(const nlohmann::json &j, MessageShotSettings &s) {
 }
 
 AyuSettings::AyuSettings()
-: _appIcon(AyuAssets::TORII_ICON)
+: _appIcon(AyuAssets::MARK_ICON)
 , _editedMark(Core::IsAppLaunched() ? tr::lng_edited(tr::now) : QString("edited")) {
 }
 
@@ -1610,7 +1610,7 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	if (s._appIcon.current() == AyuAssets::ALT_ICON
 		|| s._appIcon.current() == AyuAssets::DISCORD_ICON
 		|| s._appIcon.current() == AyuAssets::EXTERA_ICON) {
-		s._appIcon = AyuAssets::TORII_ICON;
+		s._appIcon = AyuAssets::MARK_ICON;
 	}
 	s._simpleQuotesAndReplies = j.value("simpleQuotesAndReplies", defaults._simpleQuotesAndReplies.current());
 	s._hideFastShare = j.value("hideFastShare", defaults._hideFastShare.current());
