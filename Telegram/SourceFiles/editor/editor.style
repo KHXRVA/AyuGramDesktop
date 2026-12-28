@@ -352,11 +352,11 @@ videoEditorGifIconActive: icon {
 	{ "photo_editor/gif", photoEditorButtonIconFgActive }
 };
 videoEditorSoundButton: IconButton(photoEditorRotateButton) {
-	icon: icon {{ "menu/sound_enable", photoEditorButtonIconFg }};
-	iconOver: icon {{ "menu/sound_enable", photoEditorButtonIconFgOver }};
+	icon: icon {{ "player/player_volume_on", photoEditorButtonIconFg }};
+	iconOver: icon {{ "player/player_volume_on", photoEditorButtonIconFgOver }};
 }
 videoEditorSoundIconOff: icon {
-	{ "menu/sound_disable", photoEditorButtonIconFgInactive }
+	{ "player/player_volume_off", photoEditorButtonIconFgInactive }
 };
 videoEditorGifTooltipMaxWidth: 320px;
 
