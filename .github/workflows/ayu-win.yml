@@ -34,7 +34,12 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force "$env:USERPROFILE\TBuild\Libraries\win64", "$env:USERPROFILE\TBuild\ThirdParty" | Out-Null
           New-Item -ItemType Junction -Path "$env:GITHUB_WORKSPACE\TBuild" -Target "$env:USERPROFILE\TBuild" | Out-Null
-          "TBUILD=$env:GITHUB_WORKSPACE\TBuild" >> $env:GITHUB_ENV
+          $stable = Join-Path (Split-Path (Split-Path $env:GITHUB_WORKSPACE)) 'AyuGramDesktop\AyuGramDesktop'
+          if ($stable -ne $env:GITHUB_WORKSPACE) {
+            New-Item -ItemType Directory -Force $stable | Out-Null
+            New-Item -ItemType Junction -Path "$stable\TBuild" -Target "$env:USERPROFILE\TBuild" | Out-Null
+          }
+          "TBUILD=$stable\TBuild" >> $env:GITHUB_ENV
           while ($zstd = Get-Command zstd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1) {
             Remove-Item $zstd.Source -Force -ErrorAction Stop
           }
@@ -198,7 +203,12 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force "$env:USERPROFILE\TBuild\Libraries\win64", "$env:USERPROFILE\TBuild\ThirdParty" | Out-Null
           New-Item -ItemType Junction -Path "$env:GITHUB_WORKSPACE\TBuild" -Target "$env:USERPROFILE\TBuild" | Out-Null
-          "TBUILD=$env:GITHUB_WORKSPACE\TBuild" >> $env:GITHUB_ENV
+          $stable = Join-Path (Split-Path (Split-Path $env:GITHUB_WORKSPACE)) 'AyuGramDesktop\AyuGramDesktop'
+          if ($stable -ne $env:GITHUB_WORKSPACE) {
+            New-Item -ItemType Directory -Force $stable | Out-Null
+            New-Item -ItemType Junction -Path "$stable\TBuild" -Target "$env:USERPROFILE\TBuild" | Out-Null
+          }
+          "TBUILD=$stable\TBuild" >> $env:GITHUB_ENV
           while ($zstd = Get-Command zstd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1) {
             Remove-Item $zstd.Source -Force -ErrorAction Stop
           }
