@@ -351,6 +351,13 @@ videoEditorGifButton: IconButton(photoEditorRotateButton) {
 videoEditorGifIconActive: icon {
 	{ "photo_editor/gif", photoEditorButtonIconFgActive }
 };
+videoEditorSoundButton: IconButton(photoEditorRotateButton) {
+	icon: icon {{ "menu/sound_enable", photoEditorButtonIconFg }};
+	iconOver: icon {{ "menu/sound_enable", photoEditorButtonIconFgOver }};
+}
+videoEditorSoundIconOff: icon {
+	{ "menu/sound_disable", photoEditorButtonIconFgInactive }
+};
 videoEditorGifTooltipMaxWidth: 320px;
 
 videoQualitySliderDotSize: 7px;

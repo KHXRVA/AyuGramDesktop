@@ -142,7 +142,9 @@ int VotersItem::contentHeight() const {
 }
 
 void VotersItem::paint(QPainter &p) {
-	p.fillRect(0, 0, width(), _height, _st.itemBg);
+	if (!Ui::Menu::TransparentBase(_st)) {
+		p.fillRect(0, 0, width(), _height, _st.itemBg);
+	}
 
 	const auto votesText = tr::lng_polls_votes_count(
 		tr::now,

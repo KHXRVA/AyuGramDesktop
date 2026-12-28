@@ -268,7 +268,9 @@ int SectionItem::contentHeight() const {
 
 void SectionItem::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
-	p.fillRect(rect(), _st.itemBg);
+	if (!Ui::Menu::TransparentBase(_st)) {
+		p.fillRect(rect(), _st.itemBg);
+	}
 
 	const auto &padding = _st.itemPadding;
 	const auto textLeft = padding.left()

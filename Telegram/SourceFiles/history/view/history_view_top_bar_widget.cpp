@@ -720,7 +720,7 @@ void TopBarWidget::paintTopBar(QPainter &p) {
 			Ui::DrawTextLeft(
 				p,
 				nameleft,
-				(height() - st::historySavedFont->height) / 2,
+				(st::topBarHeight - st::historySavedFont->height) / 2,
 				width(),
 				text);
 			p.setOpacity(1.);

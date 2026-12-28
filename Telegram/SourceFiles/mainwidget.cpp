@@ -3176,11 +3176,13 @@ void MainWidget::updateControlsGeometry() {
 				mainLeft,
 				margin + _callTopBarHeight + _exportTopBarHeight);
 		}
+		const auto pill = st::webLookPill;
+		const auto pillTop = mainSectionTop ? 0 : pill;
 		const auto historyCard = QRect(
-			mainLeft,
-			mainSectionTop + margin,
-			mainSectionWidth,
-			height() - mainSectionTop - 2 * margin);
+			mainLeft - pill,
+			mainSectionTop + margin - pillTop,
+			mainSectionWidth + 2 * pill,
+			height() - mainSectionTop - 2 * margin + pillTop + pill);
 		_history->setGeometryWithTopMoved(historyCard, _contentScrollAddToY);
 		_webCards.push_back(QRect(
 			mainLeft,

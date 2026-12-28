@@ -71,6 +71,8 @@ private:
 	void setupStreaming();
 	void setupControls();
 	void setupGifButton();
+	void setupSoundButton();
+	void refreshSound();
 	void showGifTooltip();
 	void hideGifTooltip();
 	void setupTimeline();
@@ -140,6 +142,7 @@ private:
 	base::unique_qptr<Ui::RpWidget> _bar;
 	base::unique_qptr<Ui::IconButton> _rotate;
 	base::unique_qptr<Ui::IconButton> _flip;
+	base::unique_qptr<Ui::IconButton> _soundButton;
 	base::unique_qptr<Ui::IconButton> _gifButton;
 	base::unique_qptr<Ui::ImportantTooltip> _gifTooltip;
 	base::unique_qptr<Ui::RippleButton> _confirm;
@@ -165,6 +168,8 @@ private:
 	bool _canvasMoved = false;
 	bool _dragging = false;
 	bool _userPaused = false;
+	bool _playing = false;
+	bool _muted = false;
 	crl::time _bubbleCover = -1;
 	bool _bubbleBusy = false;
 	bool _bubbleVisible = false;

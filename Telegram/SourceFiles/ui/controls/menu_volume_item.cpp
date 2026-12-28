@@ -79,7 +79,7 @@ MenuVolumeItem::MenuVolumeItem(
 	) | rpl::on_next([=](const QRect &clip) {
 		auto p = QPainter(this);
 		const auto muteProgress = _crossLineAnimation.value(_muted ? 1. : 0.);
-		p.fillRect(clip, isSelected() ? _st.itemBgOver : _st.itemBg);
+		Ui::Menu::PaintItemBackground(p, _st, size(), isSelected());
 		const auto mutePen = anim::color(
 			unmuteColor(),
 			muteColor(),

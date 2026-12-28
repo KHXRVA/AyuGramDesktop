@@ -233,13 +233,15 @@ void BuildAppearance(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 	builder.addDividerText(tr::ayu_SettingsNewDesignAbout());
 	builder.addSkip();
 
-	ayu.addSettingToggle({
-		.id = u"ayu/materialSwitches"_q,
-		.altIds = { u"ayu/newSwitchStyle"_q },
-		.title = tr::ayu_MaterialSwitches(),
-		.getter = &AyuSettings::materialSwitches,
-		.setter = &AyuSettings::setMaterialSwitches,
-	});
+	if (!AyuSettings::getInstance().newDesign()) {
+		ayu.addSettingToggle({
+			.id = u"ayu/materialSwitches"_q,
+			.altIds = { u"ayu/newSwitchStyle"_q },
+			.title = tr::ayu_MaterialSwitches(),
+			.getter = &AyuSettings::materialSwitches,
+			.setter = &AyuSettings::setMaterialSwitches,
+		});
+	}
 	ayu.addSettingToggle({
 		.id = u"ayu/disableCustomBackgrounds"_q,
 		.altIds = { u"ayu/customThemes"_q },

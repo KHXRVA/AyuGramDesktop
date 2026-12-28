@@ -1300,6 +1300,7 @@ void AyuSettings::setNewDesign(bool val) {
 void AyuSettings::setGlassPanels(bool val) {
 	if (_glassPanels.current() == val) return;
 	_glassPanels = val;
+	AyuUiSettings::setGlass(val, _glassOpacity.current());
 	save();
 }
 
@@ -1307,6 +1308,7 @@ void AyuSettings::setGlassOpacity(int val) {
 	val = std::clamp(val, 10, 100);
 	if (_glassOpacity.current() == val) return;
 	_glassOpacity = val;
+	AyuUiSettings::setGlass(_glassPanels.current(), val);
 	save();
 }
 

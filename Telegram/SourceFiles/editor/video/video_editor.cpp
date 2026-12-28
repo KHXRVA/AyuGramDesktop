@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "editor/video/video_editor.h"
 
+#include "core/core_settings.h"
+#include "core/application.h"
 #include "base/event_filter.h"
 #include "base/timer.h"
 #include "editor/video/video_quality_slider.h"
@@ -460,6 +462,12 @@ void VideoEditor::setupControls() {
 	_flip = base::make_unique_q<Ui::IconButton>(
 		bar,
 		st::photoEditorFlipButton);
+	if (!_data.removeAudio && !_data.webmSticker) {
+		_soundButton = base::make_unique_q<Ui::IconButton>(
+			bar,
+			st::videoEditorSoundButton);
+		setupSoundButton();
+	}
 	if (!_data.removeAudio && _data.allowGif) {
 		// When the audio is dropped anyway there is nothing to choose.
 		_gifButton = base::make_unique_q<Ui::IconButton>(
@@ -626,6 +634,23 @@ void VideoEditor::setupControls() {
 	});
 }
 
+void VideoEditor::setupSoundButton() {
+	_soundButton->setClickedCallback([=] {
+		_muted = !_muted;
+		const auto icon = _muted ? &st::videoEditorSoundIconOff : nullptr;
+		_soundButton->setIconOverride(icon, icon);
+		refreshSound();
+	});
+}
+
+void VideoEditor::refreshSound() {
+	_player->setSound(_soundButton
+		&& _playing
+		&& !_userPaused
+		&& !_muted
+		&& !_gif);
+}
+
 void VideoEditor::setupGifButton() {
 	if (!_gifButton) {
 		return;
@@ -643,6 +668,7 @@ void VideoEditor::setupGifButton() {
 		}
 		_gif = !_gif;
 		refresh();
+		refreshSound();
 		refreshSizeEstimate();
 	});
 	if (_gifAllowed) {
@@ -714,11 +740,14 @@ void VideoEditor::setupStreaming() {
 		}
 	}, lifetime());
 
+	_player->setVolume(Core::App().settings().videoVolume());
 	_player->setPaused(true);
 	_player->start();
 }
 
 void VideoEditor::startPlayback() {
+	_playing = true;
+	refreshSound();
 	_player->setPaused(_userPaused);
 }
 
@@ -762,7 +791,13 @@ void VideoEditor::togglePause() {
 		return;
 	}
 	_userPaused = !_userPaused;
-	_player->setPaused(_userPaused);
+	if (_userPaused) {
+		_player->setPaused(true);
+		refreshSound();
+	} else {
+		refreshSound();
+		_player->setPaused(false);
+	}
 	update();
 }
 

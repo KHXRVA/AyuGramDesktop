@@ -39,6 +39,9 @@ void initUiSettings() {
 	const auto &settings = AyuSettings::getInstance();
 
 	AyuUiSettings::setClassicDesign(!settings.newDesign());
+	AyuUiSettings::setGlass(
+		settings.glassPanels(),
+		settings.glassOpacity());
 	AyuUiSettings::setMonoFont(settings.monoFont());
 	AyuUiSettings::setWideMultiplier(settings.wideMultiplier());
 	AyuUiSettings::setMaterialSwitches(settings.materialSwitches());
