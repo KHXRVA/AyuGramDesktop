@@ -54,6 +54,12 @@ Panel::Panel(
 	: std::make_unique<NowPlaying>(this)) {
 	hide();
 	updateSize();
+	if (_nowPlaying) {
+		_nowPlaying->expandRequests() | rpl::on_next([=] {
+			hideIgnoringEnterEvents();
+			ShowFullPlayer(this);
+		}, lifetime());
+	}
 }
 
 Panel::~Panel() = default;
@@ -152,7 +158,11 @@ void Panel::updateSize() {
 	if (auto widget = _scroll->widget()) {
 		listHeight = widget->height();
 	}
-	auto scrollVisible = (listHeight > 0);
+	const auto single = _nowPlaying && _nowPlaying->available();
+	auto scrollVisible = (listHeight > (single ? emptyInnerHeight() : 0));
+	if (_nowPlaying) {
+		_nowPlaying->setRoundedBottom(!scrollVisible);
+	}
 	auto scrollHeight = scrollVisible
 		? (std::min(listHeight, st::mediaPlayerListHeightMax)
 			+ st::mediaPlayerListMarginBottom)

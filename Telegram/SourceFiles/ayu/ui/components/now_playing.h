@@ -7,6 +7,7 @@
 #pragma once
 
 #include "data/data_audio_msg_id.h"
+#include "ui/effects/animations.h"
 #include "ui/rp_widget.h"
 
 namespace Data {
@@ -24,14 +25,28 @@ class FilledSlider;
 
 class NowPlaying final : public Ui::RpWidget {
 public:
-	explicit NowPlaying(QWidget *parent);
+	enum class Mode {
+		Card,
+		Full,
+	};
+
+	explicit NowPlaying(QWidget *parent, Mode mode = Mode::Card);
 	~NowPlaying();
 
 	[[nodiscard]] bool available() const;
 	[[nodiscard]] bool seeking() const;
+	void setRoundedBottom(bool rounded);
+	void setOnScreen(bool onScreen);
+	bool handleKey(not_null<QKeyEvent*> e);
+
+	[[nodiscard]] rpl::producer<> expandRequests() const;
+	[[nodiscard]] rpl::producer<> screenRequests() const;
+	[[nodiscard]] rpl::producer<> closeRequests() const;
 
 protected:
 	void paintEvent(QPaintEvent *e) override;
+	void resizeEvent(QResizeEvent *e) override;
+	void mouseDoubleClickEvent(QMouseEvent *e) override;
 	int resizeGetHeight(int newWidth) override;
 
 private:
@@ -42,12 +57,27 @@ private:
 		IconPaint paint,
 		Fn<void()> callback);
 	void setupButtons();
+	void setupCardButtons();
+	void setupFullButtons();
+	void setupVolume();
+	void layoutFull();
+	void updateProgress();
+	void paintCard(QPainter &p);
+	void paintFull(QPainter &p, QRect clip);
+	void paintTime(QPainter &p, int left, int right);
+	void validateFrame();
+	void changeFrame();
+	void loadEmbeddedCover();
+	void applyCover(QImage image);
+	void seekBy(crl::time delta);
+	void changeVolume(float64 volume);
 	void refreshTrack();
 	void refreshCover();
 	void refreshState(const Media::Player::TrackState &state);
 	void paintCover(QPainter &p, QRect rect);
 	void paintBackground(QPainter &p);
 
+	const Mode _mode = Mode::Card;
 	AudioMsgId _track;
 	std::shared_ptr<Data::DocumentMedia> _view;
 	QImage _cover;
@@ -61,10 +91,31 @@ private:
 	Ui::AbstractButton *_play = nullptr;
 	Ui::AbstractButton *_next = nullptr;
 	Ui::AbstractButton *_repeat = nullptr;
+	Ui::AbstractButton *_expand = nullptr;
+	Ui::AbstractButton *_coverButton = nullptr;
+	Ui::AbstractButton *_screen = nullptr;
+	Ui::AbstractButton *_close = nullptr;
+	Ui::AbstractButton *_mute = nullptr;
+	Ui::FilledSlider *_volume = nullptr;
 
 	bool _paused = true;
 	crl::time _position = 0;
 	crl::time _length = 0;
 	std::optional<float64> _seek;
 
+	QPixmap _frame;
+	QPixmap _previousFrame;
+	Ui::Animations::Simple _frameShown;
+	QRect _coverRect;
+	QRect _column;
+	int _textTop = 0;
+	bool _roundedBottom = false;
+	bool _onScreen = false;
+
+	rpl::event_stream<> _expandRequests;
+	rpl::event_stream<> _screenRequests;
+	rpl::event_stream<> _closeRequests;
+
 };
+
+void ShowFullPlayer(not_null<QWidget*> from);

@@ -13,20 +13,27 @@
 #include "data/data_file_origin.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mainwindow.h"
 #include "media/audio/media_audio.h"
 #include "media/media_common.h"
 #include "media/player/media_player_instance.h"
 #include "ui/abstract_button.h"
+#include "ui/chat/attach/attach_prepare.h"
 #include "ui/image/image.h"
 #include "ui/image/image_prepare.h"
+#include "ui/layers/layer_widget.h"
 #include "ui/painter.h"
 #include "ui/text/format_values.h"
 #include "ui/widgets/continuous_sliders.h"
+#include "window/window_controller.h"
 #include "styles/style_info.h"
 #include "styles/style_media_player.h"
+#include "styles/style_media_view.h"
 #include "styles/style_widgets.h"
 
+#include <QtGui/QKeyEvent>
 #include <QtGui/QPainterPath>
+#include <QtGui/QScreen>
 
 namespace {
 
@@ -40,6 +47,19 @@ constexpr auto kSecondaryOpacity = 0.65;
 constexpr auto kInactiveOpacity = 0.4;
 constexpr auto kButtonOpacity = 0.85;
 constexpr auto kButtonOverOpacity = 0.12;
+constexpr auto kLargeBlurSide = 240;
+constexpr auto kMaxCoverSide = 1400;
+constexpr auto kFrameDuration = crl::time(320);
+constexpr auto kSeekStep = crl::time(5000);
+constexpr auto kVolumeStep = 0.05;
+constexpr auto kShadowSteps = 28;
+
+enum class Glyph {
+	Play,
+	Pause,
+	Previous,
+	Next,
+};
 
 [[nodiscard]] QColor White(float64 opacity = 1.) {
 	auto result = QColor(255, 255, 255);
@@ -56,21 +76,242 @@ constexpr auto kButtonOverOpacity = 0.12;
 		side);
 }
 
+[[nodiscard]] int Px(int value) {
+	return style::ConvertScale(value);
+}
+
+[[nodiscard]] const style::font &FullTitleFont() {
+	static const auto result = style::font(
+		Px(28),
+		st::semiboldFont->flags(),
+		st::semiboldFont->family());
+	return result;
+}
+
+[[nodiscard]] const style::font &FullNameFont() {
+	static const auto result = style::font(
+		Px(17),
+		st::normalFont->flags(),
+		st::normalFont->family());
+	return result;
+}
+
+[[nodiscard]] const style::font &FullTimeFont() {
+	static const auto result = style::font(
+		Px(13),
+		st::normalFont->flags(),
+		st::normalFont->family());
+	return result;
+}
+
+void PaintGlyph(QPainter &p, QRectF rect, Glyph glyph, const QColor &color) {
+	const auto w = rect.width();
+	const auto h = rect.height();
+	p.save();
+	p.translate(rect.topLeft());
+	if (glyph == Glyph::Previous) {
+		p.translate(w, 0);
+		p.scale(-1., 1.);
+	}
+	auto pen = QPen(color, w * 0.1);
+	pen.setJoinStyle(Qt::RoundJoin);
+	p.setPen(pen);
+	p.setBrush(color);
+	if (glyph == Glyph::Pause) {
+		p.setPen(Qt::NoPen);
+		const auto bar = w * 0.28;
+		const auto radius = w * 0.07;
+		p.drawRoundedRect(
+			QRectF(w * 0.14, h * 0.06, bar, h * 0.88),
+			radius,
+			radius);
+		p.drawRoundedRect(
+			QRectF(w * 0.58, h * 0.06, bar, h * 0.88),
+			radius,
+			radius);
+	} else {
+		const auto left = (glyph == Glyph::Play) ? 0.2 : 0.1;
+		const auto right = (glyph == Glyph::Play) ? 0.92 : 0.7;
+		const auto top = (glyph == Glyph::Play) ? 0.12 : 0.16;
+		auto path = QPainterPath();
+		path.moveTo(w * left, h * top);
+		path.lineTo(w * right, h * 0.5);
+		path.lineTo(w * left, h * (1. - top));
+		path.closeSubpath();
+		p.drawPath(path);
+		if (glyph != Glyph::Play) {
+			p.setPen(Qt::NoPen);
+			p.drawRoundedRect(
+				QRectF(w * 0.8, h * 0.1, w * 0.13, h * 0.8),
+				w * 0.05,
+				w * 0.05);
+		}
+	}
+	p.restore();
+}
+
+class FullPlayerWindow final : public Ui::RpWidget {
+public:
+	FullPlayerWindow(QWidget *parent, Fn<void()> back, Fn<void()> close);
+
+	void showOnScreen();
+
+protected:
+	void keyPressEvent(QKeyEvent *e) override;
+	void closeEvent(QCloseEvent *e) override;
+	void resizeEvent(QResizeEvent *e) override;
+
+private:
+	const Fn<void()> _back;
+	const not_null<NowPlaying*> _content;
+
+};
+
+FullPlayerWindow::FullPlayerWindow(
+	QWidget *parent,
+	Fn<void()> back,
+	Fn<void()> close)
+: RpWidget(parent)
+, _back(std::move(back))
+, _content(Ui::CreateChild<NowPlaying>(this, NowPlaying::Mode::Full)) {
+	setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
+	setAttribute(Qt::WA_OpaquePaintEvent);
+	setFocusPolicy(Qt::StrongFocus);
+	_content->setOnScreen(true);
+	_content->show();
+	_content->screenRequests() | rpl::on_next(_back, lifetime());
+	_content->closeRequests() | rpl::on_next(std::move(close), lifetime());
+}
+
+void FullPlayerWindow::showOnScreen() {
+	if (const auto screen = parentWidget()->screen()) {
+		setGeometry(screen->geometry());
+	}
+	showFullScreen();
+	raise();
+	activateWindow();
+	setFocus();
+}
+
+void FullPlayerWindow::keyPressEvent(QKeyEvent *e) {
+	if (e->key() == Qt::Key_Escape) {
+		_back();
+	} else if (!_content->handleKey(e)) {
+		RpWidget::keyPressEvent(e);
+	}
+}
+
+void FullPlayerWindow::closeEvent(QCloseEvent *e) {
+	e->ignore();
+	_back();
+}
+
+void FullPlayerWindow::resizeEvent(QResizeEvent *e) {
+	_content->setGeometry(rect());
+}
+
+class FullPlayerLayer final : public Ui::LayerWidget {
+public:
+	explicit FullPlayerLayer(QWidget *parent);
+
+	void parentResized() override;
+	bool closeByOutsideClick() const override;
+
+protected:
+	void keyPressEvent(QKeyEvent *e) override;
+	void resizeEvent(QResizeEvent *e) override;
+
+private:
+	void showOnScreen();
+	void hideFromScreen();
+
+	const not_null<NowPlaying*> _content;
+	base::unique_qptr<FullPlayerWindow> _screen;
+
+};
+
+FullPlayerLayer::FullPlayerLayer(QWidget *parent)
+: LayerWidget(parent)
+, _content(Ui::CreateChild<NowPlaying>(this, NowPlaying::Mode::Full)) {
+	setFocusPolicy(Qt::StrongFocus);
+	_content->show();
+	_content->screenRequests() | rpl::on_next([=] {
+		showOnScreen();
+	}, lifetime());
+	_content->closeRequests() | rpl::on_next([=] {
+		crl::on_main(this, [=] {
+			closeLayer();
+		});
+	}, lifetime());
+}
+
+void FullPlayerLayer::showOnScreen() {
+	if (_screen) {
+		return;
+	}
+	_screen = base::make_unique_q<FullPlayerWindow>(window(), [=] {
+		crl::on_main(this, [=] {
+			hideFromScreen();
+		});
+	}, [=] {
+		crl::on_main(this, [=] {
+			hideFromScreen();
+			closeLayer();
+		});
+	});
+	_screen->showOnScreen();
+}
+
+void FullPlayerLayer::hideFromScreen() {
+	if (!base::take(_screen)) {
+		return;
+	}
+	window()->activateWindow();
+	setInnerFocus();
+}
+
+void FullPlayerLayer::parentResized() {
+	setGeometry(parentWidget()->rect());
+}
+
+bool FullPlayerLayer::closeByOutsideClick() const {
+	return false;
+}
+
+void FullPlayerLayer::keyPressEvent(QKeyEvent *e) {
+	if (!_content->handleKey(e)) {
+		LayerWidget::keyPressEvent(e);
+	}
+}
+
+void FullPlayerLayer::resizeEvent(QResizeEvent *e) {
+	_content->setGeometry(rect());
+	LayerWidget::resizeEvent(e);
+}
+
 } // namespace
 
-NowPlaying::NowPlaying(QWidget *parent)
+NowPlaying::NowPlaying(QWidget *parent, Mode mode)
 : RpWidget(parent)
+, _mode(mode)
 , _slider(Ui::CreateChild<Ui::FilledSlider>(
 	this,
 	st::webLookNowPlayingSlider)) {
 	setupButtons();
+	if (_mode == Mode::Full) {
+		setAttribute(Qt::WA_OpaquePaintEvent);
+		setupFullButtons();
+		setupVolume();
+	} else {
+		setupCardButtons();
+	}
 
 	_slider->setChangeProgressCallback([=](float64 value) {
 		if (!_seek) {
 			instance()->startSeeking(kType);
 		}
 		_seek = value;
-		update();
+		updateProgress();
 	});
 	_slider->setChangeFinishedCallback([=](float64 value) {
 		_seek = std::nullopt;
@@ -78,7 +319,7 @@ NowPlaying::NowPlaying(QWidget *parent)
 			_position = crl::time(base::SafeRound(value * _length));
 		}
 		instance()->finishSeeking(kType, value);
-		update();
+		updateProgress();
 	});
 
 	instance()->trackChanged(
@@ -109,6 +350,11 @@ NowPlaying::NowPlaying(QWidget *parent)
 		_order->update();
 	}, lifetime());
 
+	instance()->closePlayerRequests(
+	) | rpl::start_to_stream(
+		_closeRequests,
+		lifetime());
+
 	refreshTrack();
 }
 
@@ -120,6 +366,71 @@ bool NowPlaying::available() const {
 
 bool NowPlaying::seeking() const {
 	return _seek.has_value();
+}
+
+void NowPlaying::setRoundedBottom(bool rounded) {
+	if (_roundedBottom != rounded) {
+		_roundedBottom = rounded;
+		update();
+	}
+}
+
+void NowPlaying::setOnScreen(bool onScreen) {
+	_onScreen = onScreen;
+	if (_screen) {
+		_screen->update();
+	}
+}
+
+rpl::producer<> NowPlaying::expandRequests() const {
+	return _expandRequests.events();
+}
+
+rpl::producer<> NowPlaying::screenRequests() const {
+	return _screenRequests.events();
+}
+
+rpl::producer<> NowPlaying::closeRequests() const {
+	return _closeRequests.events();
+}
+
+bool NowPlaying::handleKey(not_null<QKeyEvent*> e) {
+	const auto volume = Core::App().settings().songVolume();
+	switch (e->key()) {
+	case Qt::Key_Space: instance()->playPause(kType); return true;
+	case Qt::Key_Left: seekBy(-kSeekStep); return true;
+	case Qt::Key_Right: seekBy(kSeekStep); return true;
+	case Qt::Key_Up: changeVolume(volume + kVolumeStep); return true;
+	case Qt::Key_Down: changeVolume(volume - kVolumeStep); return true;
+	case Qt::Key_F:
+	case Qt::Key_F11: _screenRequests.fire({}); return true;
+	}
+	return false;
+}
+
+void NowPlaying::seekBy(crl::time delta) {
+	if (_length <= 0 || _seek) {
+		return;
+	}
+	_position = std::clamp(_position + delta, crl::time(0), _length);
+	const auto progress = _position / float64(_length);
+	_slider->setValue(progress);
+	instance()->startSeeking(kType);
+	instance()->finishSeeking(kType, progress);
+	update();
+}
+
+void NowPlaying::changeVolume(float64 volume) {
+	const auto value = std::clamp(volume, 0., 1.);
+	auto &settings = Core::App().settings();
+	if (value > 0.) {
+		settings.setRememberedSongVolume(value);
+	}
+	if (value != settings.songVolume()) {
+		mixer()->setSongVolume(value);
+		settings.setSongVolume(value);
+		Core::App().saveSettingsDelayed();
+	}
 }
 
 not_null<Ui::AbstractButton*> NowPlaying::addButton(
@@ -140,7 +451,16 @@ not_null<Ui::AbstractButton*> NowPlaying::addButton(
 }
 
 void NowPlaying::setupButtons() {
-	const auto small = st::webLookNowPlayingButton;
+	const auto full = (_mode == Mode::Full);
+	const auto small = full ? Px(48) : st::webLookNowPlayingButton;
+	const auto glyph = [](QPainter &p, QRect rect, Glyph type, QColor color) {
+		const auto side = rect.width() * 0.46;
+		PaintGlyph(p, QRectF(
+			rect.x() + (rect.width() - side) / 2.,
+			rect.y() + (rect.height() - side) / 2.,
+			side,
+			side), type, color);
+	};
 	const auto plain = [](
 			QPainter &p,
 			QRect rect,
@@ -177,6 +497,15 @@ void NowPlaying::setupButtons() {
 	});
 	_previous = addButton(small, [=](QPainter &p, QRect rect, float64 over) {
 		const auto enabled = instance()->previousAvailable(kType);
+		if (full) {
+			const auto shown = over > 0. ? 1. : kButtonOpacity;
+			glyph(
+				p,
+				rect,
+				Glyph::Previous,
+				White(enabled ? shown : kInactiveOpacity));
+			return;
+		}
 		plain(
 			p,
 			rect,
@@ -186,12 +515,21 @@ void NowPlaying::setupButtons() {
 	}, [] {
 		instance()->previous(kType);
 	});
-	_play = addButton(st::webLookNowPlayingPlay, [=](
+	_play = addButton(full ? Px(72) : st::webLookNowPlayingPlay, [=](
 			QPainter &p,
 			QRect rect,
 			float64 over) {
 		p.setBrush(White(over > 0. ? 1. : kButtonOpacity));
 		p.drawEllipse(rect);
+		if (full) {
+			const auto side = rect.width() * 0.36;
+			PaintGlyph(p, QRectF(
+				rect.x() + (rect.width() - side) / 2.,
+				rect.y() + (rect.height() - side) / 2.,
+				side,
+				side), _paused ? Glyph::Play : Glyph::Pause, QColor(0, 0, 0));
+			return;
+		}
 		(_paused
 			? st::touchBarIconPlayerPlay
 			: st::touchBarIconPlayerPause
@@ -201,6 +539,15 @@ void NowPlaying::setupButtons() {
 	});
 	_next = addButton(small, [=](QPainter &p, QRect rect, float64 over) {
 		const auto enabled = instance()->nextAvailable(kType);
+		if (full) {
+			const auto shown = over > 0. ? 1. : kButtonOpacity;
+			glyph(
+				p,
+				rect,
+				Glyph::Next,
+				White(enabled ? shown : kInactiveOpacity));
+			return;
+		}
 		plain(
 			p,
 			rect,
@@ -240,6 +587,99 @@ void NowPlaying::setupButtons() {
 	_order->setAccessibleName(tr::lng_sr_playback_order(tr::now));
 }
 
+void NowPlaying::setupCardButtons() {
+	_coverButton = Ui::CreateChild<Ui::AbstractButton>(this);
+	_coverButton->setClickedCallback([=] {
+		_expandRequests.fire({});
+	});
+	_coverButton->show();
+	_expand = addButton(Px(32), [](QPainter &p, QRect rect, float64 over) {
+		if (over > 0.) {
+			p.setBrush(White(kButtonOverOpacity));
+			p.drawEllipse(rect);
+		}
+		st::mediaviewFullScreenButton.icon.paintInCenter(
+			p,
+			rect,
+			White(over > 0. ? 1. : kSecondaryOpacity));
+	}, [=] {
+		_expandRequests.fire({});
+	});
+}
+
+void NowPlaying::setupFullButtons() {
+	const auto size = Px(40);
+	const auto background = [](QPainter &p, QRect rect, float64 over) {
+		p.setBrush(White(kButtonOverOpacity * (1. + over)));
+		p.drawEllipse(rect);
+	};
+	_close = addButton(size, [=](QPainter &p, QRect rect, float64 over) {
+		background(p, rect, over);
+		auto pen = QPen(White(), Px(2));
+		pen.setCapStyle(Qt::RoundCap);
+		pen.setJoinStyle(Qt::RoundJoin);
+		p.setPen(pen);
+		p.setBrush(Qt::NoBrush);
+		const auto center = QRectF(rect).center();
+		const auto wide = Px(7);
+		const auto tall = Px(3);
+		p.drawPolyline(QPolygonF({
+			QPointF(center.x() - wide, center.y() - tall),
+			QPointF(center.x(), center.y() + wide - tall),
+			QPointF(center.x() + wide, center.y() - tall),
+		}));
+	}, [=] {
+		_closeRequests.fire({});
+	});
+	_screen = addButton(size, [=](QPainter &p, QRect rect, float64 over) {
+		background(p, rect, over);
+		(_onScreen
+			? st::mediaviewFullScreenOutIcon
+			: st::mediaviewFullScreenButton.icon
+		).paintInCenter(p, rect, White());
+	}, [=] {
+		_screenRequests.fire({});
+	});
+	_close->setAccessibleName(tr::lng_close(tr::now));
+}
+
+void NowPlaying::setupVolume() {
+	_volume = Ui::CreateChild<Ui::FilledSlider>(
+		this,
+		st::webLookNowPlayingSlider);
+	_volume->setMoveByWheel(true);
+	_volume->setChangeProgressCallback([=](float64 value) {
+		changeVolume(value);
+	});
+	_volume->setChangeFinishedCallback([=](float64 value) {
+		changeVolume(value);
+	});
+	_mute = addButton(Px(36), [](QPainter &p, QRect rect, float64 over) {
+		const auto volume = Core::App().settings().songVolume();
+		(volume <= 0.
+			? st::mediaPlayerVolumeIcon0
+			: volume < 0.66
+			? st::mediaPlayerVolumeIcon1
+			: st::mediaPlayerVolumeToggle.icon
+		).paintInCenter(p, rect, White(over > 0. ? 1. : kButtonOpacity));
+	}, [=] {
+		const auto &settings = Core::App().settings();
+		changeVolume((settings.songVolume() > 0.)
+			? 0.
+			: settings.rememberedSongVolume());
+	});
+	rpl::single(
+		Core::App().settings().songVolume()
+	) | rpl::then(
+		Core::App().settings().songVolumeChanges()
+	) | rpl::on_next([=](float64 volume) {
+		if (!_volume->isChanging()) {
+			_volume->setValue(volume);
+		}
+		_mute->update();
+	}, lifetime());
+}
+
 void NowPlaying::refreshTrack() {
 	const auto now = instance()->current(kType);
 	const auto document = now.audio();
@@ -251,7 +691,9 @@ void NowPlaying::refreshTrack() {
 	_cover = _blurred = QImage();
 	_title = _performer = QString();
 	if (!document) {
+		changeFrame();
 		update();
+		_closeRequests.fire({});
 		return;
 	}
 	const auto song = document->song();
@@ -262,7 +704,11 @@ void NowPlaying::refreshTrack() {
 
 	_view = document->createMediaView();
 	_view->thumbnailWanted(now.contextId());
+	changeFrame();
 	refreshCover();
+	if (_mode == Mode::Full) {
+		loadEmbeddedCover();
+	}
 	if (_cover.isNull() && document->hasThumbnail()) {
 		const auto view = _view;
 		document->session().downloaderTaskFinished(
@@ -280,16 +726,62 @@ void NowPlaying::refreshTrack() {
 
 void NowPlaying::refreshCover() {
 	const auto image = _view ? _view->thumbnail() : nullptr;
-	if (!image) {
-		return;
+	if (image && image->width() > _cover.width()) {
+		applyCover(image->original());
 	}
-	_cover = Square(image->original());
+}
+
+void NowPlaying::applyCover(QImage image) {
+	_cover = Square(image);
 	_blurred = Images::Blur(Images::Blur(_cover.scaled(
 		kBlurSide,
 		kBlurSide,
 		Qt::IgnoreAspectRatio,
 		Qt::SmoothTransformation), true), true);
+	if (_mode == Mode::Full) {
+		_blurred = Images::Blur(Images::Blur(_blurred.scaled(
+			kLargeBlurSide,
+			kLargeBlurSide,
+			Qt::IgnoreAspectRatio,
+			Qt::SmoothTransformation), true), true);
+	}
+	_frame = QPixmap();
 	update();
+}
+
+void NowPlaying::loadEmbeddedCover() {
+	const auto document = _track.audio();
+	const auto path = document->filepath(true);
+	const auto bytes = _view->bytes();
+	if (path.isEmpty() && bytes.isEmpty()) {
+		return;
+	}
+	const auto track = _track;
+	const auto weak = base::make_weak(this);
+	crl::async([=] {
+		auto info = PrepareForSending(path, bytes);
+		const auto song = std::get_if<Ui::PreparedFileInformation::Song>(
+			&info.media);
+		if (!song || song->cover.isNull()) {
+			return;
+		}
+		auto cover = std::move(song->cover);
+		if (std::min(cover.width(), cover.height()) > kMaxCoverSide) {
+			cover = cover.scaled(
+				kMaxCoverSide,
+				kMaxCoverSide,
+				Qt::KeepAspectRatioByExpanding,
+				Qt::SmoothTransformation);
+		}
+		crl::on_main([=, cover = std::move(cover)] {
+			const auto strong = weak.get();
+			if (strong
+				&& strong->_track == track
+				&& cover.width() > strong->_cover.width()) {
+				strong->applyCover(cover);
+			}
+		});
+	});
 }
 
 void NowPlaying::refreshState(const TrackState &state) {
@@ -309,7 +801,7 @@ void NowPlaying::refreshState(const TrackState &state) {
 			? std::clamp(_position / float64(_length), 0., 1.)
 			: 0.);
 	}
-	update();
+	updateProgress();
 }
 
 void NowPlaying::paintBackground(QPainter &p) {
@@ -317,7 +809,9 @@ void NowPlaying::paintBackground(QPainter &p) {
 	auto path = QPainterPath();
 	path.setFillRule(Qt::WindingFill);
 	path.addRoundedRect(QRectF(rect()), radius, radius);
-	path.addRect(QRectF(0, height() - radius, width(), radius));
+	if (!_roundedBottom) {
+		path.addRect(QRectF(0, height() - radius, width(), radius));
+	}
 	if (_blurred.isNull()) {
 		auto gradient = QLinearGradient(0, 0, width(), height());
 		const auto accent = st::windowBgActive->c;
@@ -361,8 +855,238 @@ void NowPlaying::paintCover(QPainter &p, QRect rect) {
 	p.drawRoundedRect(rect, radius, radius);
 }
 
+void NowPlaying::changeFrame() {
+	if (_mode != Mode::Full || _frame.isNull()) {
+		return;
+	}
+	_previousFrame = base::take(_frame);
+	_frameShown.stop();
+	_frameShown.start([=] {
+		update();
+	}, 0., 1., kFrameDuration, anim::easeOutCubic);
+}
+
+void NowPlaying::validateFrame() {
+	const auto ratio = style::DevicePixelRatio();
+	if (!_frame.isNull() && _frame.size() == size() * ratio) {
+		return;
+	}
+	_frame = QPixmap(size() * ratio);
+	_frame.setDevicePixelRatio(ratio);
+	_frame.fill(Qt::black);
+
+	auto p = QPainter(&_frame);
+	auto hq = PainterHighQualityEnabler(p);
+	p.setRenderHint(QPainter::SmoothPixmapTransform);
+	if (_blurred.isNull()) {
+		auto gradient = QLinearGradient(0, 0, width(), height());
+		const auto accent = st::windowBgActive->c;
+		gradient.setColorAt(0., accent.darker(170));
+		gradient.setColorAt(1., accent.darker(320));
+		p.fillRect(rect(), gradient);
+	} else {
+		const auto side = std::max(width(), height());
+		p.drawImage(QRect(
+			(width() - side) / 2,
+			(height() - side) / 2,
+			side,
+			side), _blurred);
+	}
+	auto shade = QLinearGradient(0, 0, 0, height());
+	shade.setColorAt(0., QColor(0, 0, 0, 90));
+	shade.setColorAt(1., QColor(0, 0, 0, 175));
+	p.fillRect(rect(), shade);
+
+	if (!_coverRect.isEmpty()) {
+		const auto radius = float64(Px(18));
+		p.setPen(Qt::NoPen);
+		p.setBrush(QColor(0, 0, 0, 5));
+		const auto step = float64(Px(2));
+		for (auto i = 1; i <= kShadowSteps; ++i) {
+			const auto add = i * step * 0.8;
+			p.drawRoundedRect(
+				QRectF(_coverRect).translated(0, Px(10)).marginsAdded(
+					{ add, add, add, add }),
+				radius + add,
+				radius + add);
+		}
+		if (_cover.isNull()) {
+			p.setBrush(White(kButtonOverOpacity));
+			p.drawRoundedRect(_coverRect, radius, radius);
+			st::infoIconMediaAudio.paintInCenter(
+				p,
+				_coverRect,
+				White(kButtonOpacity));
+		} else {
+			const auto side = _coverRect.width() * ratio;
+			auto cover = _cover.scaled(
+				side,
+				side,
+				Qt::IgnoreAspectRatio,
+				Qt::SmoothTransformation);
+			auto brush = QBrush(cover);
+			auto transform = QTransform::fromTranslate(
+				_coverRect.x(),
+				_coverRect.y());
+			transform.scale(1. / ratio, 1. / ratio);
+			brush.setTransform(transform);
+			p.setBrush(brush);
+			p.drawRoundedRect(_coverRect, radius, radius);
+		}
+	}
+
+	const auto &titleFont = FullTitleFont();
+	const auto &nameFont = FullNameFont();
+	const auto title = titleFont->elided(_title, _column.width());
+	const auto name = nameFont->elided(_performer, _column.width());
+	p.setFont(titleFont);
+	p.setPen(White());
+	p.drawText(
+		_column.x() + (_column.width() - titleFont->width(title)) / 2,
+		_textTop + titleFont->ascent,
+		title);
+	p.setFont(nameFont);
+	p.setPen(White(kSecondaryOpacity));
+	p.drawText(
+		_column.x() + (_column.width() - nameFont->width(name)) / 2,
+		_textTop + titleFont->height + Px(6) + nameFont->ascent,
+		name);
+}
+
+void NowPlaying::updateProgress() {
+	if (_mode == Mode::Full) {
+		update(
+			_column.x(),
+			_slider->y(),
+			_column.width(),
+			_slider->height() + FullTimeFont()->height + Px(2));
+	} else {
+		update();
+	}
+}
+
+void NowPlaying::layoutFull() {
+	const auto padding = Px(28);
+	const auto play = _play->width();
+	const auto small = _order->width();
+	const auto text = FullTitleFont()->height
+		+ Px(6)
+		+ FullNameFont()->height;
+	const auto controls = st::webLookNowPlayingSlider.fullWidth
+		+ FullTimeFont()->height
+		+ Px(14)
+		+ play;
+	const auto coverSkip = Px(32);
+	const auto sliderSkip = Px(22);
+	const auto rest = text + sliderSkip + controls;
+	const auto room = std::min(
+		height() - rest - coverSkip - 2 * (padding + _close->height()),
+		width() - 2 * padding);
+	const auto side = (room >= Px(96)) ? std::min(room, Px(760)) : 0;
+	const auto column = std::min(
+		std::max(side, Px(520)),
+		width() - 2 * padding);
+	const auto total = (side ? (side + coverSkip) : 0) + rest;
+	const auto left = (width() - column) / 2;
+	auto top = std::max((height() - total) / 2, padding);
+	_column = QRect(left, top, column, total);
+	_coverRect = side
+		? QRect((width() - side) / 2, top, side, side)
+		: QRect();
+	top += side ? (side + coverSkip) : 0;
+	_textTop = top;
+	top += text + sliderSkip;
+	_slider->setGeometry(
+		left,
+		top,
+		column,
+		st::webLookNowPlayingSlider.fullWidth);
+	top += _slider->height() + FullTimeFont()->height + Px(14);
+
+	const auto smallTop = top + (play - small) / 2;
+	const auto skip = Px(22);
+	const auto playLeft = (width() - play) / 2;
+	_play->move(playLeft, top);
+	_previous->move(playLeft - skip - small, smallTop);
+	_next->move(playLeft + play + skip, smallTop);
+	_order->move(_previous->x() - skip - small, smallTop);
+	_repeat->move(_next->x() + small + skip, smallTop);
+
+	_close->move(padding, padding);
+	_screen->move(width() - padding - _screen->width(), padding);
+
+	const auto volumeWidth = Px(110);
+	const auto volumeLeft = width() - padding - volumeWidth;
+	const auto muteLeft = volumeLeft - Px(6) - _mute->width();
+	const auto volumeShown = muteLeft > (_repeat->x() + small + skip);
+	const auto middle = top + play / 2;
+	_volume->setVisible(volumeShown);
+	_mute->setVisible(volumeShown);
+	_volume->setGeometry(
+		volumeLeft,
+		middle - st::webLookNowPlayingSlider.fullWidth / 2,
+		volumeWidth,
+		st::webLookNowPlayingSlider.fullWidth);
+	_mute->move(muteLeft, middle - _mute->height() / 2);
+
+	_frame = _previousFrame = QPixmap();
+	_frameShown.stop();
+}
+
+void NowPlaying::resizeEvent(QResizeEvent *e) {
+	if (_mode == Mode::Full && !size().isEmpty()) {
+		layoutFull();
+	}
+}
+
+void NowPlaying::mouseDoubleClickEvent(QMouseEvent *e) {
+	if (_mode == Mode::Full) {
+		_screenRequests.fire({});
+	}
+}
+
+void NowPlaying::paintFull(QPainter &p, QRect clip) {
+	validateFrame();
+	const auto shown = _frameShown.value(1.);
+	const auto ratio = style::DevicePixelRatio();
+	const auto source = QRect(clip.topLeft() * ratio, clip.size() * ratio);
+	if (shown < 1. && !_previousFrame.isNull()) {
+		p.drawPixmap(clip, _previousFrame, source);
+		p.setOpacity(shown);
+	} else if (!_frameShown.animating()) {
+		_previousFrame = QPixmap();
+	}
+	p.drawPixmap(clip, _frame, source);
+	p.setOpacity(1.);
+	p.setFont(FullTimeFont());
+	p.setPen(White(kSecondaryOpacity));
+	paintTime(p, _column.x(), _column.x() + _column.width());
+}
+
+void NowPlaying::paintTime(QPainter &p, int left, int right) {
+	const auto &font = (_mode == Mode::Full)
+		? FullTimeFont()
+		: st::webLookNowPlayingTimeFont;
+	const auto position = _seek
+		? crl::time(base::SafeRound(*_seek * _length))
+		: _position;
+	const auto baseline = _slider->y() + _slider->height() + font->ascent;
+	const auto till = Ui::FormatDurationText(_length / 1000);
+	p.setFont(font);
+	p.drawText(left, baseline, Ui::FormatDurationText(position / 1000));
+	p.drawText(right - font->width(till), baseline, till);
+}
+
 void NowPlaying::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
+	if (_mode == Mode::Full) {
+		paintFull(p, e->rect());
+	} else {
+		paintCard(p);
+	}
+}
+
+void NowPlaying::paintCard(QPainter &p) {
 	auto hq = PainterHighQualityEnabler(p);
 	p.setPen(Qt::NoPen);
 	paintBackground(p);
@@ -376,7 +1100,7 @@ void NowPlaying::paintEvent(QPaintEvent *e) {
 	paintCover(p, cover);
 
 	const auto left = cover.x() + cover.width() + padding;
-	const auto available = width() - left - padding;
+	const auto available = _expand->x() - left;
 	const auto &titleFont = st::webLookNowPlayingTitleFont;
 	const auto &nameFont = st::normalFont;
 	const auto skip = st::webLookNowPlayingTextSkip;
@@ -394,24 +1118,13 @@ void NowPlaying::paintEvent(QPaintEvent *e) {
 		top + titleFont->height + skip + nameFont->ascent,
 		nameFont->elided(_performer, available));
 
-	const auto position = _seek
-		? crl::time(base::SafeRound(*_seek * _length))
-		: _position;
-	const auto &timeFont = st::webLookNowPlayingTimeFont;
-	const auto timeTop = _slider->y() + _slider->height();
-	const auto till = Ui::FormatDurationText(_length / 1000);
-	p.setFont(timeFont);
-	p.drawText(
-		padding,
-		timeTop + timeFont->ascent,
-		Ui::FormatDurationText(position / 1000));
-	p.drawText(
-		width() - padding - timeFont->width(till),
-		timeTop + timeFont->ascent,
-		till);
+	paintTime(p, padding, width() - padding);
 }
 
 int NowPlaying::resizeGetHeight(int newWidth) {
+	if (_mode == Mode::Full) {
+		return height();
+	}
 	const auto padding = st::webLookNowPlayingPadding;
 	const auto sliderTop = padding
 		+ st::webLookNowPlayingCover
@@ -434,6 +1147,21 @@ int NowPlaying::resizeGetHeight(int newWidth) {
 	_previous->move(playLeft - skip - small, smallTop);
 	_next->move(playLeft + play + skip, smallTop);
 	_order->move(padding, smallTop);
+	_coverButton->setGeometry(
+		padding,
+		padding,
+		st::webLookNowPlayingCover,
+		st::webLookNowPlayingCover);
+	_expand->move(newWidth - Px(10) - _expand->width(), Px(10));
 	_repeat->move(newWidth - padding - small, smallTop);
 	return rowTop + play + padding;
+}
+
+void ShowFullPlayer(not_null<QWidget*> from) {
+	if (const auto window = Core::App().findWindow(from)) {
+		const auto widget = window->widget();
+		widget->showSpecialLayer(
+			object_ptr<FullPlayerLayer>(widget->bodyWidget()),
+			anim::type::normal);
+	}
 }
