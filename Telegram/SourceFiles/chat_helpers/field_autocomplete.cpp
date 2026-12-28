@@ -918,7 +918,7 @@ void FieldAutocomplete::hideEphemeralHint() {
 
 void FieldAutocomplete::setBoundings(QRect boundings) {
 	const auto skip = st::webLookPill;
-	_boundings = boundings.marginsRemoved({ skip, 0, skip, 0 });
+	_boundings = boundings.marginsRemoved({ skip, 0, skip, skip });
 	recount();
 }
 
@@ -1162,7 +1162,9 @@ void FieldAutocomplete::Inner::paintEvent(QPaintEvent *e) {
 
 void FieldAutocomplete::Inner::paintShadow(QPainter &p, int top) {
 	const auto left = _adjustShadowLeft ? st::lineWidth : 0;
-	p.fillRect(left, top, width() - left, st::lineWidth, st::shadowFg);
+	if (AyuUiSettings::isClassicDesign()) {
+		p.fillRect(left, top, width() - left, st::lineWidth, st::shadowFg);
+	}
 }
 
 void FieldAutocomplete::Inner::paintStickers(QPainter &p, QRect clip) {
@@ -1298,12 +1300,20 @@ void FieldAutocomplete::Inner::paintRows(QPainter &p, QRect clip) {
 		const auto textTop = top + st::mentionTop;
 		const auto selected = (i == _sel);
 		if (selected) {
-			p.fillRect(
-				0,
-				top,
-				width(),
-				st::mentionHeight,
-				st::mentionBgOver);
+			const auto row = QRect(0, top, width(), st::mentionHeight);
+			if (AyuUiSettings::isClassicDesign()) {
+				p.fillRect(row, st::mentionBgOver);
+			} else {
+				auto hq = PainterHighQualityEnabler(p);
+				const auto skip = st::webLookPill / 2;
+				const auto radius = st::webLookRadius - skip;
+				p.setPen(Qt::NoPen);
+				p.setBrush(st::mentionBgOver);
+				p.drawRoundedRect(
+					row.marginsRemoved({ skip, skip, skip, skip }),
+					radius,
+					radius);
+			}
 			if (!_hrows->empty() || isRemovableMentionRow(i)) {
 				const auto &icon = st::smallCloseIconOver;
 				const auto skip = (st::mentionHeight - icon.height()) / 2;
