@@ -6,6 +6,8 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/glass/glass_backdrop.h"
 
+#include "ayu/ui/glass/glass_lock.h"
+
 #include "ui/ui_utility.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ayu_settings.h"
@@ -580,7 +582,16 @@ QColor OuterColor() {
 }
 
 void ReplaceBackground(not_null<QWidget*> widget) {
+	WatchLocks(widget);
 	base::install_event_filter(widget, [=](not_null<QEvent*> e) {
+		const auto lock = (e->type() == QEvent::Paint)
+			? FindLock(widget)
+			: nullptr;
+		if (lock) {
+			auto p = QPainter(widget.get());
+			lock->paintAbove(p, widget);
+			return base::EventFilterResult::Cancel;
+		}
 		const auto backdrop = (e->type() == QEvent::Paint)
 			? FindInWindow(widget)
 			: nullptr;

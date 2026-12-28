@@ -16,6 +16,29 @@ passcodeSubmit: RoundButton(introNextButton) {
 	width: 225px;
 }
 passcodeSubmitSkip: 40px;
+webLookPasscodeInput: InputField(introPhone) {
+	textBg: transparent;
+	textMargins: margins(20px, 12px, 48px, 12px);
+	placeholderScale: 0.;
+	placeholderShift: -50px;
+	placeholderFont: font(15px);
+	border: 0px;
+	borderActive: 0px;
+	width: 280px;
+	heightMin: 46px;
+}
+webLookPasscodeSubmit: RoundButton(introNextButton) {
+	width: 280px;
+	height: 46px;
+	textTop: 13px;
+	fullRadius: true;
+}
+webLookPasscodeCardWidth: 360px;
+webLookPasscodeCardPadding: margins(0px, 32px, 0px, 26px);
+webLookPasscodeLogoSize: 76px;
+webLookPasscodeHeaderHeight: 72px;
+webLookPasscodeErrorHeight: 34px;
+webLookPasscodeUnlockSkip: 7px;
 passcodeSystemUnlock: IconButton(defaultIconButton) {
 	width: 32px;
 	height: 36px;

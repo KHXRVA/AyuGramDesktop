@@ -251,6 +251,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace {
 
 constexpr auto kMessagesPerPageFirst = 30;
+constexpr auto kChatFadeDuration = crl::time(170);
 constexpr auto kMessagesPerPage = 50;
 constexpr auto kPreloadHeightsCount = 3; // when 3 screens to scroll left make a preload request
 constexpr auto kScrollToVoiceAfterScrolledMs = 1000;
@@ -3768,6 +3769,7 @@ void HistoryWidget::showHistory(
 
 	_cornerButtons.clearReplyReturns();
 	if (_history) {
+		startChatFade();
 		_aiRewrite->cancel();
 		if (Ui::InFocusChain(this)) {
 			// Removing focus from list clears selected and updates top bar.
@@ -4103,6 +4105,46 @@ void HistoryWidget::showHistory(
 	session().data().itemVisibilitiesUpdated();
 
 	crl::on_main(this, [=] { controller()->widget()->setInnerFocus(); });
+}
+
+void HistoryWidget::startChatFade() {
+	if (AyuUiSettings::isClassicDesign()
+		|| anim::Disabled()
+		|| _showAnimation
+		|| !_list
+		|| !isVisible()
+		|| _scroll->isHidden()
+		|| _scroll->size().isEmpty()) {
+		_chatFade = nullptr;
+		return;
+	}
+	const auto content = controller()->content();
+	const auto cache = Ui::GrabWidget(content, QRect(
+		_scroll->mapTo(content, QPoint()),
+		_scroll->size()));
+	_chatFade = base::make_unique_q<Ui::RpWidget>(this);
+	const auto raw = _chatFade.get();
+	const auto animation = raw->lifetime().make_state<
+		Ui::Animations::Simple>();
+	raw->setAttribute(Qt::WA_TransparentForMouseEvents);
+	raw->setGeometry(_scroll->geometry());
+	raw->paintRequest() | rpl::on_next([=] {
+		auto p = QPainter(raw);
+		p.setOpacity(animation->value(0.));
+		p.drawPixmap(0, 0, cache);
+	}, raw->lifetime());
+	raw->show();
+	raw->raise();
+	animation->start([=] {
+		raw->update();
+		if (!animation->animating()) {
+			InvokeQueued(raw, [=] {
+				if (_chatFade.get() == raw) {
+					_chatFade = nullptr;
+				}
+			});
+		}
+	}, 1., 0., kChatFadeDuration, anim::easeOutCubic);
 }
 
 void HistoryWidget::setHistory(History *history) {
@@ -6949,6 +6991,7 @@ void HistoryWidget::showAnimated(
 		const Window::SectionSlideParams &params) {
 	validateSubsectionTabs();
 
+	_chatFade = nullptr;
 	_showAnimation = nullptr;
 
 	// If we show pinned bar here, we don't want it to change the

@@ -781,6 +781,7 @@ private:
 	void showRichEditorWithPaste(std::shared_ptr<QMimeData> data);
 
 	void setHistory(History *history);
+	void startChatFade();
 	void setEditMsgId(MsgId msgId);
 
 	friend class HistoryInner;
@@ -1054,6 +1055,7 @@ private:
 	QString _confirmSource;
 
 	std::unique_ptr<Window::SlideAnimation> _showAnimation;
+	base::unique_qptr<Ui::RpWidget> _chatFade;
 
 	HistoryView::ElementHighlighter _highlighter;
 

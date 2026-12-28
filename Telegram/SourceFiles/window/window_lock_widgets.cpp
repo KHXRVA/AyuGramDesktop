@@ -8,6 +8,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_lock_widgets.h"
 
 #include "api/api_text_entities.h"
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/ayu_logo.h"
+#include "ayu/ui/glass/glass_backdrop.h"
+#include "ayu/ui/glass/glass_lock.h"
 #include "base/platform/base_platform_info.h"
 #include "base/call_delayed.h"
 #include "base/openssl_help.h"
@@ -21,11 +25,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/labels.h"
+#include "ui/painter.h"
 #include "ui/ui_utility.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "window/window_slide_animation.h"
 
+#include "styles/style_ayu_styles.h"
 #include "styles/style_layers.h"
 #include "styles/style_passcode_box.h"
 #include "styles/style_window_lock_widgets.h"
@@ -34,6 +40,7 @@ namespace Window {
 namespace {
 
 constexpr auto kSystemUnlockDelay = crl::time(1000);
+constexpr auto kFieldOpacity = 0.55;
 
 } // namespace
 
@@ -63,7 +70,10 @@ PasscodeAttempt TryPasscode(
 
 LockWidget::LockWidget(QWidget *parent, not_null<Controller*> window)
 : RpWidget(parent)
-, _window(window) {
+, _window(window)
+, _backdrop(AyuGlass::Enabled()
+	? std::make_unique<AyuGlass::LockBackdrop>(this)
+	: nullptr) {
 	show();
 }
 
@@ -114,15 +124,35 @@ void LockWidget::paintEvent(QPaintEvent *e) {
 }
 
 void LockWidget::paintContent(QPainter &p) {
+	if (_backdrop) {
+		_backdrop->paint(p, rect());
+		return;
+	}
 	p.fillRect(rect(), st::windowBg);
+}
+
+void LockWidget::paintCard(QPainter &p, QRect rect) {
+	if (_backdrop) {
+		_backdrop->paintCard(p, rect, st::webLookComposeRadius);
+	}
 }
 
 PasscodeLockWidget::PasscodeLockWidget(
 	QWidget *parent,
 	not_null<Controller*> window)
 : LockWidget(parent, window)
-, _passcode(this, st::passcodeInput, tr::lng_passcode_ph())
-, _submit(this, tr::lng_passcode_submit(), st::passcodeSubmit)
+, _passcode(
+	this,
+	(AyuUiSettings::isClassicDesign()
+		? st::passcodeInput
+		: st::webLookPasscodeInput),
+	tr::lng_passcode_ph())
+, _submit(
+	this,
+	tr::lng_passcode_submit(),
+	(AyuUiSettings::isClassicDesign()
+		? st::passcodeSubmit
+		: st::webLookPasscodeSubmit))
 , _logout(this, tr::lng_passcode_logout(tr::now)) {
 	connect(_passcode, &Ui::MaskedInputField::changed, [=] { changed(); });
 	connect(_passcode, &Ui::MaskedInputField::submitted, [=] { submit(); });
@@ -178,7 +208,10 @@ void PasscodeLockWidget::setupSystemUnlockInfo() {
 			- st::boxRowPadding.right());
 		info->moveToLeft(
 			st::boxRowPadding.left(),
-			logout.y() + logout.height() + st::passcodeSystemUnlockSkip);
+			(std::max(
+				logout.y() + logout.height(),
+				_card.y() + _card.height())
+				+ st::passcodeSystemUnlockSkip));
 	}, info->lifetime());
 	info->showOn(_systemUnlockAvailable.value(
 	) | rpl::map(rpl::mappers::_1 != SystemUnlockType::None));
@@ -212,7 +245,13 @@ void PasscodeLockWidget::setupSystemUnlock() {
 	button->showOn(_systemUnlockAllowed.value(
 	) | rpl::map(rpl::mappers::_1 != SystemUnlockType::None));
 	_passcode->sizeValue() | rpl::on_next([=](QSize size) {
-		button->moveToRight(0, size.height() - button->height());
+		if (AyuUiSettings::isClassicDesign()) {
+			button->moveToRight(0, size.height() - button->height());
+		} else {
+			button->moveToRight(
+				st::webLookPasscodeUnlockSkip,
+				(size.height() - button->height()) / 2);
+		}
 	}, button->lifetime());
 	button->setClickedCallback([=] {
 		const auto delay = st::passcodeSystemUnlock.ripple.hideDuration;
@@ -269,14 +308,43 @@ void PasscodeLockWidget::systemUnlockDone(base::SystemUnlockResult result) {
 void PasscodeLockWidget::paintContent(QPainter &p) {
 	LockWidget::paintContent(p);
 
+	if (!_card.isEmpty()) {
+		paintCard(p, _card);
+
+		auto hq = PainterHighQualityEnabler(p);
+		const auto size = st::webLookPasscodeLogoSize;
+		p.setRenderHint(QPainter::SmoothPixmapTransform);
+		p.drawImage(
+			QRect(
+				(width() - size) / 2,
+				_card.y() + st::webLookPasscodeCardPadding.top(),
+				size,
+				size),
+			AyuAssets::currentAppLogo());
+
+		const auto field = _passcode->geometry();
+		const auto radius = field.height() / 2.;
+		auto bg = st::windowBgOver->c;
+		bg.setAlphaF(bg.alphaF() * kFieldOpacity);
+		p.setPen(Qt::NoPen);
+		p.setBrush(bg);
+		p.drawRoundedRect(field, radius, radius);
+	}
+	const auto headerHeight = _card.isEmpty()
+		? st::passcodeHeaderHeight
+		: st::webLookPasscodeHeaderHeight;
+	const auto errorHeight = _submit->y()
+		- _passcode->y()
+		- _passcode->height();
+
 	p.setFont(st::passcodeHeaderFont);
 	p.setPen(st::windowFg);
-	p.drawText(QRect(0, _passcode->y() - st::passcodeHeaderHeight, width(), st::passcodeHeaderHeight), tr::lng_passcode_enter(tr::now), style::al_center);
+	p.drawText(QRect(0, _passcode->y() - headerHeight, width(), headerHeight), tr::lng_passcode_enter(tr::now), style::al_center);
 
 	if (!_error.isEmpty()) {
 		p.setFont(st::boxTextFont);
 		p.setPen(st::boxTextFgError);
-		p.drawText(QRect(0, _passcode->y() + _passcode->height(), width(), st::passcodeSubmitSkip), _error, style::al_center);
+		p.drawText(QRect(0, _passcode->y() + _passcode->height(), width(), errorHeight), _error, style::al_center);
 	}
 }
 
@@ -333,6 +401,39 @@ void PasscodeLockWidget::changed() {
 }
 
 void PasscodeLockWidget::resizeEvent(QResizeEvent *e) {
+	if (!AyuUiSettings::isClassicDesign()) {
+		const auto &padding = st::webLookPasscodeCardPadding;
+		const auto cardWidth = st::webLookPasscodeCardWidth;
+		const auto cardHeight = padding.top()
+			+ st::webLookPasscodeLogoSize
+			+ st::webLookPasscodeHeaderHeight
+			+ _passcode->height()
+			+ st::webLookPasscodeErrorHeight
+			+ _submit->height()
+			+ st::linkFont->ascent
+			+ _logout->height()
+			+ padding.bottom();
+		_card = QRect(
+			(width() - cardWidth) / 2,
+			std::max((height() - cardHeight) / 2, 0),
+			cardWidth,
+			cardHeight);
+		_passcode->move(
+			(width() - _passcode->width()) / 2,
+			(_card.y()
+				+ padding.top()
+				+ st::webLookPasscodeLogoSize
+				+ st::webLookPasscodeHeaderHeight));
+		_submit->move(
+			(width() - _submit->width()) / 2,
+			(_passcode->y()
+				+ _passcode->height()
+				+ st::webLookPasscodeErrorHeight));
+		_logout->move(
+			(width() - _logout->width()) / 2,
+			_submit->y() + _submit->height() + st::linkFont->ascent);
+		return;
+	}
 	_passcode->move((width() - _passcode->width()) / 2, (height() / 3));
 	_submit->move(_passcode->x(), _passcode->y() + _passcode->height() + st::passcodeSubmitSkip);
 	_logout->move(_passcode->x() + (_passcode->width() - _logout->width()) / 2, _submit->y() + _submit->height() + st::linkFont->ascent);

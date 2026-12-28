@@ -28,6 +28,10 @@ namespace Main {
 class Session;
 } // namespace Main
 
+namespace AyuGlass {
+class LockBackdrop;
+} // namespace AyuGlass
+
 namespace Window {
 
 class Controller;
@@ -65,9 +69,11 @@ public:
 protected:
 	void paintEvent(QPaintEvent *e) override;
 	virtual void paintContent(QPainter &p);
+	void paintCard(QPainter &p, QRect rect);
 
 private:
 	const not_null<Controller*> _window;
+	const std::unique_ptr<AyuGlass::LockBackdrop> _backdrop;
 	std::unique_ptr<SlideAnimation> _showAnimation;
 
 };
@@ -106,6 +112,7 @@ private:
 	object_ptr<Ui::RoundButton> _submit;
 	object_ptr<Ui::LinkButton> _logout;
 	QString _error;
+	QRect _card;
 
 	rpl::lifetime _systemUnlockSuggested;
 	base::Timer _systemUnlockCooldown;

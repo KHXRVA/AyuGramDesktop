@@ -170,6 +170,8 @@ set(ayugram_files
         ayu/ui/design/classic_style.h
         ayu/ui/glass/glass_backdrop.cpp
         ayu/ui/glass/glass_backdrop.h
+        ayu/ui/glass/glass_lock.cpp
+        ayu/ui/glass/glass_lock.h
         ayu/ui/ayu_logo.h
         ayu/ui/toasts.cpp
         ayu/ui/toasts.h
