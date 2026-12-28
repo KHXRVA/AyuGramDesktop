@@ -18,6 +18,12 @@
         <file alias="art/ayu/extera2/app_icon.ico">../../art/ayu/extera2/app_icon.ico</file>
         <file alias="art/ayu/nothing/app.svg">../../art/ayu/nothing/app.svg</file>
         <file alias="art/ayu/nothing/app_icon.ico">../../art/ayu/nothing/app_icon.ico</file>
+        <file alias="art/ayu/yoru/app.png">../../art/ayu/yoru/app.png</file>
+        <file alias="art/ayu/yoru/app_icon.ico">../../art/ayu/yoru/app_icon.ico</file>
+        <file alias="art/ayu/yorushade/app.png">../../art/ayu/yorushade/app.png</file>
+        <file alias="art/ayu/yorushade/app_icon.ico">../../art/ayu/yorushade/app_icon.ico</file>
+        <file alias="art/ayu/torii/app.png">../../art/ayu/torii/app.png</file>
+        <file alias="art/ayu/torii/app_icon.ico">../../art/ayu/torii/app_icon.ico</file>
         <file alias="art/ayu/spotify/app.svg">../../art/ayu/spotify/app.svg</file>
         <file alias="art/ayu/spotify/app_icon.ico">../../art/ayu/spotify/app_icon.ico</file>
         <file alias="art/ayu/win95/app.png">../../art/ayu/win95/app.png</file>

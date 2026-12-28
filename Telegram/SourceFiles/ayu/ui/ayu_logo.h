@@ -22,6 +22,9 @@ ICON(WIN95, "win95");
 ICON(CHIBI, "chibi");
 ICON(CHIBI2, "chibi2");
 ICON(EXTERA2, "extera2");
+ICON(YORU, "yoru");
+ICON(YORU_SHADE, "yorushade");
+ICON(TORII, "torii");
 
 void loadAppIco();
 QString appIcoPath();

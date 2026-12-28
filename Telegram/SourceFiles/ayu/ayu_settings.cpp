@@ -408,7 +408,9 @@ void from_json(const nlohmann::json &j, MessageShotSettings &s) {
 }
 
 AyuSettings::AyuSettings()
-: _appIcon(AyuAssets::DEFAULT_ICON)
+: _appIcon(AyuBuild::IsCommunity()
+	? AyuAssets::DEFAULT_ICON
+	: AyuAssets::YORU_ICON)
 , _editedMark(Core::IsAppLaunched() ? tr::lng_edited(tr::now) : QString("edited")) {
 }
 

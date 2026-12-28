@@ -22,6 +22,9 @@
 namespace {
 
 const QVector<QString> icons{
+	AyuAssets::YORU_ICON,
+	AyuAssets::YORU_SHADE_ICON,
+	AyuAssets::TORII_ICON,
 	AyuAssets::DEFAULT_ICON,
 	AyuAssets::ALT_ICON,
 	AyuAssets::DISCORD_ICON,

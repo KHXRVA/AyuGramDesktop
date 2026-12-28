@@ -3842,11 +3842,28 @@ void OverlayWidget::forwardMedia() {
 		? _message->fullId()
 		: FullMsgId();
 	if (id) {
-		if (!_windowed) {
-			close();
-		}
-		Window::ShowForwardMessagesBox(active.front(), { 1, id });
+		const auto opened = findWindow(false);
+		const auto window = opened ? opened : active.front().get();
+		leaveForWindow(window);
+		Window::ShowForwardMessagesBox(window, { 1, id });
 	}
+}
+
+void OverlayWidget::leaveForWindow(
+		not_null<Window::SessionController*> window) {
+	if (!_windowed) {
+		close();
+		return;
+	}
+	if (_streamed
+		&& _streamed->instance.player().active()
+		&& !_streamed->instance.player().paused()
+		&& !_streamed->instance.player().finished()) {
+		playbackPauseResume();
+	}
+	crl::on_main(window, [=] {
+		window->window().activate();
+	});
 }
 
 void OverlayWidget::deleteMedia() {
@@ -3922,6 +3939,7 @@ void OverlayWidget::showMediaOverview() {
 		}
 		if (SharedMediaOverviewType(*overviewType)) {
 			if (const auto window = findWindow()) {
+				leaveForWindow(window);
 				const auto topic = _topicRootId
 					? _history->peer->forumTopicFor(_topicRootId)
 					: nullptr;

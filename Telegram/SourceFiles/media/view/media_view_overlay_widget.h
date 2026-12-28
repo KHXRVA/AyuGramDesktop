@@ -324,6 +324,7 @@ private:
 	void saveCancel();
 	void showInFolder();
 	void forwardMedia();
+	void leaveForWindow(not_null<Window::SessionController*> window);
 	void deleteMedia();
 	void showMediaOverview();
 	void copyMedia();

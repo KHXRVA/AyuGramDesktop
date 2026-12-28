@@ -36,7 +36,11 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
+#ifdef AYU_COMMUNITY_BUILD
 IDI_ICON1               ICON                    "..\\art\\icon256.ico"
+#else
+IDI_ICON1               ICON                    "..\\art\\ayu\\yoru\\app_icon.ico"
+#endif
 
 /////////////////////////////////////////////////////////////////////////////
 //
