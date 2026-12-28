@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/chat_theme.h"
 
+#include "ui/effects/animation_value.h"
 #include "ui/chat/chat_style.h"
 #include "ui/chat/chat_theme_readability.h"
 #include "ui/chat/message_bubble.h"
@@ -667,6 +668,41 @@ void ChatTheme::setBubblesPalette(
 		.basedOnDark = dark,
 		.adjustSelected = true,
 	});
+	if (dark && data.colors.size() == 1) {
+		whitenBubblesPalette(data.colors.front());
+	}
+}
+
+void ChatTheme::whitenBubblesPalette(const QColor &bubble) {
+	const auto &p = *_palette;
+	const auto white = QColor(255, 255, 255);
+	const auto selected = anim::color(bubble, white, 0.22);
+	const auto apply = [&](
+			const style::color &normal,
+			const style::color &over,
+			float64 ratio) {
+		set(normal, anim::color(bubble, white, ratio));
+		set(over, anim::color(selected, white, ratio));
+	};
+	set(p.msgOutBgSelected(), selected);
+	set(p.historyFileOutIconFg(), bubble);
+	set(p.historyFileOutIconFgSelected(), selected);
+	set(p.historyFileOutRadialFg(), bubble);
+	set(p.historyFileOutRadialFgSelected(), selected);
+	set(p.historySendingOutIconFg(), white);
+	apply(p.historyTextOutFg(), p.historyTextOutFgSelected(), 1.);
+	apply(p.historyLinkOutFg(), p.historyLinkOutFgSelected(), 1.);
+	apply(p.historyOutIconFg(), p.historyOutIconFgSelected(), 1.);
+	apply(p.historyCallArrowOutFg(), p.historyCallArrowOutFgSelected(), 1.);
+	apply(p.msgFileOutBg(), p.msgFileOutBgSelected(), 1.);
+	apply(p.msgOutReplyBarColor(), p.msgOutReplyBarSelColor(), 1.);
+	apply(p.msgFileThumbLinkOutFg(), p.msgFileThumbLinkOutFgSelected(), 1.);
+	apply(p.msgWaveformOutActive(), p.msgWaveformOutActiveSelected(), 1.);
+	apply(p.msgOutServiceFg(), p.msgOutServiceFgSelected(), 0.92);
+	apply(p.msgOutMonoFg(), p.msgOutMonoFgSelected(), 0.88);
+	apply(p.msgOutDateFg(), p.msgOutDateFgSelected(), 0.7);
+	apply(p.mediaOutFg(), p.mediaOutFgSelected(), 0.7);
+	apply(p.msgWaveformOutInactive(), p.msgWaveformOutInactiveSelected(), 0.5);
 }
 
 void ChatTheme::clearBubblesPalette() {

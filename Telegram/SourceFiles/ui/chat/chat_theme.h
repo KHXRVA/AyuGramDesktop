@@ -218,6 +218,7 @@ private:
 	[[nodiscard]] style::colorizer bubblesAccentColorizer(
 		const QColor &accent) const;
 	void adjustPalette(const ChatThemeDescriptor &descriptor);
+	void whitenBubblesPalette(const QColor &bubble);
 	void set(const style::color &my, const QColor &color);
 	void adjust(const style::color &my, const QColor &by);
 	void adjust(const style::color &my, const style::colorizer &by);

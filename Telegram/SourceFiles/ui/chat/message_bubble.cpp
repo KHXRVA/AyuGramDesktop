@@ -29,9 +29,9 @@ namespace {
 using Corner = BubbleCornerRounding;
 
 constexpr auto kIncomingOpacityLight = 0.88;
-constexpr auto kIncomingOpacityDark = 0.72;
+constexpr auto kIncomingOpacityDark = 0.5;
 constexpr auto kOutlineOpacityLight = 0.05;
-constexpr auto kOutlineOpacityDark = 0.09;
+constexpr auto kOutlineOpacityDark = 0.08;
 
 [[nodiscard]] bool UsePatternBubble(const SimpleBubble &args) {
 	return !args.selected
@@ -49,7 +49,7 @@ constexpr auto kOutlineOpacityDark = 0.09;
 
 [[nodiscard]] bool DarkBubble(const SimpleBubble &args) {
 	const auto &st = args.st->messageStyle(args.outbg, args.selected);
-	return (st.msgBg->c.lightnessF() < 0.5);
+	return (st.historyTextFg->c.lightnessF() > 0.5);
 }
 
 [[nodiscard]] QPainterPath BubblePath(

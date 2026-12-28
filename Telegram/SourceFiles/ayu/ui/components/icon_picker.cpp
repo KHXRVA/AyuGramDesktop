@@ -23,25 +23,9 @@ namespace {
 
 const QVector<QString> icons{
 	AyuAssets::MARK_ICON,
-	AyuAssets::TORII_ICON,
 	AyuAssets::BLADES_ICON,
 	AyuAssets::WINGS_ICON,
 	AyuAssets::BEAST_EYE_ICON,
-	AyuAssets::NIGHT_FLOWER_ICON,
-	AyuAssets::YORU_ICON,
-	AyuAssets::TIDE_ICON,
-	AyuAssets::KITSUNE_ICON,
-	AyuAssets::NIGHTCAT_ICON,
-	AyuAssets::YORU_SHADE_ICON,
-	AyuAssets::DEFAULT_ICON,
-	AyuAssets::SPOTIFY_ICON,
-	AyuAssets::NOTHING_ICON,
-	AyuAssets::BARD_ICON,
-	AyuAssets::YAPLUS_ICON,
-	AyuAssets::WIN95_ICON,
-	AyuAssets::CHIBI_ICON,
-	AyuAssets::CHIBI2_ICON,
-	AyuAssets::EXTERA2_ICON,
 };
 
 const auto rows = static_cast<int>(icons.size()) / IconPicker::kColumns

@@ -19,14 +19,18 @@ constexpr auto kSampleSide = 96;
 constexpr auto kSectors = 36;
 constexpr auto kMinChroma = 0.04;
 constexpr auto kMinAverageChroma = 0.015;
-constexpr auto kFirstShift = 8. / 360.;
-constexpr auto kSecondShift = -16. / 360.;
-constexpr auto kDarkSaturation = 0.46;
-constexpr auto kDarkFirstLightness = 0.45;
-constexpr auto kDarkSecondLightness = 0.43;
+constexpr auto kVioletFrom = 250. / 360.;
+constexpr auto kVioletTill = 300. / 360.;
+constexpr auto kPinkFrom = 330. / 360.;
+constexpr auto kVioletMiddle = 264. / 360.;
+constexpr auto kVividFrom = 225. / 360.;
+constexpr auto kVividTill = 285. / 360.;
+constexpr auto kVividSaturation = 1.;
+constexpr auto kDarkSaturation = 0.82;
+constexpr auto kDarkLightness = 0.57;
 constexpr auto kDarkMaxLuminance = 0.115;
-constexpr auto kIncomingSaturation = 0.2;
-constexpr auto kIncomingLightness = 0.8;
+constexpr auto kIncomingSaturation = 0.08;
+constexpr auto kIncomingLightness = 0.09;
 
 [[nodiscard]] double Luminance(const QColor &color) {
 	const auto linear = [](double value) {
@@ -46,11 +50,27 @@ constexpr auto kIncomingLightness = 0.8;
 		float(lightness));
 }
 
-[[nodiscard]] QColor DarkBubble(double hue, double lightness) {
-	auto result = FromHsl(hue, kDarkSaturation, lightness);
+[[nodiscard]] double PureHue(double hue) {
+	const auto value = hue - std::floor(hue);
+	const auto map = [&](double from, double till, double a, double b) {
+		return a + (b - a) * (value - from) / (till - from);
+	};
+	return (value >= kVioletFrom && value < kVioletTill)
+		? map(kVioletFrom, kVioletTill, kVioletFrom, kVioletMiddle)
+		: (value >= kVioletTill && value < kPinkFrom)
+		? map(kVioletTill, kPinkFrom, kVioletMiddle, kPinkFrom)
+		: value;
+}
+
+[[nodiscard]] QColor DarkBubble(double hue) {
+	const auto saturation = (hue >= kVividFrom && hue <= kVividTill)
+		? kVividSaturation
+		: kDarkSaturation;
+	auto lightness = kDarkLightness;
+	auto result = FromHsl(hue, saturation, lightness);
 	while (lightness > 0.1 && Luminance(result) > kDarkMaxLuminance) {
-		lightness -= 0.01;
-		result = FromHsl(hue, kDarkSaturation, lightness);
+		lightness -= 0.005;
+		result = FromHsl(hue, saturation, lightness);
 	}
 	return result;
 }
@@ -116,14 +136,13 @@ QImage SampleWallpaper(const QImage &image) {
 }
 
 std::optional<BubbleColors> BubbleColorsFrom(const QImage &sample) {
-	const auto hue = DominantHue(sample);
-	if (!hue) {
+	const auto dominant = DominantHue(sample);
+	if (!dominant) {
 		return std::nullopt;
 	}
-	const auto first = *hue + kFirstShift;
-	const auto second = *hue + kSecondShift;
+	const auto hue = PureHue(*dominant);
 	const auto was = st::msgOutBg->c;
-	const auto dark = (was.lightnessF() < 0.5);
+	const auto dark = (st::historyTextOutFg->c.lightnessF() > 0.5);
 	if (!dark) {
 		const auto lightness = double(was.lightnessF());
 		const auto saturation = std::clamp(
@@ -131,22 +150,13 @@ std::optional<BubbleColors> BubbleColorsFrom(const QImage &sample) {
 			0.5,
 			0.9);
 		return BubbleColors{
-			.outgoing = {
-				FromHsl(first, saturation, lightness),
-				FromHsl(second, saturation, lightness),
-			},
+			.outgoing = { FromHsl(hue, saturation, lightness) },
 		};
 	}
-	auto incoming = FromHsl(
-		second,
-		kIncomingSaturation,
-		st::msgInBg->c.lightnessF() * kIncomingLightness);
+	auto incoming = FromHsl(hue, kIncomingSaturation, kIncomingLightness);
 	incoming.setAlpha(st::msgInBg->c.alpha());
 	return BubbleColors{
-		.outgoing = {
-			DarkBubble(first, kDarkFirstLightness),
-			DarkBubble(second, kDarkSecondLightness),
-		},
+		.outgoing = { DarkBubble(hue) },
 		.incoming = incoming,
 		.dark = true,
 	};
