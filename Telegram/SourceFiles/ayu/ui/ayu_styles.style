@@ -161,3 +161,5 @@ webLookComposeRadius: 24px;
 webLookChatWidth: 760px;
 webLookPinnedSkip: 6px;
 webLookBarShadow: 0px;
+webLookKeyboardRadius: 18px;
+webLookKeyboardSkip: 6px;

@@ -12343,7 +12343,7 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 	const auto paused = controller()->isGifPausedAtLeastFor(
 		Window::GifPauseReason::Any);
 	if (!_kbScroll->isHidden()) {
-		AyuGlass::FillBar(
+		AyuGlass::FillKeyboard(
 			p,
 			this,
 			_kbScroll->geometry(),

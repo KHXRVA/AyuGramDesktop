@@ -288,6 +288,7 @@ void ApplyClassicStyle(int scale) {
 	Set(st::reactionMenu.menu.separator, st::defaultMenuSeparator);
 	Set(st::reactionMenu.radius, px(6));
 	Set(st::membersInnerDropdown.shadow, st::roundShadowRadius8px);
+	Set(st::botKbButton.margin, px(10));
 	Set(st::popupMenuExpandedSeparator.shadow, st::defaultBoxShadow);
 	Set(st::popupMenuExpandedSeparator.scrollPadding, style::margins(0, px(5), 0, px(5)));
 	Set(st::popupMenuExpandedSeparator.menu.itemPadding, style::margins(px(54), px(8), px(17), px(8)));

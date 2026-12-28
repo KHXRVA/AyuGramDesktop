@@ -5047,7 +5047,7 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 
 	if (_kbScroll && !_kbScroll->isHidden()) {
 		auto p = QPainter(this);
-		AyuGlass::FillBar(
+		AyuGlass::FillKeyboard(
 			p,
 			this,
 			_kbScroll->geometry(),

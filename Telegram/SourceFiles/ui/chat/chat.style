@@ -293,7 +293,7 @@ botKbStyle: TextStyle(defaultTextStyle) {
 	font: font(15px semibold);
 }
 botKbButton: BotKeyboardButton {
-	margin: 10px;
+	margin: 6px;
 	padding: 10px;
 	height: 38px;
 	textTop: 9px;

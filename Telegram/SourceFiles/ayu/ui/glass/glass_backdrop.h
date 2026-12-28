@@ -76,6 +76,11 @@ void FillBar(
 	not_null<QWidget*> widget,
 	QRect rect,
 	const QColor &color);
+void FillKeyboard(
+	QPainter &p,
+	not_null<QWidget*> widget,
+	QRect rect,
+	const QColor &color);
 void FillWindow(
 	QPainter &p,
 	not_null<QWidget*> widget,

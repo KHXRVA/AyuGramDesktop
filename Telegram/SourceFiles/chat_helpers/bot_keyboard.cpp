@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/bot_keyboard.h"
 
+#include "styles/style_ayu_styles.h"
+#include "ayu/ayu_ui_settings.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_bot.h"
 #include "core/click_handler_types.h"
@@ -33,6 +35,23 @@ const auto kBotKeyboardRounding = Ui::BubbleRounding{
 	Ui::BubbleCornerRounding::Large,
 	Ui::BubbleCornerRounding::Large,
 };
+
+constexpr auto kButtonOpacity = 0.07;
+constexpr auto kButtonOverOpacity = 0.06;
+
+[[nodiscard]] QMargins KeyboardMargins(const style::BotKeyboardButton &st) {
+	if (AyuUiSettings::isClassicDesign()) {
+		return {
+			st.margin,
+			st::botKbScroll.deltat,
+			st::botKbScroll.width,
+			st::botKbScroll.deltab,
+		};
+	}
+	const auto side = st::webLookPill + st::webLookKeyboardSkip;
+	const auto vertical = 2 * st::lineWidth + st::webLookKeyboardSkip;
+	return { side, vertical, side, vertical };
+}
 
 class Style : public ReplyKeyboard::Style {
 public:
@@ -109,8 +128,11 @@ Images::CornersMaskRef Style::buttonRounding(
 	using namespace Ui;
 	using Radius = CachedCornerRadius;
 	using Corner = BubbleCornerRounding;
-	auto result = CornersMaskRef(CachedCornersMasks(Radius::BubbleSmall));
 	const auto &large = CachedCornersMasks(Radius::BubbleLarge);
+	if (!AyuUiSettings::isClassicDesign()) {
+		return CornersMaskRef(large);
+	}
+	auto result = CornersMaskRef(CachedCornersMasks(Radius::BubbleSmall));
 	const auto round = [&](
 			RectPart vertSide,
 			RectPart horizSide,
@@ -146,6 +168,17 @@ void Style::paintButtonBg(
 		: st::botKbSuccessBg->c;
 	auto hq = PainterHighQualityEnabler(p);
 	p.setPen(Qt::NoPen);
+	if (!AyuUiSettings::isClassicDesign()) {
+		auto fill = bg;
+		if (color == Color::Normal) {
+			fill = st::windowFg->c;
+			fill.setAlphaF(kButtonOpacity + kButtonOverOpacity * howMuchOver);
+		}
+		const auto all = st::webLookKeyboardRadius - st::webLookKeyboardSkip;
+		p.setBrush(fill);
+		p.drawRoundedRect(rect, all, all);
+		return;
+	}
 	p.setBrush(bg);
 	const auto large = Ui::BubbleRadiusLarge();
 	const auto small = Ui::BubbleRadiusSmall();
@@ -219,14 +252,15 @@ void BotKeyboard::paintEvent(QPaintEvent *e) {
 	}
 
 	if (_impl) {
-		int x = rtl() ? st::botKbScroll.width : _st->margin;
-		p.translate(x, st::botKbScroll.deltat);
+		const auto margins = KeyboardMargins(*_st);
+		const auto x = rtl() ? margins.right() : margins.left();
+		p.translate(x, margins.top());
 		_impl->paint(
 			p,
 			nullptr,
 			kBotKeyboardRounding,
 			width(),
-			clip.translated(-x, -st::botKbScroll.deltat),
+			clip.translated(-x, -margins.top()),
 			_controller->isGifPausedAtLeastFor(Window::GifPauseReason::Any));
 	}
 }
@@ -390,13 +424,14 @@ bool BotKeyboard::forceReply() const {
 
 int BotKeyboard::resizeGetHeight(int newWidth) {
 	updateStyle(newWidth);
-	_height = st::botKbScroll.deltat + st::botKbScroll.deltab + (_impl ? _impl->naturalHeight() : 0);
+	const auto margins = KeyboardMargins(*_st);
+	_height = margins.top() + margins.bottom() + (_impl ? _impl->naturalHeight() : 0);
 	if (_maximizeSize) {
 		accumulate_max(_height, _maxOuterHeight);
 	}
 	if (_impl) {
-		int implWidth = newWidth - _st->margin - st::botKbScroll.width;
-		int implHeight = _height - (st::botKbScroll.deltat + st::botKbScroll.deltab);
+		int implWidth = newWidth - margins.left() - margins.right();
+		int implHeight = _height - (margins.top() + margins.bottom());
 		_impl->resize(implWidth, implHeight);
 	}
 	return _height;
@@ -413,7 +448,8 @@ bool BotKeyboard::persistent() const {
 void BotKeyboard::updateStyle(int newWidth) {
 	if (!_impl) return;
 
-	int implWidth = newWidth - st::botKbButton.margin - st::botKbScroll.width;
+	const auto margins = KeyboardMargins(st::botKbButton);
+	int implWidth = newWidth - margins.left() - margins.right();
 	_st = _impl->isEnoughSpace(implWidth, st::botKbButton) ? &st::botKbButton : &st::botKbTinyButton;
 
 	_impl->setStyle(std::make_unique<Style>(this, *_st));
@@ -449,9 +485,13 @@ void BotKeyboard::updateSelected() {
 	if (!_impl) return;
 
 	auto p = mapFromGlobal(_lastMousePos);
-	auto x = rtl() ? st::botKbScroll.width : _st->margin;
+	const auto margins = KeyboardMargins(*_st);
+	auto x = rtl() ? margins.right() : margins.left();
 
-	auto link = _impl->getLink(p - QPoint(x, _st->margin));
+	const auto y = AyuUiSettings::isClassicDesign()
+		? _st->margin
+		: margins.top();
+	auto link = _impl->getLink(p - QPoint(x, y));
 	if (ClickHandler::setActive(link, this)) {
 		Ui::Tooltip::Hide();
 		setCursor(link ? style::cur_pointer : style::cur_default);

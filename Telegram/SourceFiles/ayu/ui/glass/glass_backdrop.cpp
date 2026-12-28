@@ -370,6 +370,21 @@ void FillBar(
 	FillRounded(p, widget, inner, radius, color);
 }
 
+void FillKeyboard(
+		QPainter &p,
+		not_null<QWidget*> widget,
+		QRect rect,
+		const QColor &color) {
+	const auto pill = st::webLookPill;
+	const auto gap = 2 * st::lineWidth;
+	FillRounded(
+		p,
+		widget,
+		rect.marginsRemoved({ pill, gap, pill, gap }),
+		st::webLookKeyboardRadius,
+		color);
+}
+
 void FillWindow(
 		QPainter &p,
 		not_null<QWidget*> widget,
