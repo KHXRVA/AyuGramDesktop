@@ -869,7 +869,7 @@ private:
 	rpl::variable<bool> _hideDictation = false;
 	rpl::variable<bool> _hideStoriesMusic = false;
 	rpl::variable<bool> _chatCentered = false;
-	rpl::variable<bool> _newDesign = !AyuBuild::IsCommunity();
+	rpl::variable<bool> _newDesign = true;
 	rpl::variable<bool> _glassPanels = true;
 	rpl::variable<int> _glassOpacity = 60;
 	rpl::variable<QString> _customAppName;
