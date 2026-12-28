@@ -6,6 +6,9 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/glass/glass_backdrop.h"
 
+#include "core/application.h"
+#include "styles/style_layers.h"
+#include "ui/effects/animations.h"
 #include "ayu/ui/glass/glass_lock.h"
 
 #include "ui/ui_utility.h"
@@ -609,8 +612,109 @@ QColor OuterColor() {
 	return QColor::fromHslF(std::max(h, 0.f), s, l);
 }
 
+namespace {
+
+struct TitleCover {
+	QPointer<QWidget> title;
+	QWidget *owner = nullptr;
+	QPixmap image;
+	Ui::Animations::Simple shown;
+};
+
+std::vector<QPointer<QWidget>> Titles;
+std::vector<std::unique_ptr<TitleCover>> TitleCovers;
+
+[[nodiscard]] QWidget *FindTitle(not_null<QWidget*> owner) {
+	const auto window = owner->window();
+	for (const auto &title : Titles) {
+		if (title && title->window() == window && !title->isHidden()) {
+			return title.data();
+		}
+	}
+	return nullptr;
+}
+
+void PaintTitleCovers(QPainter &p, not_null<QWidget*> title) {
+	for (const auto &cover : TitleCovers) {
+		if (cover->title == title.get()) {
+			p.setOpacity(cover->shown.value(cover->owner ? 1. : 0.));
+			p.drawPixmap(title->rect(), cover->image);
+		}
+	}
+	p.setOpacity(1.);
+}
+
+void AnimateTitleCover(not_null<TitleCover*> cover) {
+	const auto raw = cover.get();
+	const auto to = raw->owner ? 1. : 0.;
+	raw->shown.start([=](float64 value) {
+		if (raw->title) {
+			raw->title->update();
+		}
+		if (!raw->owner && value == 0.) {
+			crl::on_main([=] {
+				TitleCovers.erase(
+					ranges::remove_if(TitleCovers, [&](const auto &entry) {
+						return (entry.get() == raw);
+					}),
+					end(TitleCovers));
+			});
+		}
+	}, 1. - to, to, st::boxDuration);
+}
+
+} // namespace
+
+QRect TitleGeometry(not_null<QWidget*> owner) {
+	const auto title = FindTitle(owner);
+	if (!title) {
+		return QRect();
+	}
+	const auto window = owner->window();
+	return QRect(
+		title->mapTo(window, QPoint()) - owner->mapTo(window, QPoint()),
+		title->size());
+}
+
+void CoverTitle(not_null<QWidget*> owner, QPixmap image) {
+	const auto title = FindTitle(owner);
+	if (!title) {
+		return;
+	}
+	const auto i = ranges::find_if(TitleCovers, [&](const auto &entry) {
+		return (entry->owner == owner.get());
+	});
+	if (i != end(TitleCovers)) {
+		(*i)->title = title;
+		(*i)->image = std::move(image);
+		title->update();
+		return;
+	}
+	TitleCovers.push_back(std::make_unique<TitleCover>());
+	const auto cover = TitleCovers.back().get();
+	cover->title = title;
+	cover->owner = owner.get();
+	cover->image = std::move(image);
+	AnimateTitleCover(cover);
+}
+
+void UncoverTitle(not_null<QWidget*> owner) {
+	const auto i = ranges::find_if(TitleCovers, [&](const auto &entry) {
+		return (entry->owner == owner.get());
+	});
+	if (i == end(TitleCovers)) {
+		return;
+	} else if (Core::Quitting() || !(*i)->title) {
+		TitleCovers.erase(i);
+		return;
+	}
+	(*i)->owner = nullptr;
+	AnimateTitleCover(i->get());
+}
+
 void ReplaceBackground(not_null<QWidget*> widget) {
 	WatchLocks(widget);
+	Titles.push_back(QPointer<QWidget>(widget.get()));
 	base::install_event_filter(widget, [=](not_null<QEvent*> e) {
 		const auto lock = (e->type() == QEvent::Paint)
 			? FindLock(widget)
@@ -628,6 +732,7 @@ void ReplaceBackground(not_null<QWidget*> widget) {
 		}
 		auto p = QPainter(widget.get());
 		backdrop->paintAbove(p, widget);
+		PaintTitleCovers(p, widget);
 		return base::EventFilterResult::Cancel;
 	});
 }

@@ -125,5 +125,8 @@ void FillBase(
 void FillAround(QPainter &p, not_null<QWidget*> widget);
 [[nodiscard]] QColor OuterColor();
 void ReplaceBackground(not_null<QWidget*> widget);
+[[nodiscard]] QRect TitleGeometry(not_null<QWidget*> owner);
+void CoverTitle(not_null<QWidget*> owner, QPixmap image);
+void UncoverTitle(not_null<QWidget*> owner);
 
 } // namespace AyuGlass

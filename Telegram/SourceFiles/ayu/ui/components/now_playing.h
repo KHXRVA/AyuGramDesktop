@@ -9,6 +9,7 @@
 #include "data/data_audio_msg_id.h"
 #include "ui/effects/animations.h"
 #include "ui/rp_widget.h"
+#include "styles/style_widgets.h"
 
 namespace Data {
 class DocumentMedia;
@@ -61,6 +62,15 @@ private:
 	void setupFullButtons();
 	void setupVolume();
 	void layoutFull();
+	void applyScale(float64 scale);
+	[[nodiscard]] int scaled(int value) const;
+	void paintFullBackground(QPainter &p, QRect rect) const;
+	void paintScaledIcon(
+		QPainter &p,
+		QRect rect,
+		const style::icon &icon,
+		float64 opacity) const;
+	void updateTitle();
 	void updateProgress();
 	void paintCard(QPainter &p);
 	void paintFull(QPainter &p, QRect clip);
@@ -85,6 +95,12 @@ private:
 	QString _title;
 	QString _performer;
 
+	style::FilledSlider _sliderSt;
+	style::font _titleFont;
+	style::font _nameFont;
+	style::font _timeFont;
+	float64 _scale = 1.;
+
 	Ui::FilledSlider *_slider = nullptr;
 	Ui::AbstractButton *_order = nullptr;
 	Ui::AbstractButton *_previous = nullptr;
@@ -105,6 +121,8 @@ private:
 
 	QPixmap _frame;
 	QPixmap _previousFrame;
+	QPixmap _strip;
+	QPixmap _previousStrip;
 	Ui::Animations::Simple _frameShown;
 	QRect _coverRect;
 	QRect _column;
