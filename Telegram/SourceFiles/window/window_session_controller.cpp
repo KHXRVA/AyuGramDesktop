@@ -153,7 +153,7 @@ namespace {
 
 constexpr auto kCustomThemesInMemory = 5;
 constexpr auto kMaxChatEntryHistorySize = 50;
-constexpr auto kBubbleToneRatio = 0.5;
+constexpr auto kBubbleToneRatio = 0.35;
 constexpr auto kBubbleToneSaturation = 0.5f;
 
 [[nodiscard]] std::optional<QColor> WallpaperAverage() {
