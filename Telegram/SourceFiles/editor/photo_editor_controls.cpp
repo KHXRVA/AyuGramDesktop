@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "editor/photo_editor_controls.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "editor/controllers/controllers.h"
 #include "editor/audio_track_timeline.h"
 #include "editor/editor_keys_legend.h"
@@ -292,7 +293,8 @@ public:
 		int height,
 		const style::color &bg,
 		const style::color &fg,
-		const style::RippleAnimation &st);
+		const style::RippleAnimation &st,
+		bool primary = false);
 
 protected:
 	QImage prepareRippleMask() const override;
@@ -302,6 +304,7 @@ private:
 	void init();
 
 	const style::color &_fg;
+	const bool _primary;
 	Ui::Text::String _text;
 	const int _width;
 	const QRect _rippleRect;
@@ -317,9 +320,11 @@ EdgeButton::EdgeButton(
 	int height,
 	const style::color &bg,
 	const style::color &fg,
-	const style::RippleAnimation &st)
+	const style::RippleAnimation &st,
+	bool primary)
 : Ui::RippleButton(parent, st)
 , _fg(fg)
+, _primary(primary && !AyuUiSettings::isClassicDesign())
 , _text(st::photoEditorButtonStyle, text)
 , _width(_text.maxWidth()
 	+ st::photoEditorTextButtonPadding.left()
@@ -338,18 +343,22 @@ EdgeButton::EdgeButton(
 
 void EdgeButton::init() {
 	const auto bg = rounded(_bg);
+	const auto fill = _primary ? rounded(st::windowBgActive->c) : QImage();
 
 	paintRequest(
 	) | rpl::on_next([=] {
 		auto p = QPainter(this);
 
+		if (_primary) {
+			p.drawImage(_rippleRect.topLeft(), fill);
+		}
 		if (isOver()) {
 			p.drawImage(_rippleRect.topLeft(), bg);
 		}
 
 		paintRipple(p, _rippleRect.x(), _rippleRect.y());
 
-		p.setPen(_fg);
+		p.setPen(_primary ? st::windowFgActive : _fg);
 		const auto textTop = _rippleRect.y()
 			+ (_rippleRect.height() - _text.minHeight()) / 2;
 		_text.draw(
@@ -711,7 +720,8 @@ PhotoEditorControls::PhotoEditorControls(
 	_buttonHeight,
 	st::photoEditorEdgeButtonBg,
 	st::mediaviewTextLinkFg,
-	st::photoEditorRotateButton.ripple))
+	st::photoEditorRotateButton.ripple,
+	true))
 , _paintCancel(base::make_unique_q<EdgeButton>(
 	_paintBottomButtons,
 	tr::lng_cancel(tr::now),
@@ -745,7 +755,8 @@ PhotoEditorControls::PhotoEditorControls(
 	_buttonHeight,
 	st::photoEditorEdgeButtonBg,
 	st::mediaviewTextLinkFg,
-	st::photoEditorRotateButton.ripple))
+	st::photoEditorRotateButton.ripple,
+	true))
 , _videoTimeline(base::make_unique_q<Ui::FadeWrap<VideoItemTimeline>>(
 	this,
 	object_ptr<VideoItemTimeline>(this)))

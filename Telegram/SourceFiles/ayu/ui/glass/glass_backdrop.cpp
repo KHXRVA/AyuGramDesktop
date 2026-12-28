@@ -6,7 +6,6 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/glass/glass_backdrop.h"
 
-#include "ui/effects/animation_value.h"
 #include "ui/ui_utility.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ayu_settings.h"
@@ -26,9 +25,7 @@ namespace {
 
 constexpr auto kDownscale = 8;
 constexpr auto kBlurPasses = 2;
-constexpr auto kEdgeOpacity = 0.14;
 constexpr auto kPanelMinOpacity = 80;
-constexpr auto kTitleShade = 0.4;
 
 std::vector<Backdrop*> Backdrops;
 
@@ -83,8 +80,7 @@ void Paint(
 		QRect rect,
 		float64 radius,
 		const QColor &color,
-		bool panel = false,
-		bool edged = true) {
+		bool panel = false) {
 	const auto brush = backdrop ? backdrop->brush(widget) : QBrush();
 	const auto glass = (brush.style() != Qt::NoBrush);
 	const auto tint = glass
@@ -105,22 +101,6 @@ void Paint(
 	}
 	p.setBrush(tint);
 	p.drawRoundedRect(rect, radius, radius);
-	if (!glass || panel || !edged) {
-		return;
-	}
-	auto edge = QLinearGradient(rect.topLeft(), rect.bottomLeft());
-	auto light = QColor(255, 255, 255);
-	light.setAlphaF(kEdgeOpacity);
-	edge.setColorAt(0., light);
-	light.setAlphaF(kEdgeOpacity / 4.);
-	edge.setColorAt(1., light);
-	p.setBrush(Qt::NoBrush);
-	p.setPen(QPen(QBrush(edge), 1.));
-	p.drawRoundedRect(
-		QRectF(rect).marginsRemoved({ 0.5, 0.5, 0.5, 0.5 }),
-		radius - 0.5,
-		radius - 0.5);
-	p.setPen(Qt::NoPen);
 }
 
 } // namespace
@@ -426,16 +406,6 @@ void FillWindow(
 	Paint(p, FindInWindow(widget), widget, rect, radius, color);
 }
 
-void FillCard(
-		QPainter &p,
-		not_null<QWidget*> widget,
-		QRect rect,
-		float64 radius,
-		const QColor &color) {
-	const auto backdrop = FindInWindow(widget);
-	Paint(p, backdrop, widget, rect, radius, color, false, false);
-}
-
 void Underlay(
 		not_null<QWidget*> widget,
 		const style::color &color,
@@ -501,9 +471,7 @@ QColor OuterColor() {
 	return QColor::fromHslF(std::max(h, 0.f), s, l);
 }
 
-void ReplaceBackground(
-		not_null<QWidget*> widget,
-		const style::color &color) {
+void ReplaceBackground(not_null<QWidget*> widget) {
 	base::install_event_filter(widget, [=](not_null<QEvent*> e) {
 		const auto backdrop = (e->type() == QEvent::Paint)
 			? FindInWindow(widget)
@@ -513,11 +481,6 @@ void ReplaceBackground(
 		}
 		auto p = QPainter(widget.get());
 		backdrop->paintAbove(p, widget);
-		const auto rect = widget->rect();
-		auto shade = QLinearGradient(rect.topLeft(), rect.bottomLeft());
-		shade.setColorAt(0., anim::with_alpha(color->c, kTitleShade));
-		shade.setColorAt(1., anim::with_alpha(color->c, 0.));
-		p.fillRect(rect, shade);
 		return base::EventFilterResult::Cancel;
 	});
 }

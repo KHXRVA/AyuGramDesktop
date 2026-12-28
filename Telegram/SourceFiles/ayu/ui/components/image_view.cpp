@@ -6,12 +6,14 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/components/image_view.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include <QtGui/QPainterPath>
 
 #include "ayu/features/message_shot/message_shot.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "styles/style_ayu_styles.h"
 #include "styles/style_chat.h"
+#include "ui/image/image_prepare.h"
 #include "ui/painter.h"
 
 ImageView::ImageView(QWidget *parent)
@@ -39,7 +41,9 @@ void ImageView::setImage(const QImage &image) {
 		}
 
 		const auto size = image.size() / style::DevicePixelRatio();
-		setMinimumSize(size.grownBy(st::imageViewInnerPadding));
+		setMinimumSize(AyuUiSettings::isClassicDesign()
+			? size.grownBy(st::imageViewInnerPadding)
+			: size);
 
 		if (this->animation.animating()) {
 			this->animation.stop();
@@ -106,15 +110,46 @@ QImage ImageView::getImage() const {
 }
 
 void ImageView::paintEvent(QPaintEvent *e) {
-	QPainter p(this);
+	if (AyuUiSettings::isClassicDesign()) {
+		auto p = QPainter(this);
+		paintBackground(p);
+		paintImage(p);
+		return;
+	}
+	if (image.isNull()) {
+		return;
+	}
+	const auto ratio = style::DevicePixelRatio();
+	const auto shown = image.size() / ratio;
+	const auto position = QPoint(
+		(width() - shown.width()) / 2,
+		(height() - shown.height()) / 2);
+	auto frame = QImage(
+		image.size(),
+		QImage::Format_ARGB32_Premultiplied);
+	frame.setDevicePixelRatio(ratio);
+	frame.fill(Qt::transparent);
+	{
+		auto p = QPainter(&frame);
+		p.translate(-position);
+		paintImage(p);
+	}
+	frame = Images::Round(
+		std::move(frame),
+		Images::CornersMask(st::webLookRadius));
+	QPainter(this).drawImage(position, frame);
+}
 
+void ImageView::paintBackground(QPainter &p) {
 	const auto brush = QBrush(AyuFeatures::MessageShot::makeDefaultBackgroundColor());
 
 	QPainterPath path;
 	path.addRoundedRect(rect(), st::roundRadiusLarge, st::roundRadiusLarge);
 
 	p.fillPath(path, brush);
+}
 
+void ImageView::paintImage(QPainter &p) {
 	if (!baseImage.isNull()) {
 		const auto realRect = rect().marginsRemoved(st::imageViewInnerPadding);
 

@@ -155,7 +155,7 @@ void FiltersMenu::setup() {
 		}
 		const auto margin = st::webLookMargin;
 		AyuGlass::FillAround(p, &_outer);
-		AyuGlass::FillCard(
+		AyuGlass::FillWindow(
 			p,
 			&_outer,
 			_outer.rect().marginsRemoved({ margin, margin, 0, margin }),

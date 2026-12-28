@@ -163,3 +163,4 @@ webLookPinnedSkip: 6px;
 webLookBarShadow: 0px;
 webLookKeyboardRadius: 18px;
 webLookKeyboardSkip: 6px;
+webLookShotPadding: 16px;

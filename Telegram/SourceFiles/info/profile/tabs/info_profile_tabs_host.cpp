@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/tabs/info_profile_tabs_host.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "base/call_delayed.h"
 #include "base/options.h"
@@ -751,7 +752,7 @@ void TabsHost::paintEvent(QPaintEvent *e) {
 	if (!_slideAnimation) {
 		return;
 	}
-	p.fillRect(_slideRect, st::windowBg);
+	AyuGlass::FillBase(p, this, _slideRect, st::windowBg->c);
 	_slideAnimation->paintFrame(
 		p,
 		_slideRect.x(),

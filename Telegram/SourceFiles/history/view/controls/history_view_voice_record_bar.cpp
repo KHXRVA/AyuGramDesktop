@@ -554,9 +554,10 @@ void FillWithMinithumbs(
 
 [[nodiscard]] QRect DrawLockCircle(
 		QPainter &p,
-		const QRect &widgetRect,
+		not_null<QWidget*> widget,
 		const style::RecordBarLock &st,
 		float64 progress) {
+	const auto widgetRect = widget->rect();
 	const auto &originTop = st.originTop;
 	const auto &originBottom = st.originBottom;
 	const auto &originBody = st.originBody;
@@ -583,11 +584,19 @@ void FillWithMinithumbs(
 		- style::margins(0, shadowTop.height(), 0, shadowBottom.height());
 
 	const auto w = full.width();
-	{
+	const auto glass = AyuGlass::Under(widget);
+	if (glass) {
+		AyuGlass::FillRounded(
+			p,
+			widget,
+			inner,
+			inner.width() / 2.,
+			st::historyComposeAreaBg->c);
+	} else {
 		shadowTop.paint(p, full.topLeft(), w);
 		originTop.paint(p, inner.topLeft(), w);
 	}
-	{
+	if (!glass) {
 		const auto shadowPos = QPoint(
 			full.x(),
 			contentShadow.y() + contentShadow.height());
@@ -597,7 +606,7 @@ void FillWithMinithumbs(
 		shadowBottom.paint(p, shadowPos, w);
 		originBottom.paint(p, originPos, w);
 	}
-	{
+	if (!glass) {
 		shadowBody.fill(p, contentShadow);
 		originBody.fill(p, content);
 	}
@@ -748,7 +757,7 @@ TTLButton::TTLButton(
 	) | rpl::on_next([=](const QRect &clip) {
 		auto p = QPainter(this);
 
-		const auto inner = DrawLockCircle(p, rect(), _st.lock, 1.);
+		const auto inner = DrawLockCircle(p, this, _st.lock, 1.);
 
 		Ui::RippleButton::paintRipple(p, _rippleRect.x(), _rippleRect.y());
 
@@ -2285,7 +2294,7 @@ void RecordLock::init() {
 void RecordLock::drawProgress(QPainter &p) {
 	const auto progress = _progress.current();
 
-	const auto inner = DrawLockCircle(p, rect(), _st, progress);
+	const auto inner = DrawLockCircle(p, this, _st, progress);
 
 	if (isLocked()) {
 		Ui::RippleButton::paintRipple(p, _rippleRect.x(), _rippleRect.y());

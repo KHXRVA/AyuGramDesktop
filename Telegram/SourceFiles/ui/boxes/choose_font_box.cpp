@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/boxes/choose_font_box.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "base/event_filter.h"
 #include "lang/lang_keys.h"
 #include "ui/boxes/confirm_box.h"
@@ -432,7 +433,9 @@ void Selector::paintEvent(QPaintEvent *e) {
 		const auto y = _rowsSkip + i * _rowHeight;
 		const auto bg = (i == active) ? st::windowBgOver : st::windowBg;
 		const auto rect = QRect(0, y, width(), _rowHeight);
-		p.fillRect(rect, bg);
+		if (i == active || !AyuGlass::Active(this)) {
+			p.fillRect(rect, bg);
+		}
 
 		if (row.ripple) {
 			row.ripple->paint(p, 0, y, width());

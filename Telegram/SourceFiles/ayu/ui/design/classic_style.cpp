@@ -195,6 +195,11 @@ void ApplyClassicStyle(int scale) {
 	Set(st::historyContactStatusBlock.radius, 0);
 	Set(st::historyComposeField.menu, st::defaultPopupMenu);
 	Set(st::historyRecordMainBlobMinRadius, px(23));
+	Set(st::historyRecordMainBlobMaxRadius, px(37));
+	Set(st::historyRecordMinorBlobMinRadius, px(40));
+	Set(st::historyRecordMinorBlobMaxRadius, px(47));
+	Set(st::historyRecordMajorBlobMinRadius, px(43));
+	Set(st::historyRecordMajorBlobMaxRadius, px(50));
 	Set(st::defaultRecordBarLive.menu.shadow, st::defaultBoxShadow);
 	Set(st::defaultRecordBarLive.menu.scrollPadding, style::margins(0, px(5), 0, px(5)));
 	Set(st::defaultRecordBarLive.menu.menu, st::menuWithIcons);
@@ -611,6 +616,7 @@ void ApplyClassicStyle(int scale) {
 	Set(st::mediaPlayerOrderMenuActive.itemToggle, st::defaultMenuToggle);
 	Set(st::mediaPlayerOrderMenuActive.itemToggleOver, st::defaultMenuToggleOver);
 	Set(st::mediaPlayerOrderMenuActive.separator, st::defaultMenuSeparator);
+	Set(st::mediaviewControllerRadius, px(9));
 	Set(st::mediaviewMenuSeparator.padding, style::margins(0, px(5), 0, px(5)));
 	Set(st::mediaviewMenu.itemPadding, style::margins(px(54), px(8), px(17), px(8)));
 	Set(st::mediaviewMenu.itemIconPosition, style::point(px(15), px(5)));
@@ -626,6 +632,10 @@ void ApplyClassicStyle(int scale) {
 	Set(st::mediaviewSponsorInfoMenu.menu, st::mediaviewMenu);
 	Set(st::mediaviewSponsorInfoMenu.radius, px(6));
 	Set(st::mediaviewDropdownMenu.menu, st::mediaviewMenu);
+	Set(st::mediaviewTextLeft, px(14));
+	Set(st::mediaviewIconOver, px(36));
+	Set(st::mediaviewCaptionPadding, style::margins(px(11), px(6), px(11), px(6)));
+	Set(st::mediaviewCaptionRadius, px(6));
 	Set(st::mediaviewSpeedMenuInner.itemIconPosition, style::point(px(15), px(5)));
 	Set(st::mediaviewSpeedMenuInner.itemToggle, st::defaultMenuToggle);
 	Set(st::mediaviewSpeedMenuInner.itemToggleOver, st::defaultMenuToggleOver);

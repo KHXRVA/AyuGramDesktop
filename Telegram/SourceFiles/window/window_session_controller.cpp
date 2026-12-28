@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_session_controller.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "api/api_cloud_password.h"
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
@@ -151,6 +152,22 @@ namespace {
 
 constexpr auto kCustomThemesInMemory = 5;
 constexpr auto kMaxChatEntryHistorySize = 50;
+constexpr auto kOutgoingHueShift = 0.14f;
+
+[[nodiscard]] std::vector<QColor> OutgoingGradient() {
+	auto h = 0.f;
+	auto s = 0.f;
+	auto l = 0.f;
+	st::msgOutBg->c.getHslF(&h, &s, &l);
+	if (h < 0.f) {
+		return {};
+	}
+	const auto shifted = std::fmod(h + kOutgoingHueShift, 1.f);
+	return {
+		QColor::fromHslF(shifted, s, l),
+		QColor::fromHslF(h, s, l),
+	};
+}
 
 base::options::toggle OptionExternalMediaViewer({
 	.id = kOptionExternalMediaViewer,
@@ -1846,6 +1863,9 @@ SessionController::SessionController(
 			if (!key.theme.id) {
 				value.theme.reset();
 			}
+		}
+		if (!AyuUiSettings::isClassicDesign()) {
+			pushDefaultChatBackground();
 		}
 	}, _lifetime);
 
@@ -4054,6 +4074,10 @@ void SessionController::pushDefaultChatBackground() {
 		if (variant) {
 			bubbles = Theme::PrepareBubblesData(cloud, *variant);
 		}
+	}
+	if (bubbles.colors.size() < 2 && !AyuUiSettings::isClassicDesign()) {
+		bubbles.colors = OutgoingGradient();
+		bubbles.dark = false;
 	}
 	if (bubbles.colors != _defaultChatThemeBubblesColors) {
 		_defaultChatThemeBubblesColors = bubbles.colors;

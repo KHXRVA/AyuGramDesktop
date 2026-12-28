@@ -8,6 +8,7 @@
 
 #include "qguiapplication.h"
 #include "ayu/ayu_settings.h"
+#include "ayu/ayu_ui_settings.h"
 #include "ayu/ui/boxes/message_shot_box.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "boxes/abstract_box.h"
@@ -36,6 +37,8 @@
 #include "ui/chat/chat_theme.h"
 #include "ui/effects/path_shift_gradient.h"
 #include "ui/layers/box_content.h"
+#include "base/call_delayed.h"
+#include "mainwidget.h"
 #include "window/section_widget.h"
 #include "window/themes/window_theme.h"
 
@@ -183,16 +186,20 @@ QImage addPadding(const QImage &original) {
 		return {};
 	}
 
+	const auto ratio = style::DevicePixelRatio();
+	const auto padding = AyuUiSettings::isClassicDesign()
+		? st::messageShotPadding
+		: st::webLookShotPadding;
 	QImage paddedImage(
-		original.width() + 2 * st::messageShotPadding * style::DevicePixelRatio(),
-		original.height() + 2 * st::messageShotPadding * style::DevicePixelRatio(),
+		original.width() + 2 * padding * ratio,
+		original.height() + 2 * padding * ratio,
 		QImage::Format_ARGB32_Premultiplied
 	);
-	paddedImage.setDevicePixelRatio(style::DevicePixelRatio());
+	paddedImage.setDevicePixelRatio(ratio);
 	paddedImage.fill(Qt::transparent);
 
 	QPainter painter(&paddedImage);
-	painter.drawImage(st::messageShotPadding, st::messageShotPadding, original);
+	painter.drawImage(padding, padding, original);
 	painter.end();
 
 	return paddedImage;
@@ -264,7 +271,7 @@ void BlurPaintedRegion(QPainter &p, const QRect &rect) {
 }
 
 int GradientPresetsCount() {
-	return 6;
+	return 7;
 }
 
 QLinearGradient GradientPreset(int index, const QRect &rect) {
@@ -309,9 +316,22 @@ constexpr auto kCardPadding = 10;
 constexpr auto kCardSpacing = 12;
 constexpr auto kOuterPadding = 32;
 constexpr auto kShadowRadius = 18;
-constexpr auto kCodeHeaderHeight = 38;
-constexpr auto kCodeDotRadius = 6;
-constexpr auto kCodeDotSpacing = 22;
+constexpr auto kShadowShift = 6;
+constexpr auto kShadowStepAlpha = 5;
+constexpr auto kCodeHeaderHeight = 34;
+constexpr auto kCodeDotRadius = 5;
+constexpr auto kCodeDotSpacing = 17;
+constexpr auto kCodeDotLeft = 18;
+constexpr auto kCodePadding = 14;
+constexpr auto kGlassBlurRadius = 24;
+constexpr auto kGlassOpacity = 0.72;
+constexpr auto kWallpaperMinScale = 0.4;
+constexpr auto kRefreshDelays = { crl::time(500), crl::time(1500) };
+
+struct Wallpaper {
+	Ui::ChatTheme *theme = nullptr;
+	QSize size;
+};
 
 struct RenderedPart {
 	QImage image;
@@ -343,38 +363,35 @@ struct RenderedPart {
 		: st::boxBg->c;
 }
 
-[[nodiscard]] QImage MakeShadow(QSize size, int radius, int ratio) {
-	const auto grow = kShadowRadius * 2;
-	auto shadow = QImage(
-		(size.width() + grow) * ratio,
-		(size.height() + grow) * ratio,
-		QImage::Format_ARGB32_Premultiplied);
-	shadow.setDevicePixelRatio(ratio);
-	shadow.fill(Qt::transparent);
-	{
-		auto q = QPainter(&shadow);
-		auto hq = PainterHighQualityEnabler(q);
-		q.setPen(Qt::NoPen);
-		q.setBrush(QColor(0, 0, 0, 110));
-		q.drawRoundedRect(
-			QRect(kShadowRadius, kShadowRadius + 4, size.width(), size.height()),
-			radius,
-			radius);
+void PaintShadow(QPainter &p, const QRect &rect, int radius) {
+	auto hq = PainterHighQualityEnabler(p);
+	p.setPen(Qt::NoPen);
+	p.setBrush(QColor(0, 0, 0, kShadowStepAlpha));
+	for (auto i = kShadowRadius; i > 0; --i) {
+		p.drawRoundedRect(
+			rect.translated(0, kShadowShift).marginsAdded({ i, i, i, i }),
+			radius + i,
+			radius + i);
 	}
-	return BlurImage(std::move(shadow), kShadowRadius * ratio / 2);
 }
 
 void PaintCard(
 		QPainter &p,
 		const QRect &rect,
 		int radius,
-		const QColor &color) {
-	const auto ratio = style::DevicePixelRatio();
-	const auto shadow = MakeShadow(rect.size(), radius, ratio);
-	p.drawImage(rect.topLeft() - QPoint(kShadowRadius, kShadowRadius), shadow);
+		const QImage &blurred) {
+	PaintShadow(p, rect, radius);
 	auto hq = PainterHighQualityEnabler(p);
+	auto brush = QBrush(blurred);
+	brush.setTransform(QTransform::fromScale(
+		1. / style::DevicePixelRatio(),
+		1. / style::DevicePixelRatio()));
+	auto tint = CardColor();
+	tint.setAlphaF(kGlassOpacity);
 	p.setPen(Qt::NoPen);
-	p.setBrush(color);
+	p.setBrush(brush);
+	p.drawRoundedRect(rect, radius, radius);
+	p.setBrush(tint);
 	p.drawRoundedRect(rect, radius, radius);
 }
 
@@ -382,28 +399,61 @@ void PaintBackground(
 		QPainter &p,
 		const QRect &rect,
 		int gradientPreset,
-		Ui::ChatTheme *wallpaper = nullptr) {
-	if (gradientPreset > 0) {
+		const Wallpaper &wallpaper) {
+	if (gradientPreset > 0
+		|| !wallpaper.theme
+		|| wallpaper.size.isEmpty()) {
 		p.fillRect(rect, GradientPreset(gradientPreset, rect));
-	} else if (wallpaper) {
-		p.fillRect(rect, makeDefaultBackgroundColor());
-		p.save();
-		p.translate(rect.topLeft());
-		Window::SectionWidget::PaintBackground(
-			p,
-			wallpaper,
-			rect.size(),
-			QRect(QPoint(), rect.size()),
-			true);
-		p.restore();
-	} else {
-		p.fillRect(rect, makeDefaultBackgroundColor());
+		return;
 	}
+	const auto full = wallpaper.size;
+	const auto scale = std::max({
+		rect.width() / float64(full.width()),
+		rect.height() / float64(full.height()),
+		kWallpaperMinScale,
+	});
+	p.fillRect(rect, makeDefaultBackgroundColor());
+	p.save();
+	p.setClipRect(rect);
+	p.setRenderHint(QPainter::SmoothPixmapTransform);
+	p.translate(QRectF(rect).center());
+	p.scale(scale, scale);
+	p.translate(-full.width() / 2., -full.height() / 2.);
+	Window::SectionWidget::PaintBackground(
+		p,
+		wallpaper.theme,
+		full,
+		QRect(QPoint(), full),
+		true);
+	p.restore();
+}
+
+[[nodiscard]] QImage MakeCanvas(
+		QSize size,
+		int gradientPreset,
+		const Wallpaper &wallpaper) {
+	const auto ratio = style::DevicePixelRatio();
+	auto result = QImage(
+		size * ratio,
+		QImage::Format_ARGB32_Premultiplied);
+	result.setDevicePixelRatio(ratio);
+	result.fill(Qt::transparent);
+	auto p = QPainter(&result);
+	PaintBackground(p, QRect(QPoint(), size), gradientPreset, wallpaper);
+	return result;
+}
+
+[[nodiscard]] QImage MakeBlurred(const QImage &canvas) {
+	auto result = BlurImage(
+		canvas.copy(),
+		kGlassBlurRadius * style::DevicePixelRatio());
+	result.setDevicePixelRatio(1.);
+	return result;
 }
 
 [[nodiscard]] QImage ComposeClassic(
 		const std::vector<RenderedPart> &parts,
-		Ui::ChatTheme *wallpaper,
+		const Wallpaper &wallpaper,
 		int gradientPreset) {
 	const auto ratio = style::DevicePixelRatio();
 	auto width = 0;
@@ -427,24 +477,17 @@ void PaintBackground(
 		}
 	}
 	auto result = addPadding(stacked);
-	auto withBackground = QImage(result.size(), QImage::Format_ARGB32_Premultiplied);
-	withBackground.setDevicePixelRatio(ratio);
-	withBackground.fill(Qt::transparent);
-	{
-		auto q = QPainter(&withBackground);
-		PaintBackground(
-			q,
-			QRect(QPoint(), result.size() / ratio),
-			gradientPreset,
-			wallpaper);
-		q.drawImage(0, 0, result);
-	}
+	auto withBackground = MakeCanvas(
+		result.size() / ratio,
+		gradientPreset,
+		wallpaper);
+	QPainter(&withBackground).drawImage(0, 0, result);
 	return withBackground;
 }
 
 [[nodiscard]] QImage ComposeCards(
 		const std::vector<RenderedPart> &parts,
-		Ui::ChatTheme *wallpaper,
+		const Wallpaper &wallpaper,
 		int gradientPreset) {
 	const auto ratio = style::DevicePixelRatio();
 	struct Card {
@@ -471,15 +514,12 @@ void PaintBackground(
 	contentHeight += kCardSpacing * std::max(int(cards.size()) - 1, 0);
 	const auto totalWidth = contentWidth + kOuterPadding * 2;
 	const auto totalHeight = contentHeight + kOuterPadding * 2;
-	auto result = QImage(totalWidth * ratio, totalHeight * ratio, QImage::Format_ARGB32_Premultiplied);
-	result.setDevicePixelRatio(ratio);
-	result.fill(Qt::transparent);
-	auto q = QPainter(&result);
-	PaintBackground(
-		q,
-		QRect(0, 0, totalWidth, totalHeight),
+	auto result = MakeCanvas(
+		{ totalWidth, totalHeight },
 		gradientPreset,
 		wallpaper);
+	const auto blurred = MakeBlurred(result);
+	auto q = QPainter(&result);
 	auto y = kOuterPadding;
 	for (const auto &card : cards) {
 		const auto rect = QRect(
@@ -487,7 +527,7 @@ void PaintBackground(
 			y,
 			contentWidth,
 			card.height + kCardPadding * 2);
-		PaintCard(q, rect, kCardRadius, CardColor());
+		PaintCard(q, rect, kCardRadius, blurred);
 		auto partY = rect.y() + kCardPadding;
 		for (const auto part : card.parts) {
 			q.drawImage(rect.x() + kCardPadding, partY, part->image);
@@ -500,6 +540,7 @@ void PaintBackground(
 
 [[nodiscard]] QImage ComposeCodeWindow(
 		const std::vector<RenderedPart> &parts,
+		const Wallpaper &wallpaper,
 		int gradientPreset) {
 	const auto ratio = style::DevicePixelRatio();
 	auto width = 0;
@@ -508,38 +549,33 @@ void PaintBackground(
 		width = std::max(width, int(part.image.width() / ratio));
 		height += part.image.height() / ratio;
 	}
-	const auto cardWidth = std::max(width, kCodeDotSpacing * 4) + kCardPadding * 2;
-	const auto cardHeight = height + kCardPadding * 2 + kCodeHeaderHeight;
+	const auto cardWidth = std::max(width, kCodeDotSpacing * 4) + kCodePadding * 2;
+	const auto cardHeight = height + kCodePadding + kCodeHeaderHeight;
 	const auto totalWidth = cardWidth + kOuterPadding * 2;
 	const auto totalHeight = cardHeight + kOuterPadding * 2;
-	auto result = QImage(totalWidth * ratio, totalHeight * ratio, QImage::Format_ARGB32_Premultiplied);
-	result.setDevicePixelRatio(ratio);
-	result.fill(Qt::transparent);
+	auto result = MakeCanvas(
+		{ totalWidth, totalHeight },
+		gradientPreset,
+		wallpaper);
+	const auto blurred = MakeBlurred(result);
 	auto q = QPainter(&result);
-	PaintBackground(
-		q,
-		QRect(0, 0, totalWidth, totalHeight),
-		gradientPreset ? gradientPreset : 1);
 	const auto card = QRect(kOuterPadding, kOuterPadding, cardWidth, cardHeight);
-	PaintCard(q, card, kCardRadius, CardColor());
+	PaintCard(q, card, kCardRadius, blurred);
 	{
 		auto hq = PainterHighQualityEnabler(q);
 		q.setPen(Qt::NoPen);
 		const auto colors = { QColor(0xFF, 0x5F, 0x56), QColor(0xFF, 0xBD, 0x2E), QColor(0x27, 0xC9, 0x3F) };
-		auto x = card.x() + kCardPadding + kCodeDotRadius + 4;
+		auto x = card.x() + kCodeDotLeft;
 		const auto cy = card.y() + kCodeHeaderHeight / 2;
 		for (const auto &color : colors) {
 			q.setBrush(color);
 			q.drawEllipse(QPoint(x, cy), kCodeDotRadius, kCodeDotRadius);
 			x += kCodeDotSpacing;
 		}
-		auto line = CardColor();
-		line = Window::Theme::IsNightMode() ? line.lighter(140) : line.darker(112);
-		q.fillRect(card.x(), card.y() + kCodeHeaderHeight - 1, card.width(), 1, line);
 	}
-	auto y = card.y() + kCodeHeaderHeight + kCardPadding;
+	auto y = card.y() + kCodeHeaderHeight;
 	for (const auto &part : parts) {
-		q.drawImage(card.x() + kCardPadding, y, part.image);
+		q.drawImage(card.x() + kCodePadding, y, part.image);
 		y += part.image.height() / ratio;
 	}
 	return result;
@@ -730,9 +766,24 @@ void Make(not_null<QWidget*> box, const ShotConfig &config, const Fn<void(QImage
 	}
 
 	const auto &shotSettings = AyuSettings::getInstance().messageShotSettings();
-	const auto showBackground = shotSettings.showBackground();
 	const auto shotStyle = shotSettings.shotStyle();
 	const auto gradientPreset = shotSettings.gradientPreset();
+	auto ids = std::vector<FullMsgId>();
+	for (const auto &message : messages) {
+		ids.push_back(message->fullId());
+	}
+	const auto refresh = [=](const auto &render) {
+		for (const auto delay : kRefreshDelays) {
+			base::call_delayed(delay, box.get(), [=] {
+				const auto missing = [&](FullMsgId id) {
+					return !controller->session().data().message(id);
+				};
+				if (!ranges::any_of(ids, missing)) {
+					render(true);
+				}
+			});
+		}
+	};
 	auto render = [=, messages = std::move(messages), delegate = std::move(delegate)](bool final)
 	{
 		takingShot = true;
@@ -837,13 +888,14 @@ void Make(not_null<QWidget*> box, const ShotConfig &config, const Fn<void(QImage
 			});
 		}
 
-		const auto wallpaper = showBackground
-			? controller->currentChatTheme().get()
-			: nullptr;
+		const auto wallpaper = Wallpaper{
+			.theme = controller->currentChatTheme().get(),
+			.size = controller->content()->size(),
+		};
 		auto result = (shotStyle == 1)
 			? ComposeCards(parts, wallpaper, gradientPreset)
 			: (shotStyle == 2)
-			? ComposeCodeWindow(parts, gradientPreset)
+			? ComposeCodeWindow(parts, wallpaper, gradientPreset)
 			: ComposeClassic(parts, wallpaper, gradientPreset);
 		callback(result, final);
 	};
@@ -878,10 +930,12 @@ void Make(not_null<QWidget*> box, const ShotConfig &config, const Fn<void(QImage
 			{
 				lifetime->destroy();
 				render(true);
+				refresh(render);
 			});
 		});
 	} else {
 		render(true);
+		refresh(render);
 	}
 }
 

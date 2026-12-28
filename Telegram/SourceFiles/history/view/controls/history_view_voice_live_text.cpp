@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_voice_live_text.h"
 
+#include "base/event_filter.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_compose_with_ai.h"
@@ -293,10 +294,36 @@ VoiceLiveText::VoiceLiveText(
 		button->paintOn([=](QPainter &p) {
 			auto hq = PainterHighQualityEnabler(p);
 			p.setPen(Qt::NoPen);
-			p.setBrush(_st.bg);
-			p.drawEllipse(button->rect());
+			AyuGlass::FillRounded(
+				p,
+				button,
+				button->rect(),
+				button->height() / 2.,
+				_st.bg->c);
 		});
 	};
+	const auto pill = [=](not_null<Ui::RpWidget*> button, QMargins extend) {
+		if (AyuUiSettings::isClassicDesign()) {
+			return;
+		}
+		const auto raw = button.get();
+		base::install_event_filter(raw, [=](not_null<QEvent*> e) {
+			if (e->type() == QEvent::Paint) {
+				auto p = QPainter(raw);
+				AyuGlass::FillRounded(
+					p,
+					raw,
+					raw->rect().marginsAdded(extend),
+					raw->height() / 2.,
+					_st.bg->c);
+			}
+			return base::EventFilterResult::Continue;
+		});
+	};
+	pill(_language->entity(), {});
+	pill(_send->entity(), {});
+	pill(_enhance->entity(), { 0, 0, _enhance->entity()->height(), 0 });
+	pill(_styles->entity(), { _styles->entity()->height(), 0, 0, 0 });
 	const auto gear = _settings->entity();
 	circle(gear);
 	gear->setAccessibleName(tr::lng_settings_transcription(tr::now));
@@ -829,6 +856,7 @@ void VoiceLiveText::updateGlow(float64 level) {
 	if (_paused
 		|| isHidden()
 		|| anim::Disabled()
+		|| !AyuUiSettings::isClassicDesign()
 		|| std::abs(glow - _glow) < kGlowStep) {
 		return;
 	}
@@ -1373,7 +1401,8 @@ void VoiceLiveText::paintEvent(QPaintEvent *e) {
 		p.translate(-origin);
 	}
 	AyuGlass::FillRounded(p, this, field, radius, _st.bg->c);
-	const auto glow = anim::Disabled()
+	const auto glow = (anim::Disabled()
+		|| !AyuUiSettings::isClassicDesign())
 		? 0.
 		: (_glow * _glowAnimation.value(_paused ? 0. : 1.));
 	if (glow > 0.) {

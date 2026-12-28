@@ -763,7 +763,7 @@ QColor OverlayWidget::RendererRhi::rhiClearColor() {
 	} else if (_owner->_fullScreenVideo) {
 		return st::mediaviewVideoBg->c;
 	} else {
-		return st::mediaviewBg->c;
+		return OverlayBackgroundColor();
 	}
 }
 
@@ -773,7 +773,7 @@ std::optional<QColor> OverlayWidget::RendererRhi::clearColor() {
 	} else if (_owner->_fullScreenVideo) {
 		return st::mediaviewVideoBg->c;
 	} else {
-		return st::mediaviewBg->c;
+		return OverlayBackgroundColor();
 	}
 }
 
@@ -1110,10 +1110,9 @@ void OverlayWidget::RendererRhi::paintBackground() {
 	if (!_initialized) {
 		return;
 	}
-	const auto &bg = _owner->_fullScreenVideo
-		? st::mediaviewVideoBg
-		: st::mediaviewBg;
-	const auto c = bg->c;
+	const auto c = _owner->_fullScreenVideo
+		? st::mediaviewVideoBg->c
+		: OverlayBackgroundColor();
 	const auto vw = float(_viewport.width() * _factor);
 	const auto vh = float(_viewport.height() * _factor);
 

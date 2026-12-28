@@ -334,9 +334,10 @@ void MessageShotBox::setupContent() {
 			tr::ayu_MessageShotGradientMint(tr::now),
 			tr::ayu_MessageShotGradientNight(tr::now),
 			tr::ayu_MessageShotGradientPeach(tr::now),
+			tr::ayu_MessageShotGradientPlain(tr::now),
 		};
 		const auto gradientLabel = content->lifetime().make_state<rpl::variable<QString>>(
-			gradientOptions[std::clamp(shotSettings.gradientPreset(), 0, 6)]);
+			gradientOptions[std::clamp(shotSettings.gradientPreset(), 0, 7)]);
 		AddButtonWithLabel(
 			content,
 			tr::ayu_MessageShotGradient(),
@@ -348,7 +349,7 @@ void MessageShotBox::setupContent() {
 					.title = tr::ayu_MessageShotGradient(),
 					.options = gradientOptions,
 					.initialSelection = std::clamp(
-						AyuSettings::getInstance().messageShotSettings().gradientPreset(), 0, 6),
+						AyuSettings::getInstance().messageShotSettings().gradientPreset(), 0, 7),
 					.callback = [=](int index) {
 						AyuSettings::getInstance().messageShotSettings().setGradientPreset(index);
 						gradientLabel->force_assign(gradientOptions[index]);
@@ -420,20 +421,6 @@ void MessageShotBox::setupContent() {
 			updatePreview();
 		}, content->lifetime());
 	}
-
-	AddButtonWithIcon(
-		content,
-		tr::ayu_MessageShotShowBackground(),
-		st::settingsButtonNoIcon
-	)->toggleOn(rpl::single(shotSettings.showBackground())
-	)->toggledValue(
-	) | rpl::skip(1) | on_next(
-		[=](bool enabled)
-		{
-			AyuSettings::getInstance().messageShotSettings().setShowBackground(enabled);
-			updatePreview();
-		},
-		content->lifetime());
 
 	auto latestToggle = AddButtonWithIcon(
 		content,

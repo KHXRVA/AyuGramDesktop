@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/peer_list_box.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_ui_settings.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "base/unixtime.h"
@@ -358,6 +359,12 @@ void PeerListBox::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
 	const auto &bg = _controller->computeListSt().bg;
+	if (TransparentRows(bg)) {
+		for (const auto &rect : e->region()) {
+			AyuGlass::FillBase(p, this, rect, bg->c);
+		}
+		return;
+	}
 	const auto fill = QRect(
 		0,
 		_addedTopScrollSkip,

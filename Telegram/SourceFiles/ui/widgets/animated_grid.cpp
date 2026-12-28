@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/widgets/animated_grid.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/painter.h"
 #include "ui/qt_object_factory.h"
@@ -103,7 +104,11 @@ AnimatedGrid::AnimatedGrid(
 	paintOn([=](QPainter &p) {
 		p.save();
 		p.setOpacity(_progress);
-		p.fillRect(rect().adjusted(0, _headerHeight, 0, 0), st::boxBg);
+		AyuGlass::FillBase(
+			p,
+			this,
+			rect().adjusted(0, _headerHeight, 0, 0),
+			st::boxBg->c);
 		if (_headerHeight) {
 			const auto elapsed = motionProgress() * kDuration / 1000.;
 			const auto fade = FadeProgress(
@@ -112,7 +117,11 @@ AnimatedGrid::AnimatedGrid(
 				_returnFrom > 0.);
 			const auto visible = _returnFrom ? fade : 1. - fade;
 			p.setOpacity(1. - visible * (1. - _progress));
-			p.fillRect(0, 0, width(), _headerHeight, st::boxBg);
+			AyuGlass::FillBase(
+				p,
+				this,
+				QRect(0, 0, width(), _headerHeight),
+				st::boxBg->c);
 		}
 		p.restore();
 	});

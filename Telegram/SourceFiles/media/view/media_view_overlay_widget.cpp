@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/view/media_view_overlay_widget.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "api/api_attached_stickers.h"
 #include "api/api_peer_photo.h"
 #include "api/api_polls.h"
@@ -119,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat_style.h"
 #include "styles/style_dialogs.h"
 #include "styles/style_media_view.h"
+#include "styles/style_ayu_styles.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_ttl_media.h"
 
@@ -1817,10 +1819,13 @@ void OverlayWidget::updateControls() {
 		&& (_photo || (_document && _document->isImage()));
 	_recognizeVisible = _recognitionResult.success
 		&& !_recognitionResult.items.empty();
+	const auto navSkip = (story || AyuUiSettings::isClassicDesign())
+		? 0
+		: st::webLookPill;
 	const auto navRect = [&](int i) {
 		return QRect(
-			width() - st::mediaviewIconSize.width() * i,
-			height() - st::mediaviewIconSize.height(),
+			width() - navSkip - st::mediaviewIconSize.width() * i,
+			height() - navSkip - st::mediaviewIconSize.height(),
 			st::mediaviewIconSize.width(),
 			st::mediaviewIconSize.height());
 	};
@@ -7618,13 +7623,16 @@ void OverlayWidget::paintControls(
 			st::mediaviewRecognize },
 	};
 
+	const auto rest = (_stories || AyuUiSettings::isClassicDesign())
+		? 0.
+		: kRestControlOpacity;
 	renderer->paintControlsStart();
 	for (const auto &control : controls) {
 		if (!control.visible) {
 			continue;
 		}
 		const auto progress = overLevel(control.state);
-		const auto bg = progress;
+		const auto bg = rest + (1. - rest) * progress;
 		const auto icon = controlOpacity(progress, control.nonbright);
 		renderer->paintControl(
 			control.state,

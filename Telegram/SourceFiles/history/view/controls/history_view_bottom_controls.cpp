@@ -358,7 +358,10 @@ void BottomControls::setupOverlayIconButton(
 		not_null<Ui::IconButton*> button,
 		bool alignRight,
 		Fn<void()> refresh) {
-	widthValue() | rpl::on_next([=](int width) {
+	rpl::merge(
+		_muteUnmute->widthValue(),
+		_joinChannel->widthValue()
+	) | rpl::on_next([=](int width) {
 		if (alignRight) {
 			button->moveToRight(0, 0, width);
 		} else {

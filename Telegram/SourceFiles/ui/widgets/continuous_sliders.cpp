@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/widgets/continuous_sliders.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "base/platform/base_platform_info.h"
 #include "base/timer.h"
 #include "base/weak_qptr.h"
@@ -239,6 +240,41 @@ void FilledSlider::paintEvent(QPaintEvent *e) {
 	const auto masterOpacity = fadeOpacity();
 	const auto disabled = isDisabled();
 	const auto over = getCurrentOverFactor();
+	if (!AyuUiSettings::isClassicDesign()) {
+		const auto seek = getSeekRect();
+		const auto left = float64(seek.x());
+		const auto full = float64(seek.width());
+		const auto thickness = _st.lineWidth * (0.5 + 0.25 * over);
+		const auto top = (height() - thickness) / 2.;
+		const auto radius = thickness / 2.;
+		const auto played = full * getCurrentValue();
+		const auto line = [&](float64 width, const style::color &color) {
+			p.setBrush(color);
+			p.drawRoundedRect(
+				QRectF(left, top, width, thickness),
+				radius,
+				radius);
+		};
+		p.setOpacity(masterOpacity * (0.5 + 0.5 * over));
+		line(full, _st.inactiveFg);
+		p.setOpacity(masterOpacity);
+		const auto &active = disabled ? _st.disabledFg : _st.activeFg;
+		if (played > 0.) {
+			line(std::max(played, thickness), active);
+		}
+		if (over > 0.) {
+			const auto dot = height() / 2. * over;
+			const auto edge = std::min(height() / 2., full / 2.);
+			p.setBrush(active);
+			p.drawEllipse(
+				QPointF(
+					left + std::clamp(played, edge, full - edge),
+					height() / 2.),
+				dot,
+				dot);
+		}
+		return;
+	}
 	const auto lineWidth = _st.lineWidth + ((_st.fullWidth - _st.lineWidth) * over);
 	const auto lineWidthRounded = std::floor(lineWidth);
 	const auto lineWidthPartial = lineWidth - lineWidthRounded;

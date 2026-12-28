@@ -24,6 +24,8 @@ inline constexpr auto kNormalIconOpacity = 0.9;
 inline constexpr auto kOverBackgroundOpacity = 0.2775;
 inline constexpr auto kStoriesNavOpacity = 0.3;
 inline constexpr auto kStoriesNavOverOpacity = 0.7;
+inline constexpr auto kRestControlOpacity = 0.5;
+[[nodiscard]] QColor OverlayBackgroundColor();
 [[nodiscard]] QColor OverBackgroundColor();
 
 } // namespace Media::View

@@ -89,12 +89,6 @@ void FillWindow(
 	QRect rect,
 	float64 radius,
 	const QColor &color);
-void FillCard(
-	QPainter &p,
-	not_null<QWidget*> widget,
-	QRect rect,
-	float64 radius,
-	const QColor &color);
 void Underlay(
 	not_null<QWidget*> widget,
 	const style::color &color,
@@ -113,8 +107,6 @@ void FillBase(
 	const QColor &color);
 void FillAround(QPainter &p, not_null<QWidget*> widget);
 [[nodiscard]] QColor OuterColor();
-void ReplaceBackground(
-	not_null<QWidget*> widget,
-	const style::color &color);
+void ReplaceBackground(not_null<QWidget*> widget);
 
 } // namespace AyuGlass

@@ -24,6 +24,9 @@ protected:
 	void computeDiffImages(const QImage &prev, const QImage &curr);
 
 private:
+	void paintBackground(QPainter &p);
+	void paintImage(QPainter &p);
+
 	QImage image;
 	QImage prevImage;
 	QImage baseImage;

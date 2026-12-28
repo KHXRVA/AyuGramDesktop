@@ -599,7 +599,7 @@ void MainWindow::init() {
 
 	setTitleStyle(st::glassWindowTitle);
 	if (const auto title = titleWidget()) {
-		AyuGlass::ReplaceBackground(title, st::titleBgActive);
+		AyuGlass::ReplaceBackground(title);
 	}
 
 	updatePalette();

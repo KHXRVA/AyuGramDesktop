@@ -932,6 +932,7 @@ void TabbedSelector::paintEvent(QPaintEvent *e) {
 			_slideAnimation.reset();
 			InvokeQueued(this, [=] {
 				if (!_slideAnimation) {
+					update();
 					afterShown();
 					_slideFinished.fire({});
 				}

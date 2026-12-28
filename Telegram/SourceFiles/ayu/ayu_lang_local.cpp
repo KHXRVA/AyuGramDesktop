@@ -112,6 +112,7 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_MessageShotGradientMint", "Мята" },
 	{ "ayu_MessageShotGradientNight", "Ночь" },
 	{ "ayu_MessageShotGradientPeach", "Персик" },
+	{ "ayu_MessageShotGradientPlain", "Однотонный" },
 	{ "ayu_DeletedJumpToDate", "Перейти к дате" },
 	{ "ayu_RemoveMyReactions", "Снять мои реакции" },
 	{ "ayu_RemoveMyReactionsText", "Убрать все ваши реакции в этом чате? Сообщения просматриваются по одному, это может занять время." },

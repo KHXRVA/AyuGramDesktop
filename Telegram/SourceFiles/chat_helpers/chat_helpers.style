@@ -1525,11 +1525,11 @@ historyRecordCancelActive: historySendIconFg;
 historyRecordDurationFg: historyComposeAreaFg;
 
 historyRecordMainBlobMinRadius: 20px;
-historyRecordMainBlobMaxRadius: 37px;
-historyRecordMinorBlobMinRadius: 40px;
-historyRecordMinorBlobMaxRadius: 47px;
-historyRecordMajorBlobMinRadius: 43px;
-historyRecordMajorBlobMaxRadius: 50px;
+historyRecordMainBlobMaxRadius: 27px;
+historyRecordMinorBlobMinRadius: 24px;
+historyRecordMinorBlobMaxRadius: 29px;
+historyRecordMajorBlobMinRadius: 25px;
+historyRecordMajorBlobMaxRadius: 30px;
 
 historyRecordLockTopShadow: icon {{ "voice_lock/record_lock_top_shadow", historyToDownShadow }};
 historyRecordLockTop: icon {{ "voice_lock/record_lock_top", historyToDownBg }};
@@ -1822,6 +1822,18 @@ defaultComposeControls: ComposeControls {
 }
 webLookRecordBarLive: RecordBarLive(defaultRecordBarLive) {
 	radius: 23px;
+	language: RoundButton(historyRecordLiveLanguage) {
+		textBg: transparent;
+	}
+	send: RoundButton(historyRecordLiveSend) {
+		textBg: transparent;
+	}
+	enhance: RoundButton(historyRecordLiveEnhance) {
+		textBg: transparent;
+	}
+	styles: RoundButton(historyRecordLiveStyles) {
+		textBg: transparent;
+	}
 }
 webLookRecordBar: RecordBar(defaultRecordBar) {
 	radius: 24px;

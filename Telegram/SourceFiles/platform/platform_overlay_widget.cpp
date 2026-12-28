@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "platform/platform_overlay_widget.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "ui/effects/animations.h"
 #include "ui/platform/ui_platform_window_title.h"
 #include "ui/widgets/rp_window.h"
@@ -14,9 +15,31 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_media_view.h"
 
 namespace Media::View {
+namespace {
+
+constexpr auto kBackgroundMaxSaturation = 0.3f;
+constexpr auto kBackgroundLightness = 0.055f;
+constexpr auto kBackgroundOpacity = 0.93f;
+
+} // namespace
+
+QColor OverlayBackgroundColor() {
+	if (AyuUiSettings::isClassicDesign()) {
+		return st::mediaviewBg->c;
+	}
+	auto h = 0.f;
+	auto s = 0.f;
+	auto l = 0.f;
+	st::windowBg->c.getHslF(&h, &s, &l);
+	return QColor::fromHslF(
+		std::max(h, 0.f),
+		std::min(s, kBackgroundMaxSaturation),
+		kBackgroundLightness,
+		kBackgroundOpacity);
+}
 
 QColor OverBackgroundColor() {
-	auto c1 = st::mediaviewBg->c;
+	auto c1 = OverlayBackgroundColor();
 	auto c2 = QColor(255, 255, 255);
 	const auto mix = [&](int a, int b) {
 		constexpr auto k1 = 0.15 * 0.85 / (1. - 0.85 * 0.85);

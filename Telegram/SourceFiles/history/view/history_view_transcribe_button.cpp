@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_transcribe_button.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "api/api_transcribes.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
@@ -282,7 +283,9 @@ void TranscribeButton::paint(
 		? kOutNonChosenOpacity
 		: kInNonChosenOpacity));
 	p.setBrush(bg);
-	const auto radius = st::historyTranscribeRadius;
+	const auto radius = AyuUiSettings::isClassicDesign()
+		? st::historyTranscribeRadius
+		: (size().height() / 2);
 	const auto state = _animation
 		? _animation->computeState()
 		: Ui::RadialState();

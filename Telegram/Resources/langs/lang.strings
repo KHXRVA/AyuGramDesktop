@@ -10256,6 +10256,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_MessageShotGradientMint" = "Mint";
 "ayu_MessageShotGradientNight" = "Night";
 "ayu_MessageShotGradientPeach" = "Peach";
+"ayu_MessageShotGradientPlain" = "Plain";
 "ayu_DeletedJumpToDate" = "Jump to date";
 "ayu_RemoveMyReactions" = "Remove my reactions";
 "ayu_RemoveMyReactionsText" = "Remove all your reactions in this chat? Messages are scanned one by one, this may take a while.";

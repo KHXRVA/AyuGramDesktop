@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/message_bubble.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "ui/chat/chat_style.h"
 #include "ui/chat/torn_edge.h"
 #include "ui/image/image_prepare.h"
@@ -24,6 +25,8 @@ namespace {
 
 using Corner = BubbleCornerRounding;
 
+constexpr auto kIncomingOpacity = 0.85;
+
 [[nodiscard]] bool UsePatternBubble(const SimpleBubble &args) {
 	return !args.selected
 		&& args.outbg
@@ -36,6 +39,14 @@ using Corner = BubbleCornerRounding;
 		const SimpleBubble &args,
 		float64 wasOpacity) {
 	return args.st->msgOutBg()->c.alphaF() * wasOpacity;
+}
+
+[[nodiscard]] float64 SolidBubbleOpacity(const SimpleBubble &args) {
+	return (args.outbg
+		|| args.selected
+		|| AyuUiSettings::isClassicDesign())
+		? 1.
+		: kIncomingOpacity;
 }
 
 void PaintBubblePiece(
@@ -291,6 +302,8 @@ void PaintSolidBubble(QPainter &p, const SimpleBubble &args) {
 		? QPoint(0, tail.height())
 		: QPoint(tail.width(), tail.height());
 
+	const auto wasOpacity = p.opacity();
+	p.setOpacity(wasOpacity * SolidBubbleOpacity(args));
 	PaintBubbleGeneric(args, [&](const QRect &rect) {
 		p.fillRect(rect, bg);
 	}, [&](const QRect &rect) {
@@ -304,6 +317,7 @@ void PaintSolidBubble(QPainter &p, const SimpleBubble &args) {
 		tail.paint(p, bottomPosition - tailShift, args.outerWidth);
 		return tail.width();
 	});
+	p.setOpacity(wasOpacity);
 }
 
 } // namespace
@@ -465,7 +479,10 @@ void PaintBubble(QPainter &p, const BubbleWithGaps &args) {
 				style::colorizeImage(mask, color, &solidCache);
 				solidColor = color;
 			}
+			const auto wasOpacity = p.opacity();
+			p.setOpacity(wasOpacity * SolidBubbleOpacity(args.simple));
 			p.drawImage(target, solidCache);
+			p.setOpacity(wasOpacity);
 		}
 	};
 	const auto torn = args.torn;
