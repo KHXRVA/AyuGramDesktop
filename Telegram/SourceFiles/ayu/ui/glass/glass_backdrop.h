@@ -40,8 +40,10 @@ public:
 	void invalidate();
 	void captureLayer();
 	void paintAround(QPainter &p, not_null<QWidget*> widget);
+	void paintAbove(QPainter &p, not_null<QWidget*> widget);
 
 private:
+	void track(not_null<QWidget*> widget);
 	void prepare();
 	void updatePanels();
 
@@ -82,6 +84,12 @@ void FillKeyboard(
 	QRect rect,
 	const QColor &color);
 void FillWindow(
+	QPainter &p,
+	not_null<QWidget*> widget,
+	QRect rect,
+	float64 radius,
+	const QColor &color);
+void FillCard(
 	QPainter &p,
 	not_null<QWidget*> widget,
 	QRect rect,

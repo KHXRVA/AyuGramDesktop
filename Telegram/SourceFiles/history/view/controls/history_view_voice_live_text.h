@@ -107,6 +107,8 @@ private:
 	void animateText();
 	void layout();
 	void updateGeometry();
+	[[nodiscard]] int countWidth() const;
+	[[nodiscard]] int textSkip() const;
 	[[nodiscard]] Extent currentExtent() const;
 	[[nodiscard]] QRect fieldRect() const;
 	[[nodiscard]] QRect textWindow() const;

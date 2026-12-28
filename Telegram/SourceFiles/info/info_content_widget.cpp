@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 
 #include "styles/style_info.h"
+#include "styles/style_layers.h"
 #include "styles/style_profile.h"
 
 namespace Info {
@@ -161,7 +162,17 @@ bool ContentWidget::isStackBottom() const {
 
 void ContentWidget::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
-	if (AyuGlass::FillPanel(p, this, e->rect(), 0., _bg->c)) {
+	if (AyuGlass::Active(this)) {
+		const auto radius = (_controller->wrap() == Wrap::Layer)
+			? st::boxRadius
+			: 0;
+		p.setClipRect(e->rect());
+		AyuGlass::FillPanel(
+			p,
+			this,
+			rect().marginsAdded({ 0, 0, 0, 2 * radius }),
+			radius,
+			_bg->c);
 		return;
 	} else if (_paintPadding.isNull()) {
 		p.fillRect(e->rect(), _bg);

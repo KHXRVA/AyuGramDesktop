@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/ui/chat_search_in.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "lang/lang_keys.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/text/text_utilities.h"
@@ -359,20 +360,21 @@ void ChatSearchIn::paintEvent(QPaintEvent *e) {
 }
 
 int ChatSearchIn::resizeGetHeight(int newWidth) {
+	const auto line = AyuUiSettings::isClassicDesign() ? st::lineWidth : 0;
 	auto result = st::searchedBarHeight;
 	if (const auto raw = _in.outer.get()) {
 		raw->resizeToWidth(newWidth);
 		raw->move(0, result);
 		result += raw->height();
-		_in.shadow->setGeometry(0, result, newWidth, st::lineWidth);
-		result += st::lineWidth;
+		_in.shadow->setGeometry(0, result, newWidth, line);
+		result += line;
 	}
 	if (const auto raw = _from.outer.get()) {
 		raw->resizeToWidth(newWidth);
 		raw->move(0, result);
 		result += raw->height();
-		_from.shadow->setGeometry(0, result, newWidth, st::lineWidth);
-		result += st::lineWidth;
+		_from.shadow->setGeometry(0, result, newWidth, line);
+		result += line;
 	}
 	return result;
 }
@@ -439,7 +441,7 @@ void ChatSearchIn::updateSection(
 		}, raw->lifetime());
 
 		section->shadow = std::make_unique<Ui::PlainShadow>(this);
-		section->shadow->show();
+		section->shadow->setVisible(AyuUiSettings::isClassicDesign());
 
 		const auto st = &st::dialogsCancelSearchInPeer;
 		section->cancel = std::make_unique<Ui::IconButton>(raw, *st);

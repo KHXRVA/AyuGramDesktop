@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/media/info_media_list_section.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "layout/layout_selection.h"
 #include "storage/storage_shared_media.h"
 #include "ui/rect.h"
@@ -289,6 +290,7 @@ void ListSection::paint(
 		clip.y() + clip.height());
 	const auto cache = (context.scrollCache
 		&& context.scrollCache->scrolling()
+		&& AyuUiSettings::isClassicDesign()
 		&& isOneColumn())
 		? context.scrollCache
 		: nullptr;

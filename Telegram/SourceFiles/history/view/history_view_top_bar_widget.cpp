@@ -1300,9 +1300,14 @@ void TopBarWidget::updateControlsGeometry() {
 
 	_messageShot->moveToLeft(buttonsLeft, selectedButtonsTop);
 	{
-		const auto large = st::topBarActionButtonLargeRadius;
+		const auto classic = AyuUiSettings::isClassicDesign();
+		const auto large = classic
+			? st::topBarActionButtonLargeRadius
+			: (_forward->height() / 2);
 		const auto &buttonSt = st::defaultActiveButton;
-		const auto small = buttonSt.radius
+		const auto small = !classic
+			? large
+			: buttonSt.radius
 			? buttonSt.radius
 			: st::buttonRadius;
 		const auto buttons = std::array{
@@ -1328,6 +1333,9 @@ void TopBarWidget::updateControlsGeometry() {
 			const auto left = (button == first) ? large : small;
 			const auto right = (button == last) ? large : small;
 			button->setCornerRadii(left, right, left, right);
+		}
+		if (!classic) {
+			_clear->setCornerRadii(large, large, large, large);
 		}
 	}
 	_clear->moveToRight(pill + st::topBarActionSkip, selectedButtonsTop);

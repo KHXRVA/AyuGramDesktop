@@ -7,7 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/controls/tabbed_search.h"
 
-#include "ayu/ui/glass/glass_backdrop.h"
+#include "ui/effects/animation_value.h"
+#include "ayu/ayu_ui_settings.h"
 #include "base/event_filter.h"
 #include "base/qt_signal_producer.h"
 #include "lang/lang_keys.h"
@@ -32,6 +33,7 @@ namespace {
 
 constexpr auto kDebounceTimeout = crl::time(400);
 constexpr auto kCategoryIconSizeOverride = 22;
+constexpr auto kPillOpacity = 0.6;
 
 class GroupsStrip final : public RpWidget {
 public:
@@ -97,7 +99,13 @@ private:
 }
 
 [[nodiscard]] bool Floating(const style::TabbedSearch &st) {
-	return !st.outer->c.alpha();
+	return !st.outer->c.alpha() || !AyuUiSettings::isClassicDesign();
+}
+
+[[nodiscard]] QColor PillColor(const style::TabbedSearch &st) {
+	return st.outer->c.alpha()
+		? anim::with_alpha(st.bg->c, kPillOpacity)
+		: st.bg->c;
 }
 
 [[nodiscard]] int FadeLeftStart(const style::TabbedSearch &st) {
@@ -596,13 +604,11 @@ void SearchWithGroups::initEdges() {
 		if (floating) {
 			auto hq = PainterHighQualityEnabler(p);
 			p.setPen(Qt::NoPen);
-			p.setBrush(_st.bg);
+			p.setBrush(PillColor(_st));
 			const auto radius = height() / 2.;
 			p.drawRoundedRect(rect(), radius, radius);
 		} else {
-			if (!AyuGlass::Active(this)) {
-				p.fillRect(clip, _st.bg);
-			}
+			p.fillRect(clip, _st.bg);
 		}
 	}, lifetime());
 
@@ -754,7 +760,7 @@ void SearchWithGroups::refreshColors() {
 	_field->updatePalette();
 	if (Floating(_st)) {
 		_field->document()->clearUndoRedoStacks();
-		const auto icon = _st.fgActive->c;
+		const auto icon = (_st.outer->c.alpha() ? _st.fg : _st.fgActive)->c;
 		_search->entity()->setIconColorOverride(icon);
 		_back->entity()->setIconColorOverride(icon);
 	}

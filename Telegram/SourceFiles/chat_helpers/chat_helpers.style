@@ -938,7 +938,7 @@ defaultEmojiSuggestions: EmojiSuggestions {
 }
 
 mentionHeight: 40px;
-mentionPadding: margins(8px, 5px, 8px, 5px);
+mentionPadding: margins(12px, 5px, 12px, 5px);
 mentionTop: 11px;
 mentionFont: linkFont;
 mentionNameFg: windowFg;
@@ -1524,7 +1524,7 @@ historyRecordCancel: windowSubTextFg;
 historyRecordCancelActive: historySendIconFg;
 historyRecordDurationFg: historyComposeAreaFg;
 
-historyRecordMainBlobMinRadius: 23px;
+historyRecordMainBlobMinRadius: 20px;
 historyRecordMainBlobMaxRadius: 37px;
 historyRecordMinorBlobMinRadius: 40px;
 historyRecordMinorBlobMaxRadius: 47px;
@@ -1820,8 +1820,12 @@ defaultComposeControls: ComposeControls {
 	restrictionLabel: defaultRestrictionLabel;
 	chooseSendAs: defaultChooseSendAs;
 }
+webLookRecordBarLive: RecordBarLive(defaultRecordBarLive) {
+	radius: 23px;
+}
 webLookRecordBar: RecordBar(defaultRecordBar) {
 	radius: 24px;
+	live: webLookRecordBarLive;
 }
 webLookComposeButton: FlatButton(historyComposeButton) {
 	bgColor: transparent;

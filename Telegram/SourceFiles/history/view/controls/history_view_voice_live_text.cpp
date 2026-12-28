@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_voice_live_text.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_compose_with_ai.h"
 #include "boxes/compose_ai_box.h"
 #include "chat_helpers/compose/compose_show.h"
@@ -685,10 +687,10 @@ void VoiceLiveText::layout() {
 	if (_bar.isEmpty()) {
 		return;
 	}
-	const auto skip = st::historyRecordLiveSkip;
+	const auto skip = textSkip();
 	const auto line = st::historyTextStyle.font->height;
 	const auto padding = (_bar.height() - line) / 2;
-	const auto width = _bar.width() - _trailing - 2 * skip;
+	const auto width = countWidth();
 	const auto inner = width
 		- skip
 		- (_paused ? _fieldSend->width() : skip);
@@ -739,16 +741,17 @@ void VoiceLiveText::updateGeometry() {
 	const auto buttonSkip = st::historyRecordLiveButtonSkip;
 	const auto line = st::historyTextStyle.font->height;
 	const auto padding = (_bar.height() - line) / 2;
-	const auto width = _bar.width() - _trailing - 2 * skip;
+	const auto width = countWidth();
+	const auto indent = textSkip();
 	const auto row = _settings->height();
 	const auto left = _settings->width() + buttonSkip;
 	const auto inner = width
-		- skip
-		- (_paused ? _fieldSend->width() : skip);
+		- indent
+		- (_paused ? _fieldSend->width() : indent);
 	const auto field = currentExtent().height;
 	const auto top = row + skip;
 	const auto rise = anim::interpolate(skip, 0, _appearAnimation.value(1.));
-	_textRect = QRect(skip, top + padding, inner, field - 2 * padding);
+	_textRect = QRect(indent, top + padding, inner, field - 2 * padding);
 	resize(width, top + field);
 	moveToRight(
 		parentWidget()->width() - rect::right(_bar) + _trailing + skip,
@@ -772,6 +775,16 @@ void VoiceLiveText::updateGeometry() {
 		_field->moveToLeft(_textRect.x(), _textRect.y());
 	}
 	update();
+}
+
+int VoiceLiveText::countWidth() const {
+	const auto skip = st::historyRecordLiveSkip;
+	const auto left = AyuUiSettings::isClassicDesign() ? skip : 0;
+	return _bar.width() - _trailing - skip - left;
+}
+
+int VoiceLiveText::textSkip() const {
+	return std::max(st::historyRecordLiveSkip, _st.live.radius * 3 / 4);
 }
 
 VoiceLiveText::Extent VoiceLiveText::currentExtent() const {
@@ -1359,12 +1372,7 @@ void VoiceLiveText::paintEvent(QPaintEvent *e) {
 		p.scale(scale, scale);
 		p.translate(-origin);
 	}
-	{
-		auto hq = PainterHighQualityEnabler(p);
-		p.setPen(Qt::NoPen);
-		p.setBrush(_st.bg);
-		p.drawRoundedRect(field, radius, radius);
-	}
+	AyuGlass::FillRounded(p, this, field, radius, _st.bg->c);
 	const auto glow = anim::Disabled()
 		? 0.
 		: (_glow * _glowAnimation.value(_paused ? 0. : 1.));

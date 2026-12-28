@@ -180,6 +180,7 @@ void ApplyClassicStyle(int scale) {
 	Set(st::backgroundEmojiPan.search, st::defaultTabbedSearch);
 	Set(st::emojiSuggestionsDropdown.shadow, st::roundShadowRadius8px);
 	Set(st::defaultEmojiSuggestions.dropdown, st::emojiSuggestionsDropdown);
+	Set(st::mentionPadding, style::margins(px(8), px(5), px(8), px(5)));
 	Set(st::userpicBuilderEmojiPan.menu, st::popupMenuWithIcons);
 	Set(st::userpicBuilderEmojiPan.menuAttention, st::menuWithIconsAttention);
 	Set(st::userpicBuilderEmojiPan.search.field, st::defaultTabbedSearchField);
@@ -193,6 +194,7 @@ void ApplyClassicStyle(int scale) {
 	Set(st::historyContactStatusBlock.overBgColor, st::historyComposeButtonBg);
 	Set(st::historyContactStatusBlock.radius, 0);
 	Set(st::historyComposeField.menu, st::defaultPopupMenu);
+	Set(st::historyRecordMainBlobMinRadius, px(23));
 	Set(st::defaultRecordBarLive.menu.shadow, st::defaultBoxShadow);
 	Set(st::defaultRecordBarLive.menu.scrollPadding, style::margins(0, px(5), 0, px(5)));
 	Set(st::defaultRecordBarLive.menu.menu, st::menuWithIcons);
@@ -403,9 +405,13 @@ void ApplyClassicStyle(int scale) {
 	Set(st::createThemeImportButton.toggleOver, st::defaultSettingsToggleOver);
 	Set(st::createThemeLink.menu, st::defaultPopupMenu);
 	Set(st::windowFiltersWidth, px(72));
+	Set(st::windowFiltersButton.minTextWidth, px(48));
 	Set(st::windowFiltersButton.textBg, st::sideBarBg);
+	Set(st::windowFiltersButtonTextOnly.minTextWidth, px(48));
 	Set(st::windowFiltersButtonTextOnly.textBg, st::sideBarBg);
+	Set(st::windowFiltersButtonIconsOnly.minTextWidth, px(48));
 	Set(st::windowFiltersButtonIconsOnly.textBg, st::sideBarBg);
+	Set(st::windowFiltersMainMenu.minTextWidth, px(48));
 	Set(st::windowFiltersMainMenu.textBg, st::sideBarBg);
 	Set(st::windowFilterNameInput.menu, st::defaultPopupMenu);
 	Set(st::windowFeeItem.itemToggle, st::defaultMenuToggle);

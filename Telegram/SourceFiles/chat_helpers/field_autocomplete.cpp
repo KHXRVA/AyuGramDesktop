@@ -923,6 +923,7 @@ void FieldAutocomplete::setBoundings(QRect boundings) {
 }
 
 void FieldAutocomplete::recount(bool resetScroll) {
+	const auto skip = AyuUiSettings::isClassicDesign() ? 0 : st::webLookPill;
 	const auto oldScrollTop = _scroll->scrollTop();
 	const auto maxHeight = int(4.5 * st::mentionHeight);
 	auto height = 0;
@@ -946,11 +947,17 @@ void FieldAutocomplete::recount(bool resetScroll) {
 		|| _inner->height() != height) {
 		_inner->resize(_boundings.width(), height);
 	}
-	height = std::min({ height, _boundings.height(), maxHeight });
+	height = std::min(
+		std::min(height, maxHeight) + 2 * skip,
+		_boundings.height());
 	const auto top = _boundings.y() + _boundings.height() - height;
 	if (width() != _boundings.width() || RpWidget::height() != height) {
 		setGeometry(_boundings.x(), top, _boundings.width(), height);
-		_scroll->resize(_boundings.width(), height);
+		_scroll->setGeometry(
+			0,
+			skip,
+			_boundings.width(),
+			std::max(height - 2 * skip, 0));
 	} else if (x() != _boundings.x() || y() != top) {
 		move(_boundings.x(), top);
 	}

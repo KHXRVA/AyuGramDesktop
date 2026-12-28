@@ -155,12 +155,12 @@ void FiltersMenu::setup() {
 		}
 		const auto margin = st::webLookMargin;
 		AyuGlass::FillAround(p, &_outer);
-		AyuGlass::FillWindow(
+		AyuGlass::FillCard(
 			p,
 			&_outer,
 			_outer.rect().marginsRemoved({ margin, margin, 0, margin }),
 			st::webLookRadius,
-			st::sideBarBg->c);
+			st::dialogsBg->c);
 	}, _outer.lifetime());
 
 	_parent->heightValue(

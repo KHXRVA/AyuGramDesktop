@@ -1599,12 +1599,14 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			const auto paintBar = [&](
 					const QString &text,
 					const style::icon &icon) {
-				p.fillRect(
-					0,
-					0,
-					fullWidth,
-					st::searchedBarHeight,
-					currentBg());
+				if (!AyuGlass::Enabled()) {
+					p.fillRect(
+						0,
+						0,
+						fullWidth,
+						st::searchedBarHeight,
+						currentBg());
+				}
 				if (context.narrow) {
 					icon.paintInCenter(
 						p,

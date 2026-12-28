@@ -6,6 +6,7 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/glass/glass_backdrop.h"
 
+#include "ui/effects/animation_value.h"
 #include "ui/ui_utility.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ayu_settings.h"
@@ -27,6 +28,7 @@ constexpr auto kDownscale = 8;
 constexpr auto kBlurPasses = 2;
 constexpr auto kEdgeOpacity = 0.14;
 constexpr auto kPanelMinOpacity = 80;
+constexpr auto kTitleShade = 0.4;
 
 std::vector<Backdrop*> Backdrops;
 
@@ -81,7 +83,8 @@ void Paint(
 		QRect rect,
 		float64 radius,
 		const QColor &color,
-		bool panel = false) {
+		bool panel = false,
+		bool edged = true) {
 	const auto brush = backdrop ? backdrop->brush(widget) : QBrush();
 	const auto glass = (brush.style() != Qt::NoBrush);
 	const auto tint = glass
@@ -102,7 +105,7 @@ void Paint(
 	}
 	p.setBrush(tint);
 	p.drawRoundedRect(rect, radius, radius);
-	if (!glass || panel) {
+	if (!glass || panel || !edged) {
 		return;
 	}
 	auto edge = QLinearGradient(rect.topLeft(), rect.bottomLeft());
@@ -210,6 +213,40 @@ void Backdrop::paintAround(QPainter &p, not_null<QWidget*> widget) {
 	p.restore();
 }
 
+void Backdrop::paintAbove(QPainter &p, not_null<QWidget*> widget) {
+	track(widget);
+	const auto window = widget->window();
+	const auto shift = _content->mapTo(window, QPoint())
+		- widget->mapTo(window, QPoint());
+	const auto height = widget->height();
+	const auto paint = [&](QRect clip, int scale) {
+		if (clip.isEmpty()) {
+			return;
+		}
+		p.save();
+		p.setClipRect(clip);
+		p.translate(shift);
+		p.scale(scale, -1.);
+		Window::SectionWidget::PaintBackground(
+			p,
+			_controller->currentChatTheme(),
+			_content->size(),
+			QRect(0, 0, clip.width(), height));
+		p.restore();
+	};
+	paint(QRect(0, 0, shift.x(), height), -1);
+	paint(QRect(shift.x(), 0, widget->width() - shift.x(), height), 1);
+}
+
+void Backdrop::track(not_null<QWidget*> widget) {
+	const auto known = [&](const QPointer<QWidget> &panel) {
+		return (panel.data() == widget.get());
+	};
+	if (!ranges::any_of(_panels, known)) {
+		_panels.push_back(QPointer<QWidget>(widget.get()));
+	}
+}
+
 void Backdrop::invalidate() {
 	_stale = true;
 	_layerPixmap = QPixmap();
@@ -285,12 +322,7 @@ void Backdrop::prepare() {
 }
 
 QBrush Backdrop::brush(not_null<QWidget*> widget) {
-	const auto known = [&](const QPointer<QWidget> &panel) {
-		return (panel.data() == widget.get());
-	};
-	if (!ranges::any_of(_panels, known)) {
-		_panels.push_back(QPointer<QWidget>(widget.get()));
-	}
+	track(widget);
 	prepare();
 	if (_pixmap.isNull()) {
 		return QBrush();
@@ -394,6 +426,16 @@ void FillWindow(
 	Paint(p, FindInWindow(widget), widget, rect, radius, color);
 }
 
+void FillCard(
+		QPainter &p,
+		not_null<QWidget*> widget,
+		QRect rect,
+		float64 radius,
+		const QColor &color) {
+	const auto backdrop = FindInWindow(widget);
+	Paint(p, backdrop, widget, rect, radius, color, false, false);
+}
+
 void Underlay(
 		not_null<QWidget*> widget,
 		const style::color &color,
@@ -463,11 +505,19 @@ void ReplaceBackground(
 		not_null<QWidget*> widget,
 		const style::color &color) {
 	base::install_event_filter(widget, [=](not_null<QEvent*> e) {
-		if (e->type() != QEvent::Paint || !FindInWindow(widget)) {
+		const auto backdrop = (e->type() == QEvent::Paint)
+			? FindInWindow(widget)
+			: nullptr;
+		if (!backdrop) {
 			return base::EventFilterResult::Continue;
 		}
 		auto p = QPainter(widget.get());
-		FillWindow(p, widget, widget->rect(), 0., color->c);
+		backdrop->paintAbove(p, widget);
+		const auto rect = widget->rect();
+		auto shade = QLinearGradient(rect.topLeft(), rect.bottomLeft());
+		shade.setColorAt(0., anim::with_alpha(color->c, kTitleShade));
+		shade.setColorAt(1., anim::with_alpha(color->c, 0.));
+		p.fillRect(rect, shade);
 		return base::EventFilterResult::Cancel;
 	});
 }
