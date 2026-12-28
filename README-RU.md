@@ -1,190 +1,65 @@
-# AyuGram
+<p align="center"><img src=".github/Yoru.svg" width="560" alt="Yoru"></p>
 
-![AyuGram Лого](.github/AyuGram.png) ![AyuChan](.github/AyuChan.png)
+<p align="center"><b>Ночной клиент Telegram для компьютера</b><br>Windows и Linux · <a href="https://github.com/KHXRVA/Yoru/releases/latest">Скачать</a> · <a href="https://t.me/YoruGram">Канал</a> · <a href="README.md">English</a></p>
 
-[ [English](README.md)  | Русский ]
+Yoru («ёру», по-японски «ночь») — неофициальный клиент на базе [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) и [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) 7.5.4. Все функции AyuGram на месте: режим призрака, история удалённых и изменённых сообщений, фильтры, локальный Premium. Ниже то, что добавлено сверху.
 
-## Об этом форке
+## Что добавлено
 
-AyuGram Desktop со слитым апстримом Telegram Desktop 7.2.9 (исправлено «сообщение не поддерживается» для сообщений с кнопками). Добавлено:
+**Новый дизайн (бета)**
+- стеклянные панели, меню и окна, плотность стекла настраивается
+- плеер на всё окно или на весь экран
+- новые уведомления в углу и экран блокировки
+- выключается одним переключателем, старый вид остаётся как был
 
 **Удалённые сообщения**
 - остаются в чате после перезапуска, вместе с медиа
-- отдельные переключатели для сохранения удалённых в каналах и в комментариях
-- исключения по чатам: «Сохранять удалёнки» / «Не сохранять удалёнки» в меню чата, список исключений в настройках
-- массовая очистка: для выделенных в списке чатов или сразу во всех каналах
-- переход к дате (календарь) в просмотре удалённых
+- отдельные переключатели для каналов и комментариев, исключения по чатам
+- лимит и срок хранения медиа, массовая очистка
+- переход к дате при просмотре удалённых
+
+**Отключение лишнего**
+- Новости, диктовка, музыка в историях, Кошелёк и Деньги
+- виджеты ботов: запрет, запуск по кнопке или разрешение отдельным ботам
+
+**Голосовые, кружки и стикеры**
+- качество голосовых: 32, 64 или 128 кбит/с
+- размер кружков 100–300% и стикеров 40–150%
+- обрезка кружка перед отправкой
 
 **Реакции**
-- закреплённые реакции для чатов и каналов, поддержка кастомных эмодзи, панель эмодзи в редакторе
-- в быстрой полоске всегда 7 реакций плюс стрелка, кастомные эмодзи анимируются, порядок сохраняется как задан
-- «Убрать все мои реакции» в меню чата
+- закреплённые реакции для чатов и каналов, с кастомными эмодзи
+- «Снять мои реакции» в меню чата
 
 **Message Shot**
-- юзернеймы вместо имён (без @), режимы аватарок, блюр аватарок и имён
-- выравнивание сообщений по общим границам
-- стили: Classic, Cards, Code window; градиентные фоны
-
-**Кружки**
-- размер кружков в чате: 100–300%
-- редактор перед отправкой: записанный кружок можно обрезать так же, как голосовое, ролик перекодируется в выбранный диапазон
+- юзернеймы вместо имён, размытие аватарок и имён
+- стили Classic, Cards и Code window, градиентный фон
 
 **Копирование**
-- Ctrl+C: одно сообщение без меты, несколько — как чат-лог
-- Ctrl+Shift+C: всегда с метой (дата, время, автор, на что ответ)
-- «Копировать как чат-лог» в расширенном меню сообщения (Ctrl/Shift + ПКМ)
+- Ctrl+C: одно сообщение без подписи, несколько — как чат-лог
+- Ctrl+Shift+C: всегда с датой, временем и автором
 
-**Прочее**
-- скрытие ответа при пересылке
-- скрытие Кошелька в меню
-
-Community-сборка: конфигурировать с `-DAYU_COMMUNITY_BUILD=ON` (тег, автор и ссылка — в `Telegram/cmake/telegram_options.cmake`). В ней автор сборки показан в главном меню, окне «О программе», строке версии, свойствах exe и шапке настроек AyuGram.
-
-## Функции и Фишки
-
-- Полный режим призрака (настраиваемый)
-- История удалений и изменений сообщений
-- Кастомизация шрифта
-- Режим Стримера
-- Локальный телеграм премиум
-- Переводчик
-- Превью медиа и быстрая реакция при сильном нажатии на тачпад (macOS)
-- Улучшенный вид
-
-И многое другое. Посмотрите нашу [Документацию](https://docs.ayugram.one/desktop/) для более подробной информации.
-
-<h3>
-  <details>
-    <summary>Превью</summary>
-    <table>
-      <tr>
-        <td><img src='.github/demos/demo1.png' width='268' alt='Preferences'></td>
-        <td><img src='.github/demos/demo2.png' width='268' alt='AyuGram Options'></td>
-        <td><img src='.github/demos/demo3.png' width='268' alt='Message Filters'></td>
-      </tr>
-      <tr>
-        <td><img src='.github/demos/demo4.png' width='268' alt='Appearance'></td>
-        <td><img src='.github/demos/demo5.png' width='268' alt='Chats'></td>
-      </tr>
-    </table>
-  </details>
-</h3>
+**Обновления**
+- клиент сам находит новую версию, скачивает и ставит её
+- каждое обновление подписано, без верной подписи не установится
 
 ## Установка
 
-### Windows
+**Windows.** Скачайте архив `windows` со страницы [Releases](https://github.com/KHXRVA/Yoru/releases/latest), распакуйте в любую папку и запустите `Yoru.exe`.
 
-#### Официальная версия
+**Linux.** Скачайте архив `linux`, распакуйте и запустите `Yoru`.
 
-Вы можете скачать готовый бинарный файл со вкладки [Releases](https://github.com/AyuGram/AyuGramDesktop/releases) или из
-[Телеграм канала](https://t.me/AyuGramReleases).
+**Переход с AyuGram.** Закройте AyuGram, распакуйте архив в его папку и запускайте `Yoru.exe`. Аккаунты, настройки и сохранённые сообщения подхватятся. Старый `AyuGram.exe` можно оставить на случай, если захотите вернуться.
 
-#### Winget
+## Сборка
 
-```bash
-winget install RadolynLabs.AyuGramDesktop
-```
+Следуйте руководствам Telegram Desktop для [Windows](docs/building-win.md) и [Linux](docs/building-linux.md). Общая сборка включается флагом `-DAYU_COMMUNITY_BUILD=ON`, автор и подпись задаются в `Telegram/cmake/telegram_options.cmake`.
 
-#### Scoop
+## Благодарности
 
-```bash
-scoop bucket add extras
-scoop install ayugram
-```
-
-#### Сборка вручную
-
-Следуйте [официальному руководству](https://github.com/AyuGram/AyuGramDesktop/blob/dev/docs/building-win-x64.md), если
-вы хотите собрать AyuGram сами.
-
-### macOS
-
-#### Официальная версия
-
-Вы можете скачать подписанный пакет со вкладки [Releases](https://github.com/AyuGram/AyuGramDesktop/releases).
-
-#### Homebrew
-
-```bash
-brew install --cask ayugram
-```
-
-### Arch Linux
-
-#### Из исходников (рекомендованный способ)
-
-Установите `ayugram-desktop` из [AUR](https://aur.archlinux.org/packages/ayugram-desktop).
-
-#### Готовые бинарники
-
-Установите `ayugram-desktop-bin` из [AUR](https://aur.archlinux.org/packages/ayugram-desktop-bin).
-
-Примечание: данный пакет собирается не нами.
-
-### NixOS
-
-#### Флейк (рекомендуется)
-
-Установите `ayugram-desktop` из [ndfined-crp/ayugram-desktop](https://github.com/ndfined-crp/ayugram-desktop)
-
-#### Nixpkgs
-
-Установите `ayugram-desktop` из [nixpkgs](https://search.nixos.org/packages?channel=unstable&show=ayugram-desktop)
-
-### ALT Linux
-
-[Sisyphus](https://packages.altlinux.org/en/sisyphus/srpms/ayugram-desktop/)
-
-### Gentoo Linux
-
-Инструкцию по установке можно найти в [этом репозитории](https://codeberg.org/OverLessArtem/ayugram-ebuild-gentoo).
-
-### Void Linux
-Инструкцию по установке можно найти в [этом репозитории](https://codeberg.org/OverLessArtem/ayugram-template-void)
-
-### EPM
-
-`epm play ayugram`
-
-### Fedora
-
-Из репозитория [RPM Fusion](https://admin.rpmfusion.org/pkgdb/package/free/ayugram-desktop/).
-
-```bash
-dnf install ayugram-desktop
-```
-
-### Любой другой Линукс дистрибутив
-
-Flatpak: https://github.com/0FL01/AyuGramDesktop-flatpak
-
-Или следуйте [официальному руководству](https://github.com/AyuGram/AyuGramDesktop/blob/dev/docs/building-linux.md).
-
-## Пожертвования
-
-Вам нравится использовать **AyuGram**? Оставьте нам чаевые!
-
-[Здесь доступные варианты.](https://docs.ayugram.one/donate/)
-
-## Использованные материалы
-
-### Телеграм клиенты
-
-- [Telegram Desktop](https://github.com/telegramdesktop/tdesktop)
-- [Kotatogram](https://github.com/kotatogram/kotatogram-desktop)
-- [64Gram](https://github.com/TDesktop-x64/tdesktop)
-- [Forkgram](https://github.com/forkgram/tdesktop)
-
-### Использованные библиотеки
-
-- [JSON for Modern C++](https://github.com/nlohmann/json)
-- [SQLite](https://github.com/sqlite/sqlite)
-- [sqlite_orm](https://github.com/fnc12/sqlite_orm)
-
-### Иконки
-
+- [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop), на котором основан Yoru. Поддержать его авторов можно [здесь](https://docs.ayugram.one/donate/)
+- [Telegram Desktop](https://github.com/telegramdesktop/tdesktop), [Kotatogram](https://github.com/kotatogram/kotatogram-desktop), [64Gram](https://github.com/TDesktop-x64/tdesktop), [Forkgram](https://github.com/forkgram/tdesktop)
+- [JSON for Modern C++](https://github.com/nlohmann/json), [SQLite](https://github.com/sqlite/sqlite), [sqlite_orm](https://github.com/fnc12/sqlite_orm)
 - [Solar Icon Set](https://www.figma.com/community/file/1166831539721848736)
-
-### Боты
-
-- [TelegramDB](https://t.me/tgdatabase) для получения юзернейма по ID (до закрытия бесплатной версии 2 апреля 2026)
+- иконки «Крылья» (sbed) и «Глаз зверя» (Lorc) с [game-icons.net](https://game-icons.net), изменены, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- [TelegramDB](https://t.me/tgdatabase)
