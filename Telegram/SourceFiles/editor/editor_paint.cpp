@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "editor/editor_paint.h"
 
+#include "editor/photo_editor_common.h"
 #include "apiwrap.h"
 #include "base/platform/base_platform_haptic.h"
 #include "base/qthelp_url.h"
@@ -1749,9 +1750,11 @@ void Paint::paintCanvas(QPainter &p) const {
 	const auto cropDisplay = transform.mapRect(_cropRect).toAlignedRect();
 	p.save();
 	p.translate(pos());
-	p.setClipRegion(
-		QRegion(rect()) - QRegion(imageDisplay),
-		Qt::IntersectClip);
+	auto kept = QRegion(imageDisplay);
+	if (SoftExpandedEdges()) {
+		kept -= ExpandedPhotoCorners(QRectF(imageDisplay));
+	}
+	p.setClipRegion(QRegion(rect()) - kept, Qt::IntersectClip);
 	Media::Encode::PaintCanvasBackground(p, cropDisplay, _background);
 	p.restore();
 }
@@ -1764,7 +1767,19 @@ void Paint::paintImage(QPainter &p, const QPixmap &image) const {
 	p.setClipRect(geometry(), Qt::IntersectClip);
 	p.translate(pos());
 	p.setTransform(_view->viewportTransform(), true);
-	p.drawPixmap(Rect(_imageSize), image);
+	const auto full = QRectF(Rect(_imageSize));
+	if (SoftExpandedEdges()
+		&& _background.valid()
+		&& !full.contains(_canvas)) {
+		auto pixmap = image;
+		pixmap.setDevicePixelRatio(1.);
+		PaintExpandedPhoto(p, {
+			.image = full,
+			.canvas = _cropRect,
+		}, QBrush(pixmap), pixmap.size());
+	} else {
+		p.drawPixmap(Rect(_imageSize), image);
+	}
 	p.restore();
 }
 

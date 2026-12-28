@@ -1154,23 +1154,23 @@ messageMarkdownAudioTitleStyle: TextStyle(messageMarkdownBodyStyle) {
 messageMarkdownAudioSubtitleStyle: TextStyle(messageMarkdownDetailsSummaryStyle) {
 }
 messageMarkdownBlockSkips: MarkdownBlockSkips {
-	paragraph: 4px;
-	heading: 10px;
-	code: 8px;
-	rule: 8px;
-	quote: 8px;
-	displayMath: 8px;
-	table: 8px;
-	photo: 8px;
-	video: 8px;
-	audio: 8px;
-	map: 8px;
+	paragraph: 6px;
+	heading: 14px;
+	code: 11px;
+	rule: 11px;
+	quote: 11px;
+	displayMath: 11px;
+	table: 11px;
+	photo: 11px;
+	video: 11px;
+	audio: 11px;
+	map: 11px;
 	channel: 6px;
-	groupedMedia: 8px;
+	groupedMedia: 11px;
 	relatedArticle: 0px;
-	embedPost: 8px;
-	placeholder: 8px;
-	buttonRow: 8px;
+	embedPost: 11px;
+	placeholder: 11px;
+	buttonRow: 11px;
 }
 messageMarkdownQuoteBgOpacity: 0.12;
 messageMarkdownDetailsIcon: icon{{ "history_down_arrow", msgInDateFg }};

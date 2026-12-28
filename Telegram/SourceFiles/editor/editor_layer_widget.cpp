@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "editor/editor_layer_widget.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ui/painter.h"
 
 #include <QtGui/QGuiApplication>
@@ -33,6 +34,7 @@ LayerWidget::LayerWidget(
 	BlurOverlayAlpha) {
 	_content->setParent(this);
 	_content->show();
+	AyuGlass::CoverAbove(this);
 
 	paintRequest(
 	) | rpl::on_next([=] {

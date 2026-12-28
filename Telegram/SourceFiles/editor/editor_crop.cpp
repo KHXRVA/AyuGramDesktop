@@ -27,7 +27,7 @@ constexpr auto kEAll = Qt::TopEdge
 	| Qt::LeftEdge
 	| Qt::BottomEdge
 	| Qt::RightEdge;
-constexpr auto kMaxCanvasRatio = 2.;
+constexpr auto kMaxCanvasRatio = 4.;
 
 std::tuple<int, int, int, int> RectEdges(const QRectF &r) {
 	return { r.left(), r.top(), r.left() + r.width(), r.top() + r.height() };

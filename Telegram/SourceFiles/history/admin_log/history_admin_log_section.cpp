@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/admin_log/history_admin_log_section.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "apiwrap.h"
 #include "base/timer.h"
@@ -31,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "window/window_session_controller.h"
 
+#include "styles/style_ayu_styles.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_info.h"
@@ -215,9 +217,18 @@ void FixedBar::applySearch() {
 	_searchRequests.fire_copy(_field->getLastText());
 }
 
+namespace {
+
+[[nodiscard]] int PillSkip() {
+	return AyuUiSettings::isClassicDesign() ? 0 : st::webLookPill;
+}
+
+} // namespace
+
 int FixedBar::resizeGetHeight(int newWidth) {
-	const auto offset = st::historySendRight + st::lineWidth;
-	const auto searchShownLeft = st::topBarArrowPadding.left();
+	const auto pill = PillSkip();
+	const auto offset = pill + st::historySendRight + st::lineWidth;
+	const auto searchShownLeft = pill + st::topBarArrowPadding.left();
 	const auto searchHiddenLeft = newWidth - _search->width() - offset;
 	const auto searchShown = _searchShownAnimation.value(_searchShown
 		? 1.
@@ -226,19 +237,19 @@ int FixedBar::resizeGetHeight(int newWidth) {
 		searchHiddenLeft,
 		searchShownLeft,
 		searchShown);
-	_search->moveToLeft(searchCurrentLeft, 0);
+	_search->moveToLeft(searchCurrentLeft, pill);
 	_backButton->setOpacity(1. - searchShown);
-	_backButton->resizeToWidth(searchCurrentLeft);
-	_backButton->moveToLeft(0, 0);
+	_backButton->resizeToWidth(searchCurrentLeft - pill);
+	_backButton->moveToLeft(pill, pill);
 
 	const auto cancelLeft = newWidth - _cancel->width() - offset;
-	_cancel->moveToLeft(cancelLeft, 0);
+	_cancel->moveToLeft(cancelLeft, pill);
 
-	const auto newHeight = _backButton->height();
+	const auto newHeight = _backButton->height() + 2 * pill;
 	const auto fieldLeft = searchShownLeft + _search->width();
 	_field->setGeometryToLeft(
 		fieldLeft,
-		st::historyAdminLogSearchTop,
+		pill + st::historyAdminLogSearchTop,
 		cancelLeft - fieldLeft,
 		_field->height());
 
@@ -261,7 +272,9 @@ void FixedBar::setAnimatingMode(bool enabled) {
 			setAttribute(Qt::WA_OpaquePaintEvent, false);
 			hideChildren();
 		} else {
-			setAttribute(Qt::WA_OpaquePaintEvent);
+			setAttribute(
+				Qt::WA_OpaquePaintEvent,
+				AyuUiSettings::isClassicDesign());
 			showChildren();
 			_field->hide();
 			_cancel->setVisible(false);
@@ -273,7 +286,16 @@ void FixedBar::setAnimatingMode(bool enabled) {
 void FixedBar::paintEvent(QPaintEvent *e) {
 	if (!_animatingMode) {
 		auto p = QPainter(this);
-		AyuGlass::Fill(p, this, e->rect(), st::topBarBg->c);
+		if (const auto pill = PillSkip()) {
+			AyuGlass::FillRounded(
+				p,
+				this,
+				rect().marginsRemoved({ pill, pill, pill, pill }),
+				st::topBarHeight / 2.,
+				st::topBarBg->c);
+		} else {
+			AyuGlass::Fill(p, this, e->rect(), st::topBarBg->c);
+		}
 	}
 }
 

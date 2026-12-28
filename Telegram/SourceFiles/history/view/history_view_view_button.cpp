@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_view_button.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "boxes/gift_premium_box.h"
 #include "core/application.h"
 #include "core/click_handler_types.h"
@@ -21,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "window/window_session_controller.h"
 
+#include "styles/style_ayu_styles.h"
 #include "styles/style_chat.h"
 
 namespace HistoryView {
@@ -137,7 +139,9 @@ ViewButton::Inner::Inner(
 	uint8 colorIndex,
 	Fn<void()> updateCallback)
 : kind(Kind::RichMessage)
-, margins(st::historyViewButtonMargins)
+, margins(AyuUiSettings::isClassicDesign()
+	? st::historyViewButtonMargins
+	: st::webLookViewButtonMargins)
 , link(MakeRichMessageButtonClickHandler(itemId))
 , updateCallback(std::move(updateCallback))
 , itemId(itemId)

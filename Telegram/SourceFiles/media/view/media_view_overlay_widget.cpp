@@ -190,6 +190,7 @@ namespace {
 }
 
 constexpr auto kPreloadCount = 3;
+constexpr auto kDropdownShowDelay = crl::time(200);
 constexpr auto kMaxZoomLevel = 7; // x8
 constexpr auto kZoomToScreenLevel = 1024;
 constexpr auto kPinchZoomStep = 0.25;
@@ -8836,7 +8837,9 @@ bool OverlayWidget::updateOverState(Over newState) {
 	bool result = true;
 	if (_over != newState) {
 		if (!_stories && newState == Over::More && !_ignoringDropdown) {
-			_dropdownShowTimer.callOnce(0);
+			_dropdownShowTimer.callOnce(AyuUiSettings::isClassicDesign()
+				? 0
+				: kDropdownShowDelay);
 		} else {
 			_dropdownShowTimer.cancel();
 		}
@@ -8934,6 +8937,11 @@ void OverlayWidget::updateOver(QPoint pos) {
 
 	if (_pressed || _dragging) return;
 
+	const auto hits = [&](const QRect &nav, const QRect &over) {
+		return (_stories || AyuUiSettings::isClassicDesign())
+			? nav.contains(pos)
+			: over.contains(pos);
+	};
 	using SiblingType = Stories::SiblingType;
 	if (_fullScreenVideo) {
 		updateOverState(Over::Video);
@@ -8962,21 +8970,21 @@ void OverlayWidget::updateOver(QPoint pos) {
 		updateOverState(Over::Date);
 	} else if (!_stories && _headerHasLink && _headerNav.contains(pos)) {
 		updateOverState(Over::Header);
-	} else if (_saveVisible && _saveNav.contains(pos)) {
+	} else if (_saveVisible && hits(_saveNav, _saveNavOver)) {
 		updateOverState(Over::Save);
-	} else if (_shareVisible && _shareNav.contains(pos)) {
+	} else if (_shareVisible && hits(_shareNav, _shareNavOver)) {
 		updateOverState(Over::Share);
-	} else if (_rotateVisible && _rotateNav.contains(pos)) {
+	} else if (_rotateVisible && hits(_rotateNav, _rotateNavOver)) {
 		updateOverState(Over::Rotate);
 	} else if (_document
 		&& documentBubbleShown()
 		&& _docIconRect.contains(pos)) {
 		updateOverState(Over::Icon);
-	} else if (_moreNav.contains(pos)) {
+	} else if (hits(_moreNav, _moreNavOver)) {
 		updateOverState(Over::More);
-	} else if (_drawVisible && _drawNav.contains(pos)) {
+	} else if (_drawVisible && hits(_drawNav, _drawNavOver)) {
 		updateOverState(Over::Draw);
-	} else if (_recognizeVisible && _recognizeNav.contains(pos)) {
+	} else if (_recognizeVisible && hits(_recognizeNav, _recognizeNavOver)) {
 		updateOverState(Over::Recognize);
 	} else if (contentShown() && finalContentRect().contains(pos)) {
 		if (_stories) {

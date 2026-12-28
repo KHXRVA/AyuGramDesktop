@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "profile/profile_back_button.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ui/text/text.h"
 
 #include "styles/style_chat.h"
@@ -87,7 +88,9 @@ void BackButton::paintEvent(QPaintEvent *e) {
 
 	auto p = QPainter(this);
 
-	p.fillRect(e->rect(), st::profileBg);
+	if (!AyuGlass::Under(this)) {
+		p.fillRect(e->rect(), st::profileBg);
+	}
 	st::topBarBack.paint(
 		p,
 		st::historyAdminLogTopBarLeft,

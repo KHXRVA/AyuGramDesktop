@@ -355,7 +355,7 @@ void GifsListWidget::inlineResultsDone(const MTPmessages_BotResults &result) {
 void GifsListWidget::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	auto clip = e->rect();
-	if (!AyuGlass::Active(this)) {
+	if (!AyuGlass::ActiveOver(this, st().bg)) {
 		p.fillRect(clip, st().bg);
 	}
 

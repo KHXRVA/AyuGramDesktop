@@ -1868,7 +1868,7 @@ QRect StickersListWidget::stickerRect(int section, int sel) {
 void StickersListWidget::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	auto clip = e->rect();
-	if (st().bg->c.alpha() > 0 && !AyuGlass::Active(this)) {
+	if (st().bg->c.alpha() > 0 && !AyuGlass::ActiveOver(this, st().bg)) {
 		p.fillRect(clip, st().bg);
 	}
 

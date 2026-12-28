@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/message_bubble.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ui/chat/chat_style.h"
 #include "ui/chat/torn_edge.h"
@@ -15,6 +16,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
+
+#include <QtGui/QPainterPath>
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
@@ -25,7 +28,7 @@ namespace {
 
 using Corner = BubbleCornerRounding;
 
-constexpr auto kIncomingOpacity = 0.85;
+constexpr auto kIncomingOpacity = 0.88;
 
 [[nodiscard]] bool UsePatternBubble(const SimpleBubble &args) {
 	return !args.selected
@@ -41,12 +44,59 @@ constexpr auto kIncomingOpacity = 0.85;
 	return args.st->msgOutBg()->c.alphaF() * wasOpacity;
 }
 
-[[nodiscard]] float64 SolidBubbleOpacity(const SimpleBubble &args) {
-	return (args.outbg
-		|| args.selected
-		|| AyuUiSettings::isClassicDesign())
-		? 1.
-		: kIncomingOpacity;
+[[nodiscard]] QPainterPath BubblePath(const SimpleBubble &args) {
+	auto result = QPainterPath();
+	const auto rect = QRectF(args.geometry);
+	const auto radius = [](Corner corner) {
+		return (corner == Corner::Large)
+			? float64(BubbleRadiusLarge())
+			: (corner == Corner::Small)
+			? float64(BubbleRadiusSmall())
+			: 0.;
+	};
+	const auto bottom = [&](Corner corner) {
+		const auto round = (corner == Corner::Tail)
+			&& AyuSettings::getInstance().removeMessageTail();
+		return radius(round ? Corner::Large : corner);
+	};
+	const auto tl = radius(args.rounding.topLeft);
+	const auto tr = radius(args.rounding.topRight);
+	const auto bl = bottom(args.rounding.bottomLeft);
+	const auto br = bottom(args.rounding.bottomRight);
+	result.moveTo(rect.left() + tl, rect.top());
+	result.lineTo(rect.right() - tr, rect.top());
+	result.arcTo(rect.right() - 2 * tr, rect.top(), 2 * tr, 2 * tr, 90, -90);
+	result.lineTo(rect.right(), rect.bottom() - br);
+	result.arcTo(
+		rect.right() - 2 * br,
+		rect.bottom() - 2 * br,
+		2 * br,
+		2 * br,
+		0,
+		-90);
+	result.lineTo(rect.left() + bl, rect.bottom());
+	result.arcTo(
+		rect.left(),
+		rect.bottom() - 2 * bl,
+		2 * bl,
+		2 * bl,
+		270,
+		-90);
+	result.lineTo(rect.left(), rect.top() + tl);
+	result.arcTo(rect.left(), rect.top(), 2 * tl, 2 * tl, 180, -90);
+	result.closeSubpath();
+	return result;
+}
+
+[[nodiscard]] float64 PaintBubbleGlass(
+		QPainter &p,
+		const SimpleBubble &args) {
+	return (!args.outbg
+		&& !args.selected
+		&& !AyuUiSettings::isClassicDesign()
+		&& AyuGlass::FillBubble(p, BubblePath(args)))
+		? kIncomingOpacity
+		: 1.;
 }
 
 void PaintBubblePiece(
@@ -303,7 +353,7 @@ void PaintSolidBubble(QPainter &p, const SimpleBubble &args) {
 		: QPoint(tail.width(), tail.height());
 
 	const auto wasOpacity = p.opacity();
-	p.setOpacity(wasOpacity * SolidBubbleOpacity(args));
+	p.setOpacity(wasOpacity * PaintBubbleGlass(p, args));
 	PaintBubbleGeneric(args, [&](const QRect &rect) {
 		p.fillRect(rect, bg);
 	}, [&](const QRect &rect) {
@@ -479,10 +529,7 @@ void PaintBubble(QPainter &p, const BubbleWithGaps &args) {
 				style::colorizeImage(mask, color, &solidCache);
 				solidColor = color;
 			}
-			const auto wasOpacity = p.opacity();
-			p.setOpacity(wasOpacity * SolidBubbleOpacity(args.simple));
 			p.drawImage(target, solidCache);
-			p.setOpacity(wasOpacity);
 		}
 	};
 	const auto torn = args.torn;

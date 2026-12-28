@@ -101,6 +101,7 @@ private:
 		bool room) const;
 	void applyLayout(QRectF imageRect);
 	bool layoutAnimationStep(crl::time now);
+	[[nodiscard]] bool canvasExpanded() const;
 	void paintCanvasFill(QPainter &p) const;
 	void updateAudioDisc();
 	void updateAudioDiscGeometry();

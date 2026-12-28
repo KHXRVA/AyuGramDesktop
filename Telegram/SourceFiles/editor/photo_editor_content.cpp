@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "editor/photo_editor_content.h"
 
+#include "editor/photo_editor_common.h"
 #include "base/algorithm.h"
 #include "editor/scene/scene_item_video.h"
 #include "editor/editor_audio_disc_button.h"
@@ -33,7 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Editor {
 namespace {
 
-constexpr auto kExpansionRoomRatio = 0.7;
+constexpr auto kExpansionRoomRatio = 0.5;
 constexpr auto kLayoutSmoothTau = 60.;
 constexpr auto kLayoutMaxFrameDelta = crl::time(64);
 constexpr auto kLayoutEpsilon = 0.5;
@@ -286,7 +287,17 @@ PhotoEditorContent::PhotoEditorContent(
 			p.setRenderHint(
 				QPainter::SmoothPixmapTransform,
 				(size != _imageRect.size()));
-			p.drawPixmap(_imageRect, _photo->pixSingle(size));
+			auto pixmap = _photo->pixSingle(size);
+			if (SoftExpandedEdges() && canvasExpanded()) {
+				pixmap.setDevicePixelRatio(1.);
+				PaintExpandedPhoto(p, {
+					.image = QRectF(_imageRect),
+					.canvas = _imageMatrix.inverted().mapRect(QRectF(
+						_crop->paintRect().translated(_crop->pos()))),
+				}, QBrush(pixmap), pixmap.size());
+			} else {
+				p.drawPixmap(_imageRect, pixmap);
+			}
 		}
 	}, lifetime());
 
@@ -465,12 +476,25 @@ void PhotoEditorContent::setExpansionRoom(bool room) {
 	updateRoom();
 }
 
+bool PhotoEditorContent::canvasExpanded() const {
+	return !Rect(_photoSize).contains(_crop->cropRect());
+}
+
 void PhotoEditorContent::paintCanvasFill(QPainter &p) const {
-	if (Rect(_photoSize).contains(_crop->cropRect())) {
+	if (!canvasExpanded()) {
 		return;
 	}
+	const auto canvas = QRectF(
+		_crop->paintRect().translated(_crop->pos()));
 	auto image = QPainterPath();
-	image.addRect(_imageMatrix.mapRect(QRectF(_imageRect)));
+	if (SoftExpandedEdges()) {
+		image = ExpandedPhotoPath({
+			.image = _imageMatrix.mapRect(QRectF(_imageRect)),
+			.canvas = canvas,
+		});
+	} else {
+		image.addRect(_imageMatrix.mapRect(QRectF(_imageRect)));
+	}
 	const auto fill = _crop->cropPath()
 		.translated(_crop->pos())
 		.subtracted(image);

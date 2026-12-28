@@ -950,8 +950,7 @@ void TabbedSelector::refreshRounding() {
 }
 
 void TabbedSelector::paintSlideFrame(QPainter &p) {
-	const auto transparent = (_st.bg.get() == st::emojiPanBg.get())
-		&& AyuGlass::Active(this);
+	const auto transparent = AyuGlass::ActiveOver(this, _st.bg);
 	if (transparent) {
 		paintContent(p);
 	} else if (_roundRadius > 0) {
@@ -986,7 +985,7 @@ void TabbedSelector::paintBgRoundedPart(QPainter &p) {
 }
 
 void TabbedSelector::paintContent(QPainter &p) {
-	if ((_st.bg.get() == st::emojiPanBg.get()) && AyuGlass::Active(this)) {
+	if (AyuGlass::ActiveOver(this, _st.bg)) {
 		if (_roundRadius <= 0) {
 			AyuGlass::FillBase(p, this, rect(), _st.bg->c);
 		}

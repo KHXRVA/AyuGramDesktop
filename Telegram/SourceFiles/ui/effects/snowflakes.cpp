@@ -183,6 +183,7 @@ void Snowflakes::setBrush(QBrush brush) {
 
 void Snowflakes::createParticle(crl::time now) {
 	constexpr auto kRandomSize = 9;
+	constexpr auto kGoldenRatio = 0.618034;
 	auto random = bytes::vector(kRandomSize);
 	base::RandomFill(random.data(), random.size());
 
@@ -197,7 +198,10 @@ void Snowflakes::createParticle(crl::time now) {
 		.birthTime = now,
 		.deathTime = now + randomInterval(_deathTime, next()),
 		.scale = float64(randomInterval(_scale, next())) / 100.,
-		.relativeX = float64(randomInterval(_relativeX, next())) / 100.,
+		.relativeX = std::fmod(
+			(_created++ * kGoldenRatio)
+				+ randomInterval(_relativeX, next()) / 1000.,
+			1.),
 		.relativeY = float64(randomInterval(_relativeY, next())) / 100.,
 		.velocityX = std::cos(M_PI / 180. * angle) * velocity,
 		.velocityY = std::sin(M_PI / 180. * angle) * velocity,

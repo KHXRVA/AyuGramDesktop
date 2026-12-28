@@ -255,12 +255,14 @@ void TabbedPanel::paintEvent(QPaintEvent *e) {
 	} else {
 		if (!_cache.isNull()) _cache = QPixmap();
 		_shadow.paint(p, innerRect(), st::emojiPanRadius);
-		AyuGlass::FillPanel(
-			p,
-			this,
-			innerRect(),
-			st::emojiPanRadius,
-			st::emojiPanBg->c);
+		if (AyuGlass::ActiveOver(this, _selector->st().bg)) {
+			AyuGlass::FillPanel(
+				p,
+				this,
+				innerRect(),
+				st::emojiPanRadius,
+				st::emojiPanBg->c);
+		}
 	}
 }
 
@@ -426,12 +428,14 @@ QImage TabbedPanel::grabForAnimation() {
 	result.fill(Qt::transparent);
 	if (_selector) {
 		QPainter p(&result);
-		AyuGlass::FillPanel(
-			p,
-			this,
-			innerRect(),
-			st::emojiPanRadius,
-			st::emojiPanBg->c);
+		if (AyuGlass::ActiveOver(this, _selector->st().bg)) {
+			AyuGlass::FillPanel(
+				p,
+				this,
+				innerRect(),
+				st::emojiPanRadius,
+				st::emojiPanBg->c);
+		}
 		Ui::RenderWidget(p, _selector, _selector->pos());
 	}
 

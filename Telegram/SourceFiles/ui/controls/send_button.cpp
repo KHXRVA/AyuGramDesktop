@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/controls/send_button.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "lang/lang_keys.h"
 #include "lang/lang_tag.h"
 #include "lottie/lottie_icon.h"
@@ -356,7 +357,9 @@ void SendButton::paintSend(QPainter &p, bool over) {
 			if (_state.fillBgOverride.isValid()) {
 				p.setBrush(_state.fillBgOverride);
 			} else {
-				p.setBrush(st::windowBgActive);
+				p.setBrush(AyuUiSettings::isClassicDesign()
+					? st::windowBgActive
+					: st::dialogsBgActive);
 			}
 			p.drawEllipse(ellipse);
 		}

@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QStringList>
+#include <QtGui/QPainterPath>
 
 namespace ChatHelpers {
 class Show;
@@ -153,5 +154,18 @@ struct ComposeAnimatedOptions {
 	ComposeAnimatedOptions options = {});
 
 void ApplyShapeMask(QImage &image, const PhotoModifications &mods);
+
+struct ExpandedPhoto {
+	QRectF image;
+	QRectF canvas;
+};
+[[nodiscard]] bool SoftExpandedEdges();
+[[nodiscard]] QPainterPath ExpandedPhotoPath(const ExpandedPhoto &photo);
+[[nodiscard]] QRegion ExpandedPhotoCorners(const QRectF &image);
+void PaintExpandedPhoto(
+	QPainter &p,
+	const ExpandedPhoto &photo,
+	QBrush brush,
+	QSize brushSize);
 
 } // namespace Editor

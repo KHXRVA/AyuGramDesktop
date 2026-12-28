@@ -20,12 +20,16 @@
 #include "window/window_session_controller.h"
 #include "styles/style_ayu_styles.h"
 
+#include <QtGui/QPainterPath>
+
 namespace AyuGlass {
 namespace {
 
 constexpr auto kDownscale = 8;
 constexpr auto kBlurPasses = 2;
 constexpr auto kPanelMinOpacity = 80;
+constexpr auto kCoverShadeNight = 128;
+constexpr auto kCoverShadeDay = 192;
 
 std::vector<Backdrop*> Backdrops;
 
@@ -133,6 +137,11 @@ Backdrop::Backdrop(
 			backdrop->captureLayer();
 		}
 	});
+	AyuUiSettings::setLayerShade([](QWidget *widget, double opacity) {
+		if (const auto backdrop = FindInWindow(widget)) {
+			backdrop->shadeLayer(widget, opacity);
+		}
+	});
 
 	_content->sizeValue() | rpl::skip(1) | rpl::on_next([=] {
 		_stale = true;
@@ -178,6 +187,68 @@ void Backdrop::captureLayer() {
 		Qt::SmoothTransformation));
 }
 
+void Backdrop::watch(not_null<QWidget*> widget) {
+	const auto refresh = crl::guard(_content.get(), [=] {
+		updateAbove();
+	});
+	QObject::connect(
+		widget.get(),
+		&QObject::destroyed,
+		_content.get(),
+		refresh);
+	base::install_event_filter(widget, [=](not_null<QEvent*> e) {
+		if (e->type() == QEvent::Hide || e->type() == QEvent::Show) {
+			refresh();
+		}
+		return base::EventFilterResult::Continue;
+	});
+}
+
+void Backdrop::updateAbove() {
+	if (_above) {
+		_above->update();
+	}
+}
+
+void Backdrop::shadeLayer(not_null<QWidget*> widget, float64 opacity) {
+	if (_layer != widget.get()) {
+		_layer = widget.get();
+		watch(widget);
+	} else if (_layerShade == opacity) {
+		return;
+	}
+	_layerShade = opacity;
+	updateAbove();
+}
+
+void Backdrop::coverLayer(not_null<QWidget*> widget) {
+	_cover = widget.get();
+	watch(widget);
+	updateAbove();
+}
+
+bool Backdrop::paintCover(QPainter &p, not_null<QWidget*> widget) {
+	if (!_cover || !_cover->isVisible() || _layerPixmap.isNull()) {
+		return false;
+	}
+	const auto scale = widget->width() / float64(_layerPixmap.width());
+	const auto part = std::min(
+		int(std::ceil(widget->height() / scale)),
+		_layerPixmap.height());
+	p.save();
+	p.translate(0, widget->height());
+	p.scale(1., -1.);
+	p.drawPixmap(
+		widget->rect(),
+		_layerPixmap,
+		QRect(0, 0, _layerPixmap.width(), part));
+	p.restore();
+	p.fillRect(widget->rect(), QColor(0, 0, 0, Window::Theme::IsNightMode()
+		? kCoverShadeNight
+		: kCoverShadeDay));
+	return true;
+}
+
 void Backdrop::paintAround(QPainter &p, not_null<QWidget*> widget) {
 	const auto window = widget->window();
 	const auto shift = _content->mapTo(window, QPoint())
@@ -195,6 +266,10 @@ void Backdrop::paintAround(QPainter &p, not_null<QWidget*> widget) {
 
 void Backdrop::paintAbove(QPainter &p, not_null<QWidget*> widget) {
 	track(widget);
+	_above = widget.get();
+	if (paintCover(p, widget)) {
+		return;
+	}
 	const auto window = widget->window();
 	const auto shift = _content->mapTo(window, QPoint())
 		- widget->mapTo(window, QPoint());
@@ -216,6 +291,12 @@ void Backdrop::paintAbove(QPainter &p, not_null<QWidget*> widget) {
 	};
 	paint(QRect(0, 0, shift.x(), height), -1);
 	paint(QRect(shift.x(), 0, widget->width() - shift.x(), height), 1);
+	if (_layerShade > 0. && _layer && _layer->isVisible()) {
+		const auto opacity = p.opacity();
+		p.setOpacity(opacity * _layerShade);
+		p.fillRect(widget->rect(), st::layerBg);
+		p.setOpacity(opacity);
+	}
 }
 
 void Backdrop::track(not_null<QWidget*> widget) {
@@ -406,6 +487,29 @@ void FillWindow(
 	Paint(p, FindInWindow(widget), widget, rect, radius, color);
 }
 
+void CoverAbove(not_null<QWidget*> widget) {
+	if (const auto backdrop = FindInWindow(widget)) {
+		backdrop->coverLayer(widget);
+	}
+}
+
+bool FillBubble(QPainter &p, const QPainterPath &path) {
+	const auto device = p.device();
+	if (!device || device->devType() != QInternal::Widget) {
+		return false;
+	}
+	const auto widget = static_cast<QWidget*>(device);
+	const auto backdrop = Find(widget);
+	auto brush = backdrop ? backdrop->brush(widget) : QBrush();
+	if (brush.style() == Qt::NoBrush) {
+		return false;
+	}
+	brush.setTransform(brush.transform() * p.transform().inverted());
+	auto hq = PainterHighQualityEnabler(p);
+	p.fillPath(path, brush);
+	return true;
+}
+
 void Underlay(
 		not_null<QWidget*> widget,
 		const style::color &color,
@@ -441,6 +545,10 @@ bool FillPanel(
 
 bool Active(not_null<QWidget*> widget) {
 	return Find(widget) || FindInWindow(widget);
+}
+
+bool ActiveOver(not_null<QWidget*> widget, const style::color &panelBg) {
+	return (panelBg.get() == st::emojiPanBg.get()) && Active(widget);
 }
 
 void FillBase(

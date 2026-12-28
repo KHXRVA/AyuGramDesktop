@@ -13,6 +13,7 @@
 
 class MainWidget;
 class QPainter;
+class QPainterPath;
 class QWidget;
 
 namespace Ui {
@@ -39,11 +40,16 @@ public:
 	[[nodiscard]] QBrush brush(not_null<QWidget*> widget);
 	void invalidate();
 	void captureLayer();
+	void shadeLayer(not_null<QWidget*> widget, float64 opacity);
+	void coverLayer(not_null<QWidget*> widget);
 	void paintAround(QPainter &p, not_null<QWidget*> widget);
 	void paintAbove(QPainter &p, not_null<QWidget*> widget);
 
 private:
 	void track(not_null<QWidget*> widget);
+	void watch(not_null<QWidget*> widget);
+	void updateAbove();
+	bool paintCover(QPainter &p, not_null<QWidget*> widget);
 	void prepare();
 	void updatePanels();
 
@@ -54,6 +60,10 @@ private:
 	QString _backgroundKey;
 	QPixmap _pixmap;
 	QPixmap _layerPixmap;
+	QPointer<QWidget> _above;
+	QPointer<QWidget> _layer;
+	QPointer<QWidget> _cover;
+	float64 _layerShade = 0.;
 	QSize _size;
 	bool _stale = true;
 
@@ -89,6 +99,8 @@ void FillWindow(
 	QRect rect,
 	float64 radius,
 	const QColor &color);
+void CoverAbove(not_null<QWidget*> widget);
+bool FillBubble(QPainter &p, const QPainterPath &path);
 void Underlay(
 	not_null<QWidget*> widget,
 	const style::color &color,
@@ -100,6 +112,9 @@ bool FillPanel(
 	float64 radius,
 	const QColor &color);
 [[nodiscard]] bool Active(not_null<QWidget*> widget);
+[[nodiscard]] bool ActiveOver(
+	not_null<QWidget*> widget,
+	const style::color &panelBg);
 void FillBase(
 	QPainter &p,
 	not_null<QWidget*> widget,

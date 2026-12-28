@@ -2216,7 +2216,7 @@ void EmojiListWidget::paintEvent(QPaintEvent *e) {
 		p.setCompositionMode(QPainter::CompositionMode_Source);
 		p.fillRect(clip, Qt::transparent);
 		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
-	} else if (st().bg->c.alpha() > 0 && !AyuGlass::Active(this)) {
+	} else if (st().bg->c.alpha() > 0 && !AyuGlass::ActiveOver(this, st().bg)) {
 		p.fillRect(clip, st().bg);
 	}
 	if (!_searchExpandCache.isNull()) {

@@ -7,11 +7,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "editor/photo_editor_common.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "editor/scene/scene.h"
 #include "editor/scene/scene_item_animated.h"
 #include "editor/video/video_clip.h"
 #include "editor/editor_enhance.h"
 #include "ui/painter.h"
+
+#include <QtGui/QPainterPath>
 #include "ui/userpic_view.h"
 
 namespace Editor {
@@ -20,6 +23,14 @@ namespace {
 constexpr auto kAnimatedMaxSide = 854;
 constexpr auto kAnimatedFps = 30.;
 constexpr auto kAnimatedMinDuration = crl::time(1000);
+constexpr auto kSoftRadiusRatio = 0.035;
+constexpr auto kSoftShadowRatio = 1.6;
+constexpr auto kSoftShadowSteps = 8;
+constexpr auto kSoftShadowAlpha = 13;
+
+[[nodiscard]] float64 SoftRadius(const QRectF &image) {
+	return std::min(image.width(), image.height()) * kSoftRadiusRatio;
+}
 
 [[nodiscard]] QImage ExpandCanvas(
 		const QImage &image,
@@ -29,8 +40,15 @@ constexpr auto kAnimatedMinDuration = crl::time(1000);
 	result.fill(Qt::transparent);
 
 	auto p = QPainter(&result);
-	p.setCompositionMode(QPainter::CompositionMode_Source);
-	p.drawImage(-crop.topLeft(), image);
+	if (SoftExpandedEdges() && !image.rect().contains(crop)) {
+		PaintExpandedPhoto(p, {
+			.image = QRectF(-crop.topLeft(), QSizeF(image.size())),
+			.canvas = QRectF(QPointF(), QSizeF(crop.size())),
+		}, QBrush(image), image.size());
+	} else {
+		p.setCompositionMode(QPainter::CompositionMode_Source);
+		p.drawImage(-crop.topLeft(), image);
+	}
 	if (scene) {
 		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
 		auto hq = PainterHighQualityEnabler(p);
@@ -46,12 +64,111 @@ void FillCanvasBackground(
 	auto p = QPainter(&canvas);
 	p.setCompositionMode(QPainter::CompositionMode_DestinationOver);
 	if (!keep.isEmpty()) {
-		p.setClipRegion(QRegion(canvas.rect()) - QRegion(keep));
+		auto kept = QRegion(keep);
+		if (SoftExpandedEdges()) {
+			kept -= ExpandedPhotoCorners(QRectF(keep));
+		}
+		p.setClipRegion(QRegion(canvas.rect()) - kept);
 	}
 	Media::Encode::PaintCanvasBackground(p, canvas.rect(), background);
 }
 
 } // namespace
+
+bool SoftExpandedEdges() {
+	return !AyuUiSettings::isClassicDesign();
+}
+
+QPainterPath ExpandedPhotoPath(const ExpandedPhoto &photo) {
+	const auto &image = photo.image;
+	const auto &canvas = photo.canvas;
+	const auto left = (canvas.left() < image.left() - 0.5);
+	const auto top = (canvas.top() < image.top() - 0.5);
+	const auto right = (canvas.right() > image.right() + 0.5);
+	const auto bottom = (canvas.bottom() > image.bottom() + 0.5);
+	const auto radius = SoftRadius(image);
+	const auto tl = (left || top) ? radius : 0.;
+	const auto tr = (right || top) ? radius : 0.;
+	const auto bl = (left || bottom) ? radius : 0.;
+	const auto br = (right || bottom) ? radius : 0.;
+	auto result = QPainterPath();
+	result.moveTo(image.left() + tl, image.top());
+	result.lineTo(image.right() - tr, image.top());
+	result.arcTo(
+		image.right() - 2 * tr,
+		image.top(),
+		2 * tr,
+		2 * tr,
+		90,
+		-90);
+	result.lineTo(image.right(), image.bottom() - br);
+	result.arcTo(
+		image.right() - 2 * br,
+		image.bottom() - 2 * br,
+		2 * br,
+		2 * br,
+		0,
+		-90);
+	result.lineTo(image.left() + bl, image.bottom());
+	result.arcTo(
+		image.left(),
+		image.bottom() - 2 * bl,
+		2 * bl,
+		2 * bl,
+		270,
+		-90);
+	result.lineTo(image.left(), image.top() + tl);
+	result.arcTo(image.left(), image.top(), 2 * tl, 2 * tl, 180, -90);
+	result.closeSubpath();
+	return result;
+}
+
+QRegion ExpandedPhotoCorners(const QRectF &image) {
+	const auto rect = image.toAlignedRect();
+	const auto side = int(std::ceil(SoftRadius(image))) + 1;
+	const auto right = rect.x() + rect.width() - side;
+	const auto bottom = rect.y() + rect.height() - side;
+	return QRegion(rect.x(), rect.y(), side, side)
+		+ QRegion(right, rect.y(), side, side)
+		+ QRegion(rect.x(), bottom, side, side)
+		+ QRegion(right, bottom, side, side);
+}
+
+void PaintExpandedPhoto(
+		QPainter &p,
+		const ExpandedPhoto &photo,
+		QBrush brush,
+		QSize brushSize) {
+	if (brushSize.isEmpty()) {
+		return;
+	}
+	const auto &image = photo.image;
+	const auto path = ExpandedPhotoPath(photo);
+	auto hq = PainterHighQualityEnabler(p);
+
+	auto canvas = QPainterPath();
+	canvas.addRect(photo.canvas);
+	p.save();
+	p.setClipPath(canvas.subtracted(path), Qt::IntersectClip);
+	const auto spread = SoftRadius(image) * kSoftShadowRatio;
+	for (auto i = 1; i <= kSoftShadowSteps; ++i) {
+		p.strokePath(path, QPen(
+			QColor(0, 0, 0, kSoftShadowAlpha),
+			2. * spread * i / kSoftShadowSteps,
+			Qt::SolidLine,
+			Qt::RoundCap,
+			Qt::RoundJoin));
+	}
+	p.restore();
+
+	auto transform = QTransform::fromTranslate(image.x(), image.y());
+	transform.scale(
+		image.width() / brushSize.width(),
+		image.height() / brushSize.height());
+	brush.setTransform(transform);
+	p.setRenderHint(QPainter::SmoothPixmapTransform);
+	p.fillPath(path, brush);
+}
 
 void ApplyShapeMask(QImage &image, const PhotoModifications &mods) {
 	if (mods.cropMode != EditorData::CropMode::Mask) {
