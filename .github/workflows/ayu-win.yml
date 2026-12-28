@@ -215,10 +215,10 @@ jobs:
           $free = (Get-PSDrive C).Free / 1GB
           Write-Host ('::notice::Before cleanup: {0:N1} GB' -f $free)
           if ($free -lt 35) {
-            Remove-Item "C:\Android", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item "C:\Android", "C:\Program Files\dotnet", "C:\Modules", "C:\Julia", "C:\Program Files\Unity Hub", "C:\Program Files\Azure Cosmos DB Emulator", "C:\Program Files (x86)\Google\Cloud SDK", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
             Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
             Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-            Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item C:\hostedtoolcache\windows\CodeQL, C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
           }
           Write-Host ('::notice::Free: ' + ((Get-PSDrive -PSProvider FileSystem | ForEach-Object { '{0} {1:N1} GB' -f $_.Name, ($_.Free / 1GB) }) -join ', '))
           exit 0
@@ -258,14 +258,18 @@ jobs:
           API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\tmp" | Out-Null
+          Write-Host ('::notice::Free before build: {0:N1} GB' -f ((Get-PSDrive C).Free / 1GB))
           @(
+            "set `"TMP=$env:RUNNER_TEMP\tmp`"",
+            "set `"TEMP=$env:RUNNER_TEMP\tmp`"",
             "call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x64 10.0.26100.0 -vcvars_ver=14.44 || exit /b 1",
             "cd /d `"$env:TBUILD\tdesktop\Telegram`""
           ) | Set-Content "$env:RUNNER_TEMP\env.bat" -Encoding ascii
           @(
             '@echo off',
             "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
-            'call configure.bat -G "Ninja Multi-Config" -D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH% -D CMAKE_CONFIGURATION_TYPES=Release -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF -D AYU_BUILD_PACKER=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON -D AYU_COMMUNITY_BUILD=ON || exit /b 1'
+            'call configure.bat -G "Ninja Multi-Config" -D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH% -D CMAKE_CONFIGURATION_TYPES=Release -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF -D AYU_BUILD_PACKER=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON -D AYU_COMMUNITY_BUILD=OFF || exit /b 1'
           ) | Set-Content "$env:RUNNER_TEMP\configure.bat" -Encoding ascii
           $env:API_ID = $env:API_ID.Trim()
           $env:API_HASH = $env:API_HASH.Trim()
@@ -275,8 +279,8 @@ jobs:
             exit 1
           }
 
-      - name: Build community edition
-        id: community
+      - name: Build regular edition
+        id: first
         env:
           API_ID: ${{ secrets.TDESKTOP_API_ID }}
           API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
@@ -286,8 +290,8 @@ jobs:
             '@echo off',
             "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
             'cmake --build ..\out --config Release --target Telegram -- -k 0 > %RUNNER_TEMP%\build.log 2>&1'
-          ) | Set-Content "$env:RUNNER_TEMP\community.bat" -Encoding ascii
-          $process = Start-Process cmd -ArgumentList '/c', "$env:RUNNER_TEMP\community.bat" -NoNewWindow -PassThru
+          ) | Set-Content "$env:RUNNER_TEMP\regular.bat" -Encoding ascii
+          $process = Start-Process cmd -ArgumentList '/c', "$env:RUNNER_TEMP\regular.bat" -NoNewWindow -PassThru
           $null = $process.Handle
           if (-not $process.WaitForExit(290 * 60 * 1000)) {
             taskkill /T /F /PID $process.Id
@@ -296,35 +300,6 @@ jobs:
           }
           if ($process.ExitCode -ne 0) {
             python "$env:TBUILD\tdesktop\.github\scripts\annotate.py" errors "$env:RUNNER_TEMP\build.log"
-            exit 1
-          }
-          python "$env:TBUILD\tdesktop\.github\scripts\package.py" "$env:TBUILD\tdesktop" community "$env:RUNNER_TEMP\community"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: AyuGram-windows-community
-          path: ${{ runner.temp }}\community
-          retention-days: 7
-
-      - name: Build regular edition
-        env:
-          API_ID: ${{ secrets.TDESKTOP_API_ID }}
-          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
-          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
-        run: |
-          @(
-            '@echo off',
-            "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
-            'call configure.bat -G "Ninja Multi-Config" -D AYU_COMMUNITY_BUILD=OFF || exit /b 1',
-            'cmake --build ..\out --config Release --target Telegram -- -k 0'
-          ) | Set-Content "$env:RUNNER_TEMP\regular.bat" -Encoding ascii
-          cmd /c "$env:RUNNER_TEMP\regular.bat > $env:RUNNER_TEMP\regular.log 2>&1"
-          $failed = $LASTEXITCODE -ne 0
-          $steps = Select-String -Path "$env:RUNNER_TEMP\regular.log" -Pattern '^\[\d+/\d+\]' | Select-Object -Last 1
-          Write-Host "::notice::Regular edition progress: $(if ($steps) { ($steps.Line -split ' ')[0] } else { 'none' })"
-          if ($failed) {
-            python "$env:TBUILD\tdesktop\.github\scripts\annotate.py" errors "$env:RUNNER_TEMP\regular.log"
             exit 1
           }
           python "$env:TBUILD\tdesktop\.github\scripts\package.py" "$env:TBUILD\tdesktop" regular "$env:RUNNER_TEMP\regular"
@@ -336,12 +311,41 @@ jobs:
           path: ${{ runner.temp }}\regular
           retention-days: 7
 
+      - name: Build community edition
+        env:
+          API_ID: ${{ secrets.TDESKTOP_API_ID }}
+          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
+          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
+        run: |
+          @(
+            '@echo off',
+            "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
+            'call configure.bat -G "Ninja Multi-Config" -D AYU_COMMUNITY_BUILD=ON || exit /b 1',
+            'cmake --build ..\out --config Release --target Telegram -- -k 0'
+          ) | Set-Content "$env:RUNNER_TEMP\community.bat" -Encoding ascii
+          cmd /c "$env:RUNNER_TEMP\community.bat > $env:RUNNER_TEMP\community.log 2>&1"
+          $failed = $LASTEXITCODE -ne 0
+          $steps = Select-String -Path "$env:RUNNER_TEMP\community.log" -Pattern '^\[\d+/\d+\]' | Select-Object -Last 1
+          Write-Host "::notice::Community edition progress: $(if ($steps) { ($steps.Line -split ' ')[0] } else { 'none' })"
+          if ($failed) {
+            python "$env:TBUILD\tdesktop\.github\scripts\annotate.py" errors "$env:RUNNER_TEMP\community.log"
+            exit 1
+          }
+          python "$env:TBUILD\tdesktop\.github\scripts\package.py" "$env:TBUILD\tdesktop" community "$env:RUNNER_TEMP\community"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AyuGram-windows-community
+          path: ${{ runner.temp }}\community
+          retention-days: 7
+
       - name: Save source timestamps
-        if: always() && steps.community.outcome != 'skipped'
+        if: always() && steps.first.outcome != 'skipped'
         run: python "$env:TBUILD\tdesktop\.github\scripts\source_mtime.py" save "$env:TBUILD\tdesktop"
 
       - name: Save objects
-        if: always() && steps.community.outcome != 'skipped'
+        if: always() && steps.first.outcome != 'skipped'
         uses: actions/cache/save@v6
         with:
           path: ${{ env.TBUILD }}\tdesktop\out
