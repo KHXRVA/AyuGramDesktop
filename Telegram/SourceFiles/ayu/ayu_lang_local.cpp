@@ -79,7 +79,7 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_SettingsGlassPanels", "Жидкое стекло" },
 	{ "ayu_SettingsGlassOpacity", "Плотность панелей" },
 	{ "ayu_SettingsCustomAppName", "Своё имя клиента" },
-	{ "ayu_SettingsCustomAppNameHint", "Показывается в заголовке окна и на экране входа. Оставьте пустым для AyuGram." },
+	{ "ayu_SettingsCustomAppNameHint", "Показывается в заголовке окна и на экране входа. Оставьте пустым для Yoru." },
 	{ "ayu_SettingsCustomAppNamePlaceholder", "Yoru" },
 	{ "ayu_SettingsRoundVideoSize", "Размер видеосообщений" },
 	{ "ayu_SettingsRoundVideoSizeHint", "Масштаб кружочков в чате." },

@@ -181,6 +181,18 @@ void AyuLanguage::fetchError(QNetworkReply::NetworkError e) {
 	}
 }
 
+namespace {
+
+const auto kKeepOriginalName = std::vector<QString>{
+	u"ayu_IconAlternative"_q,
+	u"ayu_ExteraChatsAlert"_q,
+	u"ayu_SupporterPopup"_q,
+	u"ayu_OfficialResourcePopup"_q,
+	u"ayu_SettingsWatermark"_q,
+};
+
+} // namespace
+
 void AyuLanguage::applyLanguageJson(QJsonDocument doc) {
 	const auto json = doc.object();
 	for (const QString &brokenKey : json.keys()) {
@@ -210,6 +222,11 @@ void AyuLanguage::applyLanguageJson(QJsonDocument doc) {
 			val = val.replace(qsl("%1$s"), qsl("{item}"));
 		} else if (val.contains(qsl("%1$s")) && val.contains(qsl("%2$s"))) {
 			val = val.replace(qsl("%1$s"), qsl("{item1}")).replace(qsl("%2$s"), qsl("{item2}"));
+		}
+
+		if (!ranges::contains(kKeepOriginalName, key)) {
+			val.replace(qsl("AyuGram Desktop"), qsl("Yoru Desktop"));
+			val.replace(qsl("AyuGram"), qsl("Yoru"));
 		}
 
 		Lang::GetInstance().resetValue(key.toUtf8());

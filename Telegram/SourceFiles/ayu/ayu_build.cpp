@@ -12,8 +12,7 @@
 namespace AyuBuild {
 namespace {
 
-constexpr auto kUpdateFeedBase
-	= "https://github.com/KHXRVA/AyuGramDesktop/releases/latest/download/";
+constexpr auto kProjectLink = "https://github.com/KHXRVA/AyuGramDesktop";
 
 } // namespace
 
@@ -37,8 +36,16 @@ QString VersionSuffix() {
 	return IsCommunity() ? (QString::fromUtf8(" by ") + Tag()) : QString();
 }
 
+QString ProjectLink() {
+	return QString::fromLatin1(kProjectLink);
+}
+
+QString ReleasesLink() {
+	return ProjectLink() + u"/releases"_q;
+}
+
 QString UpdateFeedBase() {
-	return QString::fromLatin1(kUpdateFeedBase);
+	return ReleasesLink() + u"/latest/download/"_q;
 }
 
 QString UpdateFeedName() {

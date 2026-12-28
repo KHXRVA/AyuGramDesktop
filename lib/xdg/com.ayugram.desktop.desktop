@@ -1,11 +1,11 @@
 [Desktop Entry]
-Name=AyuGram Desktop
-Comment=Desktop version of AyuGram - ToS breaking Telegram client
-TryExec=AyuGram
-Exec=env DESKTOPINTEGRATION=1 AyuGram -- %U
+Name=Yoru Desktop
+Comment=Unofficial Telegram client based on AyuGram
+TryExec=Yoru
+Exec=env DESKTOPINTEGRATION=1 Yoru -- %U
 Icon=com.ayugram.desktop
 Terminal=false
-StartupWMClass=AyuGram
+StartupWMClass=Yoru
 Type=Application
 Categories=Chat;Network;InstantMessaging;Qt;
 MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;x-scheme-handler/ton;
@@ -17,6 +17,6 @@ X-GNOME-UsesNotifications=true
 X-GNOME-SingleWindow=true
 
 [Desktop Action quit]
-Exec=AyuGram -quit
-Name=Quit AyuGram
+Exec=Yoru -quit
+Name=Quit Yoru
 Icon=application-exit

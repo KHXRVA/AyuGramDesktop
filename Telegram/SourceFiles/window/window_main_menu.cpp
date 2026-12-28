@@ -398,7 +398,7 @@ MainMenu::MainMenu(
 
 	_telegram->setMarkedText(tr::link(
 		AyuSettings::getInstance().effectiveAppNameFull(),
-		u"https://ayugram.one"_q).append(AyuBuild::IsCommunity()
+		AyuBuild::ProjectLink()).append(AyuBuild::IsCommunity()
 			? TextWithEntities{ QString::fromUtf8(" by ") }.append(
 				tr::link(AyuBuild::Tag(), AyuBuild::AuthorLink()))
 			: TextWithEntities()));

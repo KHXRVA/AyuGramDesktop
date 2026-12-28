@@ -15,6 +15,8 @@ namespace AyuBuild {
 [[nodiscard]] QString Author();
 [[nodiscard]] QString AuthorLink();
 [[nodiscard]] QString VersionSuffix();
+[[nodiscard]] QString ProjectLink();
+[[nodiscard]] QString ReleasesLink();
 [[nodiscard]] QString UpdateFeedBase();
 [[nodiscard]] QString UpdateFeedName();
 [[nodiscard]] TextWithEntities ByAuthor();

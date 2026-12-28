@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
 
+#include "ayu/ayu_build.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ui/design/classic_style.h"
 #include "data/data_abstract_structure.h"
@@ -1389,7 +1390,7 @@ bool Application::openInternalUrl(const QString &url, QVariant context) {
 }
 
 QString Application::changelogLink() const {
-	return u"https://github.com/AyuGram/AyuGramDesktop/releases"_q;
+	return AyuBuild::ReleasesLink();
 }
 
 bool Application::openCustomUrl(
