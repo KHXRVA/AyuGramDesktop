@@ -6,19 +6,14 @@
 // Copyright @Radolyn, 2026
 #pragma once
 
-#include "ui/text/text_entity.h"
-
 namespace AyuBuild {
 
 [[nodiscard]] bool IsCommunity();
-[[nodiscard]] QString Tag();
-[[nodiscard]] QString Author();
-[[nodiscard]] QString AuthorLink();
 [[nodiscard]] QString VersionSuffix();
 [[nodiscard]] QString ProjectLink();
+[[nodiscard]] QString ChannelLink();
 [[nodiscard]] QString ReleasesLink();
 [[nodiscard]] QString UpdateFeedBase();
 [[nodiscard]] QString UpdateFeedName();
-[[nodiscard]] TextWithEntities ByAuthor();
 
 } // namespace AyuBuild

@@ -7,12 +7,12 @@
 #include "ayu/ayu_build.h"
 
 #include "ayu_build_config.h"
-#include "ui/text/text_utilities.h"
 
 namespace AyuBuild {
 namespace {
 
 constexpr auto kProjectLink = "https://github.com/KHXRVA/Yoru";
+constexpr auto kChannelLink = "https://t.me/YoruGram";
 
 } // namespace
 
@@ -20,24 +20,16 @@ bool IsCommunity() {
 	return AYU_COMMUNITY_BUILD != 0;
 }
 
-QString Tag() {
-	return IsCommunity() ? QString::fromUtf8(AYU_BUILD_TAG) : QString();
-}
-
-QString Author() {
-	return IsCommunity() ? QString::fromUtf8(AYU_BUILD_AUTHOR) : QString();
-}
-
-QString AuthorLink() {
-	return IsCommunity() ? QString::fromUtf8(AYU_BUILD_AUTHOR_LINK) : QString();
-}
-
 QString VersionSuffix() {
-	return IsCommunity() ? (QString::fromUtf8(" by ") + Tag()) : QString();
+	return IsCommunity() ? u" community"_q : QString();
 }
 
 QString ProjectLink() {
 	return QString::fromLatin1(kProjectLink);
+}
+
+QString ChannelLink() {
+	return QString::fromLatin1(kChannelLink);
 }
 
 QString ReleasesLink() {
@@ -52,14 +44,6 @@ QString UpdateFeedName() {
 	return IsCommunity()
 		? QString::fromLatin1("update.json")
 		: QString::fromLatin1("update-regular.json");
-}
-
-TextWithEntities ByAuthor() {
-	if (!IsCommunity()) {
-		return {};
-	}
-	return TextWithEntities{ QString::fromUtf8(" by ") }.append(
-		Ui::Text::Link(Tag(), AuthorLink()));
 }
 
 } // namespace AyuBuild

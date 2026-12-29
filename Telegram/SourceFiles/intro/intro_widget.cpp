@@ -184,7 +184,6 @@ Widget::Widget(
 	auto footer = TextWithEntities{ QString("%1 v%2").arg(
 		AyuSettings::getInstance().effectiveAppNameFull(),
 		currentVersionText()) };
-	footer.append(AyuBuild::ByAuthor());
 	_footer->setMarkedText(footer);
 	_footer->setLinksTrusted();
 }

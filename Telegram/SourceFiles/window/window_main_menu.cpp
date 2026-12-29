@@ -398,10 +398,7 @@ MainMenu::MainMenu(
 
 	_telegram->setMarkedText(tr::link(
 		AyuSettings::getInstance().effectiveAppNameFull(),
-		AyuBuild::ProjectLink()).append(AyuBuild::IsCommunity()
-			? TextWithEntities{ QString::fromUtf8(" by ") }.append(
-				tr::link(AyuBuild::Tag(), AyuBuild::AuthorLink()))
-			: TextWithEntities()));
+		AyuBuild::ProjectLink()));
 	_telegram->setLinksTrusted();
 	// The canary version is too long for the "Version {version}" form.
 	_version->setMarkedText(

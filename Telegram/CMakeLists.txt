@@ -3454,12 +3454,6 @@ configure_file(
     ${CMAKE_CURRENT_BINARY_DIR}/gen/ayu_build_config.h
     @ONLY
 )
-if (WIN32 AND AYU_COMMUNITY_BUILD)
-    set_source_files_properties(
-        ${res_loc}/winrc/Telegram.rc
-        PROPERTIES COMPILE_DEFINITIONS AYU_COMMUNITY_BUILD
-    )
-endif()
 
 target_compile_definitions(Telegram
 PRIVATE

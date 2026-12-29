@@ -72,18 +72,11 @@ void BuildVersionInfo(SectionBuilder &builder) {
 			ctx.container,
 			AyuSettings::getInstance().customAppNameValue(
 			) | rpl::map([](const QString &) {
-				auto result = TextWithEntities{
-					AyuSettings::getInstance().effectiveAppNameFull()
-						+ QString(" v")
-						+ QString::fromLatin1(AppVersionStr)
-				};
-				if (AyuBuild::IsCommunity()) {
-					result.append(QString(" -")).append(AyuBuild::ByAuthor());
-				}
-				return result;
+				return AyuSettings::getInstance().effectiveAppNameFull()
+					+ QString(" v")
+					+ QString::fromLatin1(AppVersionStr);
 			}),
 			st::boxTitle);
-		label->setLinksTrusted();
 		return {
 			.widget = std::move(label),
 			.align = style::al_top,

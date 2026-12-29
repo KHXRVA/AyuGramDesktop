@@ -66,42 +66,23 @@ void AboutBox(not_null<Ui::GenericBox*> box, Window::SessionController* controll
 
 	auto layout = box->verticalLayout();
 
-	if (AyuBuild::IsCommunity()) {
-		const auto version = layout->add(
-			object_ptr<Ui::FlatLabel>(
-				box,
-				rpl::single(Ui::Text::Link(
-					tr::lng_about_version(
-						tr::now,
-						lt_version,
-						currentVersionText()),
-					Core::App().changelogLink()
-				).append(AyuBuild::ByAuthor())),
-				st::aboutLabel),
-			QMargins(
-				st::boxRowPadding.left(),
-				-st::lineWidth * 3,
-				st::boxRowPadding.right(),
-				st::boxRowPadding.bottom()));
-		version->setLinksTrusted();
-	} else {
-		const auto version = layout->add(
-			object_ptr<Ui::LinkButton>(
-				box,
-				tr::lng_about_version(
-					tr::now,
-					lt_version,
-					currentVersionText()),
-				st::aboutVersionLink),
-			QMargins(
-				st::boxRowPadding.left(),
-				-st::lineWidth * 3,
-				st::boxRowPadding.right(),
-				st::boxRowPadding.bottom()));
-		version->setClickedCallback([=] {
-			File::OpenUrl(Core::App().changelogLink());
-		});
-	}
+	const auto version = layout->add(
+		object_ptr<Ui::LinkButton>(
+			box,
+			tr::lng_about_version(
+				tr::now,
+				lt_version,
+				currentVersionText()),
+			st::aboutVersionLink),
+		QMargins(
+			st::boxRowPadding.left(),
+			-st::lineWidth * 3,
+			st::boxRowPadding.right(),
+			st::boxRowPadding.bottom()));
+	version->setClickedCallback([=] {
+		File::OpenUrl(Core::App().changelogLink());
+	});
+
 
 	Ui::AddSkip(layout, st::aboutTopSkip);
 
@@ -132,6 +113,10 @@ void AboutBox(not_null<Ui::GenericBox*> box, Window::SessionController* controll
 			u"CC BY 3.0"_q,
 			u"https://creativecommons.org/licenses/by/3.0/"_q))));
 	addText(Text());
+	addText(tr::ayu_LinksChannel() | rpl::map([](const QString &text) {
+		return TextWithEntities{ text + u": "_q }.append(
+			Ui::Text::Link(u"@YoruGram"_q, AyuBuild::ChannelLink()));
+	}));
 
 	box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 	box->addLeftButton(

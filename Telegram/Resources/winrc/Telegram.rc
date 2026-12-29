@@ -60,19 +60,11 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "wastelxnd"
-#ifdef AYU_COMMUNITY_BUILD
-            VALUE "FileDescription", "Yoru Desktop - by wastelxnd"
-#else
+            VALUE "CompanyName", "Yoru"
             VALUE "FileDescription", "Yoru Desktop"
-#endif
             VALUE "FileVersion", "7.5.4.0"
             VALUE "LegalCopyright", "Copyright (C) 2014-2026"
-#ifdef AYU_COMMUNITY_BUILD
-            VALUE "ProductName", "Yoru Desktop - by wastelxnd"
-#else
             VALUE "ProductName", "Yoru Desktop"
-#endif
             VALUE "ProductVersion", "7.5.4.0"
         END
     END
