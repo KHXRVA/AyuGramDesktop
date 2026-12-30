@@ -105,13 +105,6 @@ void AboutBox(not_null<Ui::GenericBox*> box, Window::SessionController* controll
 			u"Telegram Desktop"_q,
 			u"https://github.com/telegramdesktop/tdesktop"_q),
 		tr::marked)));
-	addText(rpl::single(TextWithEntities(
-	).append(u"Icons: Wings by sbed, Beast eye by Lorc, "_q).append(
-		Ui::Text::Link(u"game-icons.net"_q, u"https://game-icons.net"_q)
-	).append(u", modified, "_q).append(
-		Ui::Text::Link(
-			u"CC BY 3.0"_q,
-			u"https://creativecommons.org/licenses/by/3.0/"_q))));
 	addText(Text());
 	addText(tr::ayu_LinksChannel() | rpl::map([](const QString &text) {
 		return TextWithEntities{ text + u": "_q }.append(
