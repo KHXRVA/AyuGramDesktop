@@ -51,6 +51,8 @@ jobs:
           python3 .github/scripts/update_feed.py "$RUNNER_TEMP/dist" \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
           (cd "$RUNNER_TEMP/dist" && sha256sum * | tee /dev/stderr | awk '{print "::notice::" $2 " " $1}')
+          title=$(sed -n '1s/^# //p' .github/release-notes.md | tr -d '\r')
+          sed '1,2d' .github/release-notes.md > "$RUNNER_TEMP/notes.md"
           draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)
           if [ "$draft" = false ]; then
             echo "::error::Release $tag is already published."
@@ -61,6 +63,6 @@ jobs:
           gh release create "$tag" "$RUNNER_TEMP"/dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "$tag" \
-            --notes "" \
+            --title "$title" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
             --draft
