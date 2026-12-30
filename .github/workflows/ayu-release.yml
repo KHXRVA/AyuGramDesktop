@@ -50,6 +50,7 @@ jobs:
           tag="${GITHUB_REF_NAME#release-}"
           python3 .github/scripts/update_feed.py "$RUNNER_TEMP/dist" \
             "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
+          rm -f "$RUNNER_TEMP"/dist/*regular*
           (cd "$RUNNER_TEMP/dist" && sha256sum * | tee /dev/stderr | awk '{print "::notice::" $2 " " $1}')
           title=$(sed -n '1s/^# //p' .github/release-notes.md | tr -d '\r')
           sed '1,2d' .github/release-notes.md > "$RUNNER_TEMP/notes.md"
