@@ -3512,6 +3512,13 @@ base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(
 				false,
 				true);
 			chatsFilters->lower();
+			const auto searching = box->lifetime().make_state<bool>(false);
+			const auto searchHeight = box->lifetime().make_state<int>(0);
+			const auto updateFiltersPosition = [=] {
+				chatsFilters->moveToLeft(0, *searching
+					? -chatsFilters->height()
+					: *searchHeight);
+			};
 			rpl::combine(
 				chatsFilters->heightValue(),
 				rpl::producer<bool>([=](auto consumer) {
@@ -3524,11 +3531,14 @@ base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(
 					});
 					return lifetime;
 				})
-			) | rpl::on_next([box](int h, bool hasQuery) {
+			) | rpl::on_next([=](int h, bool hasQuery) {
+				*searching = hasQuery;
+				updateFiltersPosition();
 				box->setAddedTopScrollSkip(hasQuery ? 0 : h);
 			}, box->lifetime());
 			box->multiSelectHeightValue() | rpl::on_next([=](int h) {
-				chatsFilters->moveToLeft(0, h);
+				*searchHeight = h;
+				updateFiltersPosition();
 			}, chatsFilters->lifetime());
 		};
 		auto box = Box<ListBox>(std::move(controller), std::move(init));

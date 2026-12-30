@@ -172,6 +172,7 @@ private:
 	int getTopScrollSkip() const;
 	int getBottomScrollSkip() const;
 	int contentHeight() const;
+	void updateChatsFiltersPosition();
 	void updateScrollSkips();
 
 	void addPeerToMultiSelect(not_null<Data::Thread*> thread);

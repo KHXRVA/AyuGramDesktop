@@ -497,10 +497,10 @@ void ShareBox::prepare() {
 			updateScrollSkips();
 			scrollToY(0);
 		}, lifetime());
-		_select->heightValue() | rpl::on_next([=](int h) {
-			chatsFilters->moveToLeft(0, h);
-		}, chatsFilters->lifetime());
 		_chatsFilters = chatsFilters;
+		_select->heightValue() | rpl::on_next([=] {
+			updateChatsFiltersPosition();
+		}, chatsFilters->lifetime());
 	}
 }
 
@@ -520,7 +520,16 @@ int ShareBox::contentHeight() const {
 	return height() - getTopScrollSkip() - getBottomScrollSkip();
 }
 
+void ShareBox::updateChatsFiltersPosition() {
+	if (_chatsFilters && _inner) {
+		_chatsFilters->moveToLeft(0, _inner->isFilterEmpty()
+			? _select->height()
+			: -_chatsFilters->height());
+	}
+}
+
 void ShareBox::updateScrollSkips() {
+	updateChatsFiltersPosition();
 	setInnerTopSkip(getTopScrollSkip(), true);
 	setInnerBottomSkip(getBottomScrollSkip());
 	if (const auto grid = _inner ? _inner->topicGrid.data() : nullptr) {
