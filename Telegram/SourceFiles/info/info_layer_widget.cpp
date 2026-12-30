@@ -375,7 +375,8 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
 		this,
 		rect().marginsAdded({ 0, 0, 0, _tillBottom ? (2 * radius) : 0 }),
 		radius,
-		st::boxBg->c);
+		st::boxBg->c,
+		false);
 	p.setClipping(false);
 	if (glass) {
 		return;

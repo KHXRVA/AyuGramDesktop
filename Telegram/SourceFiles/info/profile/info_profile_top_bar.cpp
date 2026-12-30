@@ -2175,7 +2175,8 @@ void TopBar::paintEdges(QPainter &p, const QRect &clip) const {
 			const_cast<TopBar*>(this),
 			rect().marginsAdded({ 0, 0, 0, 2 * radius }),
 			radius,
-			st::boxBg->c);
+			st::boxBg->c,
+			false);
 		p.restore();
 		if (!glass) {
 			paintEdges(p, clip, st::boxDividerBg);

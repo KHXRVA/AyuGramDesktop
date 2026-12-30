@@ -6,6 +6,7 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/glass/glass_lock.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ui/chat/chat_theme.h"
 #include "ui/image/image_prepare.h"
 #include "ui/painter.h"
@@ -101,19 +102,25 @@ void LockBackdrop::paintWallpaper(QPainter &p, QSize size, QRect clip) {
 }
 
 void LockBackdrop::paint(QPainter &p, QRect clip) {
-	paintWallpaper(p, _owner->size(), clip);
+	const auto canvas = Canvas(_owner);
+	p.save();
+	p.translate(canvas.topLeft());
+	paintWallpaper(p, canvas.size(), clip.translated(-canvas.topLeft()));
+	p.restore();
 }
 
 void LockBackdrop::paintAbove(QPainter &p, not_null<QWidget*> widget) {
+	const auto window = widget->window();
+	const auto shift = _owner->mapTo(window, QPoint())
+		- widget->mapTo(window, QPoint());
 	p.save();
-	p.translate(0, widget->height());
-	p.scale(1., -1.);
-	paintWallpaper(p, _owner->size(), widget->rect());
+	p.translate(shift);
+	paint(p, widget->rect().translated(-shift));
 	p.restore();
 }
 
 void LockBackdrop::prepare() {
-	const auto size = _owner->size();
+	const auto size = Canvas(_owner).size();
 	if (size.isEmpty() || _blurred.size() == size) {
 		return;
 	}
@@ -145,7 +152,10 @@ void LockBackdrop::paintCard(QPainter &p, QRect rect, float64 radius) {
 	auto tint = st::windowBg->c;
 	p.setPen(Qt::NoPen);
 	if (!_blurred.isNull()) {
-		p.setBrush(QBrush(_blurred));
+		const auto shift = Canvas(_owner).topLeft();
+		auto brush = QBrush(_blurred);
+		brush.setTransform(QTransform::fromTranslate(shift.x(), shift.y()));
+		p.setBrush(brush);
 		p.drawRoundedRect(rect, radius, radius);
 		tint.setAlphaF(kCardOpacity);
 	}

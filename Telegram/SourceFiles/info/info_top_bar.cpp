@@ -520,7 +520,8 @@ void TopBar::paintEvent(QPaintEvent *e) {
 		this,
 		rect().marginsAdded({ 0, 0, 0, 2 * _st.radius }),
 		_st.radius,
-		_st.bg->c);
+		_st.bg->c,
+		false);
 	p.setClipping(false);
 	if (glass) {
 		return;

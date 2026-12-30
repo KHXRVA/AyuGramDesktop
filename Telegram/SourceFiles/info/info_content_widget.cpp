@@ -172,7 +172,8 @@ void ContentWidget::paintEvent(QPaintEvent *e) {
 			this,
 			rect().marginsAdded({ 0, 0, 0, 2 * radius }),
 			radius,
-			_bg->c);
+			_bg->c,
+			false);
 		return;
 	} else if (_paintPadding.isNull()) {
 		p.fillRect(e->rect(), _bg);

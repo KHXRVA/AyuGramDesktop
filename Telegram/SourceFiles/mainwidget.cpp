@@ -101,6 +101,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ui/glass/glass_backdrop.h"
+#include "ayu/ayu_settings.h"
 #include "ayu/features/forward/ayu_forward.h"
 
 
@@ -346,6 +347,10 @@ MainWidget::MainWidget(
 		_webCorners->update();
 	}, _webCorners->lifetime());
 	_webCorners->hide();
+	AyuSettings::getInstance().glassPanelsChanges(
+	) | rpl::on_next([=] {
+		crl::on_main(this, [=] { updateControlsGeometry(); });
+	}, _webCorners->lifetime());
 
 	_history->cancelRequests(
 	) | rpl::on_next([=] {
@@ -2885,11 +2890,13 @@ void MainWidget::paintWebCorners(QRect clip) {
 	p.setClipRegion(_webCornersSquares.intersected(clip));
 	p.setClipPath(_webCornersPath, Qt::IntersectClip);
 	if (AyuGlass::Enabled()) {
+		const auto canvas = AyuGlass::Canvas(this);
+		p.translate(canvas.topLeft());
 		Window::SectionWidget::PaintBackground(
 			p,
 			_controller->currentChatTheme(),
-			size(),
-			area);
+			canvas.size(),
+			area.translated(-canvas.topLeft()));
 	} else {
 		p.fillRect(area, webOuterColor());
 	}
@@ -3169,7 +3176,7 @@ void MainWidget::updateControlsGeometry() {
 				mainLeft,
 				margin + _callTopBarHeight + _exportTopBarHeight);
 		}
-		const auto pill = st::webLookPill;
+		const auto pill = AyuGlass::Enabled() ? st::webLookPill : 0;
 		const auto pillTop = mainSectionTop ? 0 : pill;
 		const auto historyCard = QRect(
 			mainLeft - pill,

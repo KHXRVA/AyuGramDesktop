@@ -11,6 +11,7 @@
 #include "ui/effects/animations.h"
 #include "ayu/ui/glass/glass_lock.h"
 
+#include "ui/power_saving.h"
 #include "ui/ui_utility.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ayu_settings.h"
@@ -35,8 +36,28 @@ constexpr auto kPanelMinOpacity = 80;
 constexpr auto kNotificationOpacity = 0.82;
 constexpr auto kCoverShadeNight = 128;
 constexpr auto kCoverShadeDay = 192;
+constexpr auto kReadableContrast = 3.;
+constexpr auto kReadableThemePart = 0.75;
+constexpr auto kReadableKnee = 0.6;
+constexpr auto kLiveMargin = 8 * kDownscale;
+constexpr auto kLiveMinInterval = crl::time(80);
+constexpr auto kLiveIdleInterval = crl::time(240);
+constexpr auto kLiveSlowInterval = crl::time(1000);
+constexpr auto kLiveLoadFactor = 12;
 
 std::vector<Backdrop*> Backdrops;
+std::vector<QPointer<QWidget>> Titles;
+int CapturingDepth = 0;
+
+[[nodiscard]] QWidget *FindTitle(not_null<QWidget*> owner) {
+	const auto window = owner->window();
+	for (const auto &title : Titles) {
+		if (title && title->window() == window && !title->isHidden()) {
+			return title.data();
+		}
+	}
+	return nullptr;
+}
 
 [[nodiscard]] Backdrop *Find(not_null<QWidget*> widget) {
 	if (!Enabled()) {
@@ -50,15 +71,16 @@ std::vector<Backdrop*> Backdrops;
 	return nullptr;
 }
 
-[[nodiscard]] Backdrop *FindInWindow(not_null<QWidget*> widget) {
-	if (!Enabled()) {
-		return nullptr;
-	}
+[[nodiscard]] Backdrop *FindAnyInWindow(not_null<QWidget*> widget) {
 	const auto window = widget->window();
 	const auto i = ranges::find_if(Backdrops, [&](Backdrop *backdrop) {
 		return (backdrop->content()->window() == window);
 	});
 	return (i != end(Backdrops)) ? *i : nullptr;
+}
+
+[[nodiscard]] Backdrop *FindInWindow(not_null<QWidget*> widget) {
+	return Enabled() ? FindAnyInWindow(widget) : nullptr;
 }
 
 [[nodiscard]] QImage Blurred(QImage image) {
@@ -82,6 +104,99 @@ std::vector<Backdrop*> Backdrops;
 	return color;
 }
 
+[[nodiscard]] float64 Linear(float64 value) {
+	return (value <= 0.04045)
+		? (value / 12.92)
+		: std::pow((value + 0.055) / 1.055, 2.4);
+}
+
+[[nodiscard]] float64 FromLinear(float64 value) {
+	return (value <= 0.0031308)
+		? (value * 12.92)
+		: (1.055 * std::pow(value, 1. / 2.4) - 0.055);
+}
+
+[[nodiscard]] float64 Luminance(const QColor &color) {
+	return 0.2126 * Linear(color.redF())
+		+ 0.7152 * Linear(color.greenF())
+		+ 0.0722 * Linear(color.blueF());
+}
+
+[[nodiscard]] float64 Luma(int red, int green, int blue) {
+	return (0.299 * red + 0.587 * green + 0.114 * blue) / 255.;
+}
+
+[[nodiscard]] QImage Readable(QImage image, int minimum) {
+	const auto bg = st::windowBg->c;
+	const auto text = Luminance(st::windowSubTextFg->c);
+	const auto back = Luminance(bg);
+	const auto night = (text > back);
+	const auto own = night
+		? ((text + 0.05) / (back + 0.05))
+		: ((back + 0.05) / (text + 0.05));
+	const auto contrast = std::min(
+		kReadableContrast,
+		own * kReadableThemePart);
+	const auto alpha = Tint(QColor(0, 0, 0), minimum).alphaF();
+	if (contrast <= 1. || alpha >= 0.99) {
+		return image;
+	}
+	const auto target = night
+		? ((text + 0.05) / contrast - 0.05)
+		: ((text + 0.05) * contrast - 0.05);
+	const auto tone = FromLinear(std::clamp(target, 0., 1.));
+	const auto tint = Luma(bg.red(), bg.green(), bg.blue());
+	const auto edge = (tone - tint * alpha) / (1. - alpha);
+	const auto from = night ? tint : (1. - tint);
+	const auto limit = std::clamp(night ? edge : (1. - edge), from, 1.);
+
+	image = std::move(image).convertToFormat(
+		QImage::Format_ARGB32_Premultiplied);
+	const auto width = image.width();
+	const auto height = image.height();
+	const auto level = [&](QRgb pixel) {
+		const auto luma = Luma(qRed(pixel), qGreen(pixel), qBlue(pixel));
+		return night ? luma : (1. - luma);
+	};
+	auto top = 0.;
+	for (auto y = 0; y != height; ++y) {
+		const auto line = reinterpret_cast<const QRgb*>(
+			image.constScanLine(y));
+		for (auto x = 0; x != width; ++x) {
+			top = std::max(top, level(line[x]));
+		}
+	}
+	const auto knee = limit * kReadableKnee;
+	if (top <= limit || limit - knee < 0.001) {
+		return image;
+	}
+	const auto power = std::min((top - knee) / (limit - knee), 2.);
+	for (auto y = 0; y != height; ++y) {
+		const auto line = reinterpret_cast<QRgb*>(image.scanLine(y));
+		for (auto x = 0; x != width; ++x) {
+			const auto was = level(line[x]);
+			if (was <= knee) {
+				continue;
+			}
+			const auto part = std::min((was - knee) / (top - knee), 1.);
+			const auto now = knee
+				+ (limit - knee) * (1. - std::pow(1. - part, power));
+			const auto ratio = now / was;
+			const auto apply = [&](int value) {
+				return night
+					? int(base::SafeRound(value * ratio))
+					: (255 - int(base::SafeRound((255 - value) * ratio)));
+			};
+			line[x] = qRgba(
+				apply(qRed(line[x])),
+				apply(qGreen(line[x])),
+				apply(qBlue(line[x])),
+				255);
+		}
+	}
+	return image;
+}
+
 void Paint(
 		QPainter &p,
 		Backdrop *backdrop,
@@ -89,8 +204,11 @@ void Paint(
 		QRect rect,
 		float64 radius,
 		const QColor &color,
-		bool panel = false) {
-	const auto brush = backdrop ? backdrop->brush(widget) : QBrush();
+		bool panel = false,
+		bool floating = false) {
+	const auto brush = backdrop
+		? backdrop->brush(widget, floating)
+		: QBrush();
 	const auto glass = (brush.style() != Qt::NoBrush);
 	const auto tint = glass
 		? Tint(color, panel ? kPanelMinOpacity : 0)
@@ -123,6 +241,22 @@ bool Under(not_null<QWidget*> widget) {
 	return (Find(widget) != nullptr);
 }
 
+bool Capturing() {
+	return (CapturingDepth > 0);
+}
+
+QRect Canvas(not_null<QWidget*> content) {
+	const auto window = content->window();
+	const auto origin = content->mapTo(window, QPoint());
+	const auto title = FindTitle(content);
+	if (!title) {
+		return content->rect().marginsAdded({ origin.x(), 0, 0, 0 });
+	}
+	return content->rect().united(QRect(
+		title->mapTo(window, QPoint()) - origin,
+		title->size()));
+}
+
 Backdrop::Backdrop(
 	not_null<MainWidget*> content,
 	not_null<Window::SessionController*> controller)
@@ -139,7 +273,7 @@ Backdrop::Backdrop(
 	});
 	AyuUiSettings::setLayerCapture([](QWidget *widget) {
 		if (const auto backdrop = FindInWindow(widget)) {
-			backdrop->captureLayer();
+			backdrop->captureLayer(widget);
 		}
 	});
 	AyuUiSettings::setLayerShade([](QWidget *widget, double opacity) {
@@ -179,17 +313,302 @@ not_null<QWidget*> Backdrop::content() const {
 	return _content;
 }
 
-void Backdrop::captureLayer() {
-	_layerPixmap = QPixmap();
+void Backdrop::captureLayer(not_null<QWidget*> layer) {
 	if (!_content->isVisible() || _content->size().isEmpty()) {
 		return;
 	}
-	auto image = Ui::GrabWidgetToImage(_content, QRect(), Qt::black);
+	const auto root = layerRoot(layer);
+	if (!root) {
+		return;
+	}
+	const auto i = ranges::find_if(_live, [&](const auto &entry) {
+		return (entry->root == root);
+	});
+	const auto entry = (i != end(_live))
+		? not_null(i->get())
+		: createLive(root, true);
+	refreshLive(entry, root->rect());
+}
+
+QWidget *Backdrop::layerRoot(not_null<QWidget*> widget) const {
+	const auto window = _content->window();
+	if (widget->window() != window || _content->isAncestorOf(widget)) {
+		return nullptr;
+	}
+	auto root = widget.get();
+	while (root != window
+		&& root->parentWidget()
+		&& !root->parentWidget()->isAncestorOf(_content)) {
+		root = root->parentWidget();
+	}
+	if (root == window
+		|| !root->parentWidget()
+		|| root->isAncestorOf(_content)) {
+		return nullptr;
+	}
+	const auto content = QRect(
+		_content->mapTo(window, QPoint()),
+		_content->size());
+	const auto geometry = QRect(root->mapTo(window, QPoint()), root->size());
+	return geometry.intersects(content) ? root : nullptr;
+}
+
+bool Backdrop::overlapsLower(not_null<QWidget*> widget) const {
+	const auto geometry = QRect(
+		widget->mapTo(_content.get(), QPoint()),
+		widget->size());
+	auto child = widget.get();
+	while (child != _content.get()) {
+		const auto parent = child->parentWidget();
+		for (const auto object : parent->children()) {
+			if (object == child) {
+				break;
+			}
+			const auto lower = qobject_cast<QWidget*>(object);
+			if (!lower || lower->isHidden() || lower->isWindow()) {
+				continue;
+			}
+			const auto position = lower->mapTo(_content.get(), QPoint());
+			if (geometry.intersects(QRect(position, lower->size()))) {
+				return true;
+			}
+		}
+		child = parent;
+	}
+	return false;
+}
+
+auto Backdrop::createLive(not_null<QWidget*> root, bool layer)
+-> not_null<Live*> {
+	_live.push_back(std::make_unique<Live>());
+	const auto result = not_null(_live.back().get());
+	result->root = root.get();
+	result->layer = layer;
+	result->interval = kLiveIdleInterval;
+	result->timer.setCallback([=] { checkLive(result); });
+	result->timer.callOnce(result->interval);
+	return result;
+}
+
+auto Backdrop::live(not_null<QWidget*> widget, bool floating) -> Live* {
+	const auto i = ranges::find_if(_live, [&](const auto &entry) {
+		const auto root = entry->root.data();
+		return root
+			&& (root == widget.get() || root->isAncestorOf(widget));
+	});
+	const auto known = (i != end(_live)) ? i->get() : nullptr;
+	if (Capturing()) {
+		return (known && !known->pixmap.isNull()) ? known : nullptr;
+	} else if (known) {
+		if (known->pixmap.size() != known->root->size()) {
+			refreshLive(known, known->root->rect());
+		}
+		return known->pixmap.isNull() ? nullptr : known;
+	}
+	const auto inside = _content->isAncestorOf(widget);
+	const auto root = !inside
+		? layerRoot(widget)
+		: (floating && overlapsLower(widget))
+		? widget.get()
+		: nullptr;
+	if (!root || root->size().isEmpty()) {
+		return nullptr;
+	}
+	const auto result = createLive(root, !inside);
+	refreshLive(result, root->rect());
+	return result->pixmap.isNull() ? nullptr : result.get();
+}
+
+QImage Backdrop::renderBelow(not_null<Live*> live, QRect outer) {
+	const auto root = not_null(live->root.data());
+	const auto ratio = style::DevicePixelRatio();
+	auto result = QImage(
+		outer.size() * ratio,
+		QImage::Format_ARGB32_Premultiplied);
+	result.setDevicePixelRatio(ratio);
+	result.fill(OuterColor());
+
+	++CapturingDepth;
+	const auto guard = gsl::finally([] { --CapturingDepth; });
+
+	const auto window = _content->window();
+	const auto start = root->mapTo(window, QPoint()) + outer.topLeft();
+	auto p = QPainter(&result);
+	paintCanvas(
+		p,
+		_content->mapTo(window, QPoint()) - start,
+		QRect(QPoint(), outer.size()));
+
+	const auto top = live->layer
+		? root->parentWidget()
+		: static_cast<QWidget*>(_content.get());
+	auto chain = std::vector<QPointer<QWidget>>();
+	for (auto i = root.get(); i && i != top; i = i->parentWidget()) {
+		chain.push_back(i);
+	}
+	for (const auto &child : ranges::views::reverse(chain)) {
+		if (!child || !child->parentWidget()) {
+			break;
+		}
+		auto lower = std::vector<QPointer<QWidget>>();
+		for (const auto object : child->parentWidget()->children()) {
+			if (object == child.data()) {
+				if (live->layer) {
+					continue;
+				}
+				break;
+			}
+			if (const auto widget = qobject_cast<QWidget*>(object)) {
+				lower.push_back(widget);
+			}
+		}
+		for (const auto &widget : lower) {
+			if (!widget || widget->isHidden() || widget->isWindow()) {
+				continue;
+			}
+			const auto position = widget->mapTo(window, QPoint()) - start;
+			const auto visible = QRect(position, widget->size()).intersected(
+				QRect(QPoint(), outer.size()));
+			if (!visible.isEmpty()) {
+				Ui::RenderWidget(
+					p,
+					widget.data(),
+					visible.topLeft(),
+					visible.translated(-position));
+			}
+		}
+	}
+	p.end();
+	return result;
+}
+
+bool Backdrop::refreshLive(not_null<Live*> live, QRect area) {
+	const auto root = live->root.data();
+	if (!root || area.isEmpty() || !_content->isVisible()) {
+		return false;
+	}
+	const auto resized = (live->pixmap.size() != root->size());
+	if (resized) {
+		area = root->rect();
+	}
+	const auto align = [](int value) {
+		return int(std::floor(value / float64(kDownscale))) * kDownscale;
+	};
+	const auto left = align(area.x() - kLiveMargin);
+	const auto top = align(area.y() - kLiveMargin);
+	const auto right = align(
+		area.x() + area.width() + kLiveMargin + kDownscale - 1);
+	const auto bottom = align(
+		area.y() + area.height() + kLiveMargin + kDownscale - 1);
+	const auto outer = QRect(left, top, right - left, bottom - top);
+
+	auto image = renderBelow(live, outer);
+	if (!live->root) {
+		return false;
+	}
 	image.setDevicePixelRatio(1.);
-	_layerPixmap = QPixmap::fromImage(Blurred(std::move(image)).scaled(
-		_content->size(),
+	auto small = Readable(
+		Blurred(std::move(image)),
+		live->layer ? 0 : kPanelMinOpacity);
+	if (!resized && live->outer == outer && live->small == small) {
+		return false;
+	}
+	live->outer = outer;
+	live->small = small;
+	const auto full = small.scaled(
+		outer.size(),
 		Qt::IgnoreAspectRatio,
-		Qt::SmoothTransformation));
+		Qt::SmoothTransformation);
+	if (resized) {
+		live->pixmap = QPixmap(root->size());
+		live->pixmap.fill(OuterColor());
+	}
+	auto p = QPainter(&live->pixmap);
+	p.setCompositionMode(QPainter::CompositionMode_Source);
+	p.drawImage(area.topLeft(), full, area.translated(-outer.topLeft()));
+	return true;
+}
+
+QRect Backdrop::liveArea(not_null<Live*> live) const {
+	const auto root = live->root.data();
+	auto result = QRect();
+	for (const auto &panel : _panels) {
+		if (panel
+			&& panel->isVisible()
+			&& (panel == root || root->isAncestorOf(panel))) {
+			result = result.united(QRect(
+				panel->mapTo(root, QPoint()),
+				panel->size()));
+		}
+	}
+	return result.intersected(root->rect());
+}
+
+void Backdrop::checkLive(not_null<Live*> live) {
+	const auto root = live->root.data();
+	if (!root || !root->isVisible()) {
+		crl::on_main(_content.get(), [=] {
+			dropHiddenLive();
+		});
+		return;
+	}
+	const auto window = root->window();
+	const auto paused = window->isMinimized()
+		|| !Enabled()
+		|| PowerSaving::On(PowerSaving::kChatBackground);
+	const auto area = paused ? QRect() : liveArea(live);
+	if (area.isEmpty()) {
+		live->timer.callOnce(kLiveSlowInterval);
+		return;
+	}
+	const auto started = crl::profile();
+	const auto changed = refreshLive(live, area);
+	const auto spent = crl::time((crl::profile() - started) / 1000);
+	const auto idle = window->isActiveWindow()
+		? kLiveIdleInterval
+		: kLiveSlowInterval;
+	const auto fast = std::clamp(
+		spent * kLiveLoadFactor,
+		kLiveMinInterval,
+		kLiveSlowInterval);
+	live->interval = changed
+		? fast
+		: std::max(std::min(live->interval * 2, idle), fast);
+	live->timer.callOnce(live->interval);
+	if (!changed) {
+		return;
+	}
+	for (const auto &panel : _panels) {
+		if (panel && (panel == root || root->isAncestorOf(panel))) {
+			panel->update();
+		}
+	}
+}
+
+void Backdrop::dropHiddenLive() {
+	_live.erase(
+		ranges::remove_if(_live, [](const std::unique_ptr<Live> &entry) {
+			return !entry->root || !entry->root->isVisible();
+		}),
+		end(_live));
+	for (const auto &entry : _live) {
+		if (!entry->timer.isActive()) {
+			entry->timer.callOnce(kLiveMinInterval);
+		}
+	}
+}
+
+void Backdrop::paintCanvas(QPainter &p, QPoint shift, QRect clip) {
+	const auto canvas = Canvas(_content.get());
+	const auto offset = shift + canvas.topLeft();
+	p.save();
+	p.translate(offset);
+	Window::SectionWidget::PaintBackground(
+		p,
+		_controller->currentChatTheme(),
+		canvas.size(),
+		clip.translated(-offset));
+	p.restore();
 }
 
 void Backdrop::watch(not_null<QWidget*> widget) {
@@ -237,20 +656,27 @@ void Backdrop::coverLayer(not_null<QWidget*> widget) {
 }
 
 bool Backdrop::paintCover(QPainter &p, not_null<QWidget*> widget) {
-	if (!_cover || !_cover->isVisible() || _layerPixmap.isNull()) {
+	if (!_cover || !_cover->isVisible()) {
 		return false;
 	}
-	const auto scale = widget->width() / float64(_layerPixmap.width());
+	const auto i = ranges::find_if(_live, [&](const auto &entry) {
+		return entry->root && entry->root->isAncestorOf(_cover);
+	});
+	if (i == end(_live) || (*i)->pixmap.isNull()) {
+		return false;
+	}
+	const auto &pixmap = (*i)->pixmap;
+	const auto scale = widget->width() / float64(pixmap.width());
 	const auto part = std::min(
 		int(std::ceil(widget->height() / scale)),
-		_layerPixmap.height());
+		pixmap.height());
 	p.save();
 	p.translate(0, widget->height());
 	p.scale(1., -1.);
 	p.drawPixmap(
 		widget->rect(),
-		_layerPixmap,
-		QRect(0, 0, _layerPixmap.width(), part));
+		pixmap,
+		QRect(0, 0, pixmap.width(), part));
 	p.restore();
 	p.fillRect(widget->rect(), QColor(0, 0, 0, Window::Theme::IsNightMode()
 		? kCoverShadeNight
@@ -260,17 +686,10 @@ bool Backdrop::paintCover(QPainter &p, not_null<QWidget*> widget) {
 
 void Backdrop::paintAround(QPainter &p, not_null<QWidget*> widget) {
 	const auto window = widget->window();
-	const auto shift = _content->mapTo(window, QPoint())
-		- widget->mapTo(window, QPoint());
-	p.save();
-	p.translate(shift);
-	p.scale(-1., 1.);
-	Window::SectionWidget::PaintBackground(
+	paintCanvas(
 		p,
-		_controller->currentChatTheme(),
-		_content->size(),
-		QRect(0, -shift.y(), widget->width(), widget->height()));
-	p.restore();
+		_content->mapTo(window, QPoint()) - widget->mapTo(window, QPoint()),
+		widget->rect());
 }
 
 void Backdrop::paintAbove(QPainter &p, not_null<QWidget*> widget) {
@@ -279,27 +698,7 @@ void Backdrop::paintAbove(QPainter &p, not_null<QWidget*> widget) {
 	if (paintCover(p, widget)) {
 		return;
 	}
-	const auto window = widget->window();
-	const auto shift = _content->mapTo(window, QPoint())
-		- widget->mapTo(window, QPoint());
-	const auto height = widget->height();
-	const auto paint = [&](QRect clip, int scale) {
-		if (clip.isEmpty()) {
-			return;
-		}
-		p.save();
-		p.setClipRect(clip);
-		p.translate(shift);
-		p.scale(scale, -1.);
-		Window::SectionWidget::PaintBackground(
-			p,
-			_controller->currentChatTheme(),
-			_content->size(),
-			QRect(0, 0, clip.width(), height));
-		p.restore();
-	};
-	paint(QRect(0, 0, shift.x(), height), -1);
-	paint(QRect(shift.x(), 0, widget->width() - shift.x(), height), 1);
+	paintAround(p, widget);
 	if (_layerShade > 0. && _layer && _layer->isVisible()) {
 		const auto opacity = p.opacity();
 		p.setOpacity(opacity * _layerShade);
@@ -319,7 +718,16 @@ void Backdrop::track(not_null<QWidget*> widget) {
 
 void Backdrop::invalidate() {
 	_stale = true;
-	_layerPixmap = QPixmap();
+	for (const auto &entry : _live) {
+		entry->interval = kLiveMinInterval;
+		if (!entry->timer.isActive()
+			|| entry->timer.remainingTime() > kLiveMinInterval) {
+			entry->timer.callOnce(kLiveMinInterval);
+		}
+	}
+	if (const auto title = FindTitle(_content)) {
+		title->update();
+	}
 	updatePanels();
 }
 
@@ -338,9 +746,10 @@ void Backdrop::updatePanels() {
 void Backdrop::prepare() {
 	const auto theme = _controller->currentChatTheme();
 	const auto &key = theme->background().key;
-	const auto size = _content->size();
+	const auto canvas = Canvas(_content.get());
+	const auto size = canvas.size();
 	const auto changed = (_theme != theme) || (_backgroundKey != key);
-	if (!_stale && !changed && _size == size && !_pixmap.isNull()) {
+	if (!_stale && !changed && _canvas == canvas && !_pixmap.isNull()) {
 		return;
 	}
 	if (changed) {
@@ -359,7 +768,7 @@ void Backdrop::prepare() {
 		}
 	}
 	_stale = false;
-	_size = size;
+	_canvas = canvas;
 	if (size.isEmpty()) {
 		_pixmap = QPixmap();
 		return;
@@ -385,52 +794,31 @@ void Backdrop::prepare() {
 	for (auto i = 0; i != kBlurPasses; ++i) {
 		image = Images::Blur(std::move(image), true);
 	}
-	_pixmap = QPixmap::fromImage(image.scaled(
+	_pixmap = QPixmap::fromImage(Readable(std::move(image), 0).scaled(
 		size,
 		Qt::IgnoreAspectRatio,
 		Qt::SmoothTransformation));
 }
 
-QBrush Backdrop::brush(not_null<QWidget*> widget) {
+QBrush Backdrop::brush(not_null<QWidget*> widget, bool floating) {
 	track(widget);
+	if (const auto entry = live(widget, floating)) {
+		auto result = QBrush(entry->pixmap);
+		const auto offset = widget->mapTo(entry->root.data(), QPoint());
+		result.setTransform(
+			QTransform::fromTranslate(-offset.x(), -offset.y()));
+		return result;
+	}
 	prepare();
 	if (_pixmap.isNull()) {
 		return QBrush();
 	}
 	auto result = QBrush(_pixmap);
-	if (_content->isAncestorOf(widget)) {
-		const auto offset = widget->mapTo(_content.get(), QPoint());
-		result.setTransform(
-			QTransform::fromTranslate(-offset.x(), -offset.y()));
-		return result;
-	}
 	const auto window = widget->window();
-	const auto position = widget->mapTo(window, QPoint());
-	const auto origin = _content->mapTo(window, QPoint());
-	const auto top = origin.y() - position.y();
-	const auto stretch = window->width() / float64(_size.width());
-	if (position.y() + widget->height() <= origin.y()) {
-		auto mirrored = QTransform::fromTranslate(-position.x(), top);
-		mirrored.scale(stretch, -1.);
-		result.setTransform(mirrored);
-	} else if (position.x() + widget->width() <= origin.x()) {
-		auto mirrored = QTransform::fromTranslate(
-			origin.x() - position.x(),
-			top);
-		mirrored.scale(-1., 1.);
-		result.setTransform(mirrored);
-	} else if (!_layerPixmap.isNull()) {
-		result = QBrush(_layerPixmap);
-		auto stretched = QTransform::fromTranslate(-position.x(), top);
-		stretched.scale(
-			window->width() / float64(_layerPixmap.width()),
-			_size.height() / float64(_layerPixmap.height()));
-		result.setTransform(stretched);
-	} else {
-		auto stretched = QTransform::fromTranslate(-position.x(), top);
-		stretched.scale(stretch, 1.);
-		result.setTransform(stretched);
-	}
+	const auto offset = widget->mapTo(window, QPoint())
+		- _content->mapTo(window, QPoint())
+		- _canvas.topLeft();
+	result.setTransform(QTransform::fromTranslate(-offset.x(), -offset.y()));
 	return result;
 }
 
@@ -548,13 +936,14 @@ bool FillPanel(
 		not_null<QWidget*> widget,
 		QRect rect,
 		float64 radius,
-		const QColor &color) {
+		const QColor &color,
+		bool floating) {
 	const auto inside = Find(widget);
 	const auto backdrop = inside ? inside : FindInWindow(widget);
 	if (!backdrop) {
 		return false;
 	}
-	Paint(p, backdrop, widget, rect, radius, color, true);
+	Paint(p, backdrop, widget, rect, radius, color, true, floating);
 	return true;
 }
 
@@ -571,7 +960,7 @@ void FillBase(
 		not_null<QWidget*> widget,
 		QRect rect,
 		const QColor &color) {
-	if (!FillPanel(p, widget, rect, 0., color)) {
+	if (!FillPanel(p, widget, rect, 0., color, false)) {
 		p.fillRect(rect, color);
 	}
 }
@@ -603,18 +992,7 @@ struct TitleCover {
 	Ui::Animations::Simple shown;
 };
 
-std::vector<QPointer<QWidget>> Titles;
 std::vector<std::unique_ptr<TitleCover>> TitleCovers;
-
-[[nodiscard]] QWidget *FindTitle(not_null<QWidget*> owner) {
-	const auto window = owner->window();
-	for (const auto &title : Titles) {
-		if (title && title->window() == window && !title->isHidden()) {
-			return title.data();
-		}
-	}
-	return nullptr;
-}
 
 void PaintTitleCovers(QPainter &p, not_null<QWidget*> title) {
 	for (const auto &cover : TitleCovers) {
@@ -710,7 +1088,16 @@ void ReplaceBackground(not_null<QWidget*> widget) {
 			? FindInWindow(widget)
 			: nullptr;
 		if (!backdrop) {
-			return base::EventFilterResult::Continue;
+			const auto plain = (e->type() == QEvent::Paint)
+				&& !AyuUiSettings::isClassicDesign()
+				&& FindAnyInWindow(widget);
+			if (!plain) {
+				return base::EventFilterResult::Continue;
+			}
+			auto p = QPainter(widget.get());
+			p.fillRect(widget->rect(), OuterColor());
+			PaintTitleCovers(p, widget);
+			return base::EventFilterResult::Cancel;
 		}
 		auto p = QPainter(widget.get());
 		backdrop->paintAbove(p, widget);

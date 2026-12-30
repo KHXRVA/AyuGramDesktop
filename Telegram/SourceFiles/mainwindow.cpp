@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "mainwindow.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
+
 #include "api/api_updates.h"
 #include "apiwrap.h"
 #include "base/options.h"
@@ -637,6 +639,7 @@ bool MainWindow::contentOverlapped(const QRect &globalRect) {
 	return (_main && _main->contentOverlapped(globalRect))
 		|| (_layer
 			&& !Ui::CapturingUnderLayer()
+			&& !AyuGlass::Capturing()
 			&& _layer->contentOverlapped(globalRect));
 }
 

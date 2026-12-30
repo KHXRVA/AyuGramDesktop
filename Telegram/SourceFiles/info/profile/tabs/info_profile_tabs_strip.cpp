@@ -482,7 +482,7 @@ void TabsStrip::paintEvent(QPaintEvent *e) {
 	_shadow.paint(p, island, int(radius));
 
 	auto hq = PainterHighQualityEnabler(p);
-	if (!AyuGlass::FillPanel(p, this, island, radius, _st.bg->c)) {
+	if (!AyuGlass::FillPanel(p, this, island, radius, _st.bg->c, false)) {
 		p.setBrush(_st.bg);
 		p.setPen(Qt::NoPen);
 		p.drawRoundedRect(island, radius, radius);

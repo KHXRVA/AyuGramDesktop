@@ -350,9 +350,10 @@ void SectionWidget::PaintBackground(
 	const auto content = controller->content();
 	const auto whole = AyuGlass::Enabled()
 		&& ((widget.get() == content) || content->isAncestorOf(widget));
+	const auto canvas = whole ? AyuGlass::Canvas(content) : QRect();
 	if (const auto id = theme->background().giftId) {
 		const auto fill = whole
-			? content->size()
+			? canvas.size()
 			: QSize(widget->width(), content->height());
 		const auto &state = theme->backgroundState(fill);
 		const auto make = [&] {
@@ -372,13 +373,14 @@ void SectionWidget::PaintBackground(
 	}
 
 	if (whole) {
-		const auto offset = widget->mapTo(content.get(), QPoint());
+		const auto offset = widget->mapTo(content.get(), QPoint())
+			- canvas.topLeft();
 		auto p = QPainter(widget);
 		p.translate(-offset);
 		PaintBackground(
 			p,
 			theme,
-			content->size(),
+			canvas.size(),
 			clip.translated(offset),
 			controller->isGifPausedAtLeastFor(GifPauseReason::Any));
 		return;

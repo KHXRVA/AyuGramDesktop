@@ -6,9 +6,11 @@
 // Copyright @Radolyn, 2026
 #pragma once
 
+#include "base/timer.h"
 #include "ui/style/style_core_color.h"
 
 #include <QtCore/QPointer>
+#include <QtGui/QImage>
 #include <QtGui/QPixmap>
 
 class MainWidget;
@@ -27,6 +29,8 @@ namespace AyuGlass {
 
 [[nodiscard]] bool Enabled();
 [[nodiscard]] bool Under(not_null<QWidget*> widget);
+[[nodiscard]] bool Capturing();
+[[nodiscard]] QRect Canvas(not_null<QWidget*> content);
 
 class Backdrop final {
 public:
@@ -37,15 +41,38 @@ public:
 
 	[[nodiscard]] not_null<QWidget*> content() const;
 	[[nodiscard]] const QPixmap *blurred() const;
-	[[nodiscard]] QBrush brush(not_null<QWidget*> widget);
+	[[nodiscard]] QBrush brush(not_null<QWidget*> widget, bool floating);
 	void invalidate();
-	void captureLayer();
+	void captureLayer(not_null<QWidget*> layer);
 	void shadeLayer(not_null<QWidget*> widget, float64 opacity);
 	void coverLayer(not_null<QWidget*> widget);
 	void paintAround(QPainter &p, not_null<QWidget*> widget);
 	void paintAbove(QPainter &p, not_null<QWidget*> widget);
 
 private:
+	struct Live {
+		QPointer<QWidget> root;
+		QPixmap pixmap;
+		QImage small;
+		QRect outer;
+		base::Timer timer;
+		crl::time interval = 0;
+		bool layer = false;
+	};
+
+	[[nodiscard]] Live *live(not_null<QWidget*> widget, bool floating);
+	[[nodiscard]] QWidget *layerRoot(not_null<QWidget*> widget) const;
+	[[nodiscard]] bool overlapsLower(not_null<QWidget*> widget) const;
+	[[nodiscard]] not_null<Live*> createLive(
+		not_null<QWidget*> root,
+		bool layer);
+	[[nodiscard]] QImage renderBelow(not_null<Live*> live, QRect outer);
+	bool refreshLive(not_null<Live*> live, QRect area);
+	void checkLive(not_null<Live*> live);
+	void dropHiddenLive();
+	[[nodiscard]] QRect liveArea(not_null<Live*> live) const;
+	void paintCanvas(QPainter &p, QPoint shift, QRect clip);
+
 	void track(not_null<QWidget*> widget);
 	void watch(not_null<QWidget*> widget);
 	void updateAbove();
@@ -59,12 +86,12 @@ private:
 	Ui::ChatTheme *_theme = nullptr;
 	QString _backgroundKey;
 	QPixmap _pixmap;
-	QPixmap _layerPixmap;
+	std::vector<std::unique_ptr<Live>> _live;
 	QPointer<QWidget> _above;
 	QPointer<QWidget> _layer;
 	QPointer<QWidget> _cover;
 	float64 _layerShade = 0.;
-	QSize _size;
+	QRect _canvas;
 	bool _stale = true;
 
 	rpl::lifetime _themeLifetime;
@@ -110,7 +137,8 @@ bool FillPanel(
 	not_null<QWidget*> widget,
 	QRect rect,
 	float64 radius,
-	const QColor &color);
+	const QColor &color,
+	bool floating = true);
 [[nodiscard]] bool Active(not_null<QWidget*> widget);
 [[nodiscard]] bool ActiveOver(
 	not_null<QWidget*> widget,
