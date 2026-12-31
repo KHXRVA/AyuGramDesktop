@@ -7,31 +7,31 @@
 #include "ayu/ui/settings/settings_other.h"
 
 #include "lang_auto.h"
-#include "ayu/ayu_settings.h"
 #include "ayu/features/remote/remote_settings.h"
-#include "core/click_handler_types.h"
 #include "ayu/ui/boxes/donate_qr_box.h"
 #include "ayu/ui/settings/ayu_builder.h"
 #include "ayu/ui/settings/settings_ayu_utils.h"
 #include "ayu/ui/settings/settings_main.h"
+#include "ayu/ayu_settings.h"
 #include "boxes/abstract_box.h"
 #include "core/application.h"
+#include "core/click_handler_types.h"
 #include "lang/lang_text_entity.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
-#include "styles/style_menu_icons.h"
-#include "styles/style_settings.h"
-#include "ui/integration.h"
-#include "ui/painter.h"
-#include "ui/rect.h"
-#include "ui/vertical_list.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/buttons.h"
 #include "ui/wrap/vertical_layout.h"
-#include "window/window_session_controller.h"
-#include "window/window_session_controller_link_info.h"
+#include "ui/integration.h"
+#include "ui/painter.h"
+#include "ui/rect.h"
+#include "ui/vertical_list.h"
 #include "window/themes/window_theme.h"
+#include "window/window_session_controller.h"
+
+#include "styles/style_menu_icons.h"
+#include "styles/style_settings.h"
 
 #include <QGuiApplication>
 #include <QSvgRenderer>
@@ -48,19 +48,17 @@ struct Asset {
 	QColor background;
 };
 
-Asset getAsset(const QString &name) {
+[[nodiscard]] Asset GetAsset(const QString &name) {
 	const auto isNightMode = Window::Theme::IsNightMode();
 	const auto normalized = name.toLower();
-	QString icon = QString(":/gui/icons/ayu/donates/%1.svg").arg(normalized);
-	QColor background = isNightMode ? QColor(0xEEEEEE) : QColor(0x242B2C);
 	return {
-		.icon = std::move(icon),
-		.background = std::move(background)
+		.icon = u":/gui/icons/ayu/donates/%1.svg"_q.arg(normalized),
+		.background = isNightMode ? QColor(0xEEEEEE) : QColor(0x242B2C),
 	};
 }
 
-QImage getImage(const QString &name) {
-	const auto iconData = getAsset(name);
+[[nodiscard]] QImage GetImage(const QString &name) {
+	const auto iconData = GetAsset(name);
 
 	const auto factor = style::DevicePixelRatio();
 	const auto size = st::menuIconLink.size();
@@ -95,7 +93,7 @@ QImage getImage(const QString &name) {
 
 	const auto iconWidget = Ui::CreateChild<Ui::RpWidget>(button.get());
 
-	auto icon = getImage(name);
+	const auto icon = GetImage(name);
 	iconWidget->resize(icon.size() / style::DevicePixelRatio());
 	iconWidget->paintRequest(
 	) | rpl::on_next([=] {
@@ -120,6 +118,7 @@ QImage getImage(const QString &name) {
 }
 
 void AddCryptoDonate(
+		not_null<Window::SessionController*> controller,
 		const QString &name,
 		const QString &address,
 		not_null<Ui::VerticalLayout*> container) {
@@ -133,8 +132,8 @@ void AddCryptoDonate(
 		auto box = Box(
 			Ui::FillDonateQrBox,
 			address,
-			getAsset(name).icon);
-		Ui::show(std::move(box));
+			GetAsset(name).icon);
+		controller->show(std::move(box));
 	});
 }
 
@@ -142,12 +141,24 @@ void BuildDonations(SectionBuilder &builder) {
 	builder.add([](const BuildContext &ctx) {
 		v::match(ctx, [&](const WidgetContext &wctx) {
 			const auto container = wctx.container;
+			const auto controller = wctx.controller;
 
 			AddSubsectionTitle(container, tr::ayu_YoruSupportHeader());
-			AddCryptoDonate("Tron", QString("TAMaimjaJ2zCqCwhcCjxF6vqQ71PrTjduu"), container);
-			AddCryptoDonate("Bitcoin", QString("1G7tk7sLLJGhbPt1LMVWduNKLieERKvJEZ"), container);
-			AddCryptoDonate("Litecoin", QString("LXHGtgx7NuVHmdGYcPuueFg3J7aPQTr2k5"), container);
-			const auto controller = wctx.controller;
+			AddCryptoDonate(
+				controller,
+				u"Tron"_q,
+				u"TAMaimjaJ2zCqCwhcCjxF6vqQ71PrTjduu"_q,
+				container);
+			AddCryptoDonate(
+				controller,
+				u"Bitcoin"_q,
+				u"1G7tk7sLLJGhbPt1LMVWduNKLieERKvJEZ"_q,
+				container);
+			AddCryptoDonate(
+				controller,
+				u"Litecoin"_q,
+				u"LXHGtgx7NuVHmdGYcPuueFg3J7aPQTr2k5"_q,
+				container);
 			const auto badge = YoruRemote::SupportLink(u"badge"_q);
 			const auto ask = YoruRemote::SupportLink(u"ask"_q);
 			const auto open = [=](const QString &link) {
@@ -190,9 +201,6 @@ void BuildDonations(SectionBuilder &builder) {
 
 void BuildCrashReporting(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 #if !defined TDESKTOP_DISABLE_AUTOUPDATE && !defined TDESKTOP_DISABLE_CRASH_REPORTS
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::ayu_CategoryOther());
-
 	ayu.addSettingToggle({
 		.id = u"ayu/crashReporting"_q,
 		.altIds = { u"ayu/crashlytics"_q },
@@ -203,7 +211,36 @@ void BuildCrashReporting(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 	});
 	builder.addSkip();
 	builder.addDividerText(tr::ayu_CrashReportingDescription());
-#endif
+	builder.addSkip();
+#endif // !TDESKTOP_DISABLE_AUTOUPDATE && !TDESKTOP_DISABLE_CRASH_REPORTS
+}
+
+void BuildReduceNetworkActivity(
+		SectionBuilder &builder,
+		AyuSectionBuilder &ayu) {
+	ayu.addSettingToggle({
+		.id = u"ayu/reduceNetworkActivity"_q,
+		.title = tr::ayu_ReduceNetworkActivity(),
+		.getter = &AyuSettings::reduceNetworkActivity,
+		.setter = &AyuSettings::setReduceNetworkActivity,
+		.icon = { &st::menuIconNetwork },
+	});
+	builder.addSkip();
+	builder.add([](const BuildContext &ctx) {
+		v::match(ctx, [&](const WidgetContext &wctx) {
+			AddDividerText(
+				wctx.container,
+				tr::ayu_ReduceNetworkActivityDescription(
+					lt_updates,
+					tr::ayu_ReduceNetworkActivityUpdates(tr::url(
+						u"tg://settings/advanced?highlight=advanced/auto_update"_q)),
+					lt_translator,
+					tr::ayu_ReduceNetworkActivityTranslator(tr::url(
+						u"tg://ayusettings?s=translationProvider"_q)),
+					tr::marked));
+		}, [](const SearchContext &) {
+		});
+	});
 }
 
 void BuildOtherThings(SectionBuilder &builder) {
@@ -248,7 +285,10 @@ const auto kMeta = BuildHelper({
 
 	builder.addSkip();
 	BuildDonations(builder);
+	builder.addSkip();
+	builder.addSubsectionTitle(tr::ayu_CategoryOther());
 	BuildCrashReporting(builder, ayu);
+	BuildReduceNetworkActivity(builder, ayu);
 	BuildOtherThings(builder);
 });
 
@@ -259,8 +299,8 @@ rpl::producer<QString> AyuOther::title() {
 }
 
 AyuOther::AyuOther(
-	QWidget *parent,
-	not_null<Window::SessionController*> controller)
+		QWidget *parent,
+		not_null<Window::SessionController*> controller)
 : Section(parent, controller) {
 	setupContent();
 }

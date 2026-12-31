@@ -678,8 +678,21 @@ InnerWidget::InnerWidget(
 	session().changes().entryUpdates(
 		Data::EntryUpdate::Flag::Repaint
 		| Data::EntryUpdate::Flag::Height
+		| Data::EntryUpdate::Flag::Visibility
 	) | rpl::on_next([=](const Data::EntryUpdate &update) {
 		const auto entry = update.entry;
+		if (update.flags & Data::EntryUpdate::Flag::Visibility) {
+			if (_state == WidgetState::Filtered) {
+				setFilteredPressed(-1, false, false);
+				_filteredSelected = -1;
+				refreshFilterResults();
+			}
+			if (communityModeShown()) {
+				rebuildCommunitySections();
+			}
+			_listViews->moved();
+			refresh();
+		}
 		if (update.flags & Data::EntryUpdate::Flag::Height) {
 			if (updateEntryHeight(entry)) {
 				refresh();
@@ -1778,7 +1791,12 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			}
 			p.setFont(st::searchedBarFont);
 			p.setPen(st::searchedBarFg);
-			Ui::DrawTextLeft(p, st::searchedBarPosition.x(), st::searchedBarPosition.y(), width(), tr::ayu_SearchByIDResults(tr::now));
+			Ui::DrawTextLeft(
+				p,
+				st::searchedBarPosition.x(),
+				st::searchedBarPosition.y(),
+				width(),
+				tr::ayu_SearchByIDResults(tr::now));
 			p.translate(0, st::searchedBarHeight);
 
 			auto skip = idSearchOffset();
@@ -2332,9 +2350,15 @@ void InnerWidget::paintPeerSearchResult(
 	p.setFont(st::dialogsTextFont);
 	QString username = peer->username();
 	if (username.isEmpty()) {
-		const auto idText = QString("ID: ") + QString::number(abs(getDialogIdFromPeer(peer)));
-		p.setPen(context.active ? st::dialogsTextFgActive : st::dialogsTextFgService);
-		p.drawText(tr.left(), tr.top() + st::dialogsTextFont->ascent, st::dialogsTextFont->elided(idText, tr.width()));
+		const auto idText = u"ID: "_q
+			+ QString::number(std::abs(getDialogIdFromPeer(peer)));
+		p.setPen(context.active
+			? st::dialogsTextFgActive
+			: st::dialogsTextFgService);
+		p.drawText(
+			tr.left(),
+			tr.top() + st::dialogsTextFont->ascent,
+			st::dialogsTextFont->elided(idText, tr.width()));
 	} else if (!context.active && username.startsWith(_peerSearchQuery, Qt::CaseInsensitive)) {
 		auto first = '@' + username.mid(0, _peerSearchQuery.size());
 		auto second = username.mid(_peerSearchQuery.size());
@@ -4505,6 +4529,7 @@ void InnerWidget::deselectAllRows() {
 	_filteredSelected
 		= _searchedSelected
 		= _previewSelected
+		= _idSearchSelected
 		= _peerSearchSelected
 		= _hashtagSelected
 		= -1;
@@ -5114,10 +5139,7 @@ void InnerWidget::onHashtagFilterUpdate(QStringView newFilter) {
 		return;
 	}
 	_hashtagFilter = newFilter.toString();
-	if (cRecentSearchHashtags().isEmpty() && cRecentWriteHashtags().isEmpty()) {
-		session().local().readRecentHashtagsAndBots();
-	}
-	auto &recent = cRecentSearchHashtags();
+	const auto &recent = session().local().recentSearchHashtags();
 	_hashtagResults.clear();
 	if (!recent.isEmpty()) {
 		_hashtagResults.reserve(
@@ -5169,7 +5191,8 @@ void InnerWidget::refreshFilterResults() {
 		}
 	}
 	for (const auto &[key, row] : _filterResultsGlobal) {
-		if (!ranges::contains(_filterResults, key, &FilterResult::key)) {
+		if (!key.entry()->pendingRemoval()
+			&& !ranges::contains(_filterResults, key, &FilterResult::key)) {
 			const auto height = filteredHeight();
 			_filterResults.emplace_back(row.get());
 			_filterResults.back().top = height;
@@ -5187,10 +5210,13 @@ void InnerWidget::appendToFiltered(Key key) {
 	auto row = std::make_unique<Row>(key, 0, 0);
 	row->recountHeight(_narrowRatio, _filterId);
 	const auto &[i, ok] = _filterResultsGlobal.emplace(key, std::move(row));
+	trackResultsHistory(key.owningHistory());
+	if (key.entry()->pendingRemoval()) {
+		return;
+	}
 	const auto height = filteredHeight();
 	_filterResults.emplace_back(i->second.get());
 	_filterResults.back().top = height;
-	trackResultsHistory(key.owningHistory());
 }
 
 InnerWidget::~InnerWidget() {
@@ -5204,8 +5230,10 @@ void InnerWidget::clearSearchResults(bool alsoPeerSearchResults) {
 	if (alsoPeerSearchResults) {
 		clearPeerSearchResults();
 		_idSearchResults.clear();
+		_idSearchSelected = _idSearchPressed = -1;
 	}
 	_searchResults.clear();
+	_searchResultsDropped = false;
 	_searchedSelected = _searchedPressed = -1;
 	_searchedCount = _searchedMigratedCount = 0;
 }
@@ -5638,6 +5666,7 @@ void InnerWidget::idSearchReceived(
 	if (results.empty()) {
 		if (!_idSearchResults.empty()) {
 			_idSearchResults.clear();
+			_idSearchSelected = _idSearchPressed = -1;
 			refresh();
 		}
 		return;
@@ -5648,6 +5677,7 @@ void InnerWidget::idSearchReceived(
 	}
 
 	_idSearchResults.clear();
+	_idSearchSelected = _idSearchPressed = -1;
 	for (const auto &peer : results) {
 		_idSearchResults.push_back(
 			std::make_unique<PeerSearchResult>(peer));
@@ -5794,6 +5824,8 @@ void InnerWidget::refreshEmpty() {
 		? ((_communityViewable.empty() && !_communityRequestableCount)
 			? EmptyState::Loading
 			: EmptyState::None)
+		: (!_filterId && _openedFolder && _openedFolder->storiesCount() > 0)
+		? EmptyState::None
 		: (!_filterId && data->contactsLoaded().current())
 		? EmptyState::NoContacts
 		: (_filterId > 0) && data->chatsList()->loaded()
@@ -5975,6 +6007,7 @@ void InnerWidget::clearMouseSelection(bool clearSelection) {
 			_communitySelected = -1;
 		} else if (_state == WidgetState::Filtered) {
 			_filteredSelected
+				= _idSearchSelected
 				= _peerSearchSelected
 				= _previewSelected
 				= _searchedSelected
@@ -5990,6 +6023,10 @@ WidgetState InnerWidget::state() const {
 
 bool InnerWidget::hasFilteredResults() const {
 	return !_filterResults.empty() && _hashtagResults.empty();
+}
+
+bool InnerWidget::searchResultsDropped() const {
+	return _searchResultsDropped;
 }
 
 auto InnerWidget::searchTagsChanges() const
@@ -6144,6 +6181,7 @@ void InnerWidget::clearFilter() {
 		_filterResultsGlobal.clear();
 		clearPeerSearchResults();
 		_searchResults.clear();
+		_searchResultsDropped = true;
 		_previewResults.clear();
 		_trackedHistories.clear();
 		_trackedLifetime.destroy();
@@ -6198,6 +6236,7 @@ void InnerWidget::selectSkip(int32 direction) {
 		}
 		scrollToDefaultSelected();
 	} else if (_state == WidgetState::Filtered) {
+		clearSecondaryMouseState();
 		if (_hashtagResults.empty()
 			&& _filterResults.empty()
 			&& _idSearchResults.empty()
@@ -6610,16 +6649,7 @@ bool InnerWidget::chooseHashtag() {
 	}
 	const auto &hashtag = _hashtagResults[_hashtagSelected];
 	if (_hashtagDeleteSelected) {
-		auto recent = cRecentSearchHashtags();
-		for (auto i = recent.begin(); i != recent.cend();) {
-			if (i->first == hashtag->tag) {
-				i = recent.erase(i);
-			} else {
-				++i;
-			}
-		}
-		cSetRecentSearchHashtags(recent);
-		session().local().writeRecentHashtagsAndBots();
+		session().local().removeRecentSearchHashtag(hashtag->tag);
 		_refreshHashtagsRequests.fire({});
 		selectByMouse(QCursor::pos());
 	} else {
@@ -6768,7 +6798,7 @@ bool InnerWidget::chooseRow(
 	auto chosen = modifyChosenRow(computeChosenRow(), modifiers);
 	if (chosen.key) {
 		if (IsServerMsgId(chosen.message.fullId.msg)) {
-			session().local().saveRecentSearchHashtags(_filter);
+			session().local().saveRecentSearchHashtags(_searchState.query);
 		}
 		if (!chosen.message.fullId) {
 			if (const auto history = chosen.key.history()) {
@@ -7155,7 +7185,7 @@ void InnerWidget::setupShortcuts() {
 		request->check(Command::ShowArchive) && request->handle([=] {
 			const auto folder = session().data().folderLoaded(
 				Data::Folder::kId);
-			if (folder && !folder->chatsList()->empty()) {
+			if (folder && folder->shouldBeInChatList()) {
 				const auto controller = _controller;
 				controller->openFolder(folder);
 

@@ -272,6 +272,14 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_RemoveMyReactionsDone#few", "Убрано {count} реакции" },
 	{ "ayu_RemoveMyReactionsDone#many", "Убрано {count} реакций" },
 	{ "ayu_RemoveMyReactionsDone#other", "Убрано {count} реакций" },
+	{ "ayu_ReduceNetworkActivity", "Меньше сетевых запросов" },
+	{ "ayu_ReduceNetworkActivityDescription", "Yoru не будет загружать значки поддержавших, недостающие обложки музыки и обновления перевода интерфейса, а также показывать дату регистрации аккаунтов. {updates} и {translator} продолжат работать." },
+	{ "ayu_ReduceNetworkActivityUpdates", "Обновления приложения" },
+	{ "ayu_ReduceNetworkActivityTranslator", "переводчик" },
+	{ "ayu_ShowForwardsCount", "Показывать число пересылок" },
+	{ "ayu_MessageDetailsPlatformPC", "Платформа" },
+	{ "ayu_MessageDetailsLocationPC", "Место" },
+	{ "ayu_MessageShotCopiedToast", "Изображение скопировано в буфер обмена." },
 };
 
 [[nodiscard]] bool IsRussian() {

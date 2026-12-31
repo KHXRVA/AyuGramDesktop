@@ -198,6 +198,7 @@ void FiltersMenu::setup() {
 			return;
 		}
 		const auto activeRemoved = _reordering
+			&& _activeFilterId // AyuGram: "All chats" may be hidden
 			&& !ranges::contains(
 				filters->list(),
 				_activeFilterId,
@@ -398,7 +399,7 @@ void FiltersMenu::refresh() {
 	}
 	const auto oldTop = _scroll.scrollTop();
 	const auto reorderAll = premium();
-	if (!reorderAll) {
+	if (!reorderAll && !settings.hideAllChatsFolder()) {
 		filters->moveAllToFront();
 	}
 	if (!_list) {

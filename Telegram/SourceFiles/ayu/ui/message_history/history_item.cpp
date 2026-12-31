@@ -6,8 +6,6 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/message_history/history_item.h"
 
-#include "history/history_item.h"
-#include "lang_auto.h"
 #include "api/api_text_entities.h"
 #include "ayu/data/deleted_media.h"
 #include "ayu/data/entities.h"
@@ -17,14 +15,17 @@
 #include "core/application.h"
 #include "core/click_handler_types.h"
 #include "data/data_channel.h"
+#include "data/data_chat.h"
 #include "data/data_file_origin.h"
 #include "data/data_forum_topic.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
-#include "history/history.h"
 #include "history/view/history_view_element.h"
-#include "ui/basic_click_handlers.h"
+#include "history/history.h"
+#include "history/history_item.h"
+#include "lang/lang_keys.h"
 #include "ui/text/text_utilities.h"
+#include "ui/basic_click_handlers.h"
 
 namespace MessageHistory {
 
@@ -34,16 +35,25 @@ OwnedItem::OwnedItem(std::nullptr_t) {
 OwnedItem::OwnedItem(
 	not_null<HistoryView::ElementDelegate*> delegate,
 	not_null<HistoryItem*> data)
-	: _data(data), _view(_data->createView(delegate)) {
+: _data(data)
+, _view(_data->createView(delegate)) {
 }
 
 OwnedItem::OwnedItem(OwnedItem &&other)
-	: _data(base::take(other._data)), _view(base::take(other._view)) {
+: _data(base::take(other._data))
+, _view(base::take(other._view)) {
 }
 
 OwnedItem &OwnedItem::operator=(OwnedItem &&other) {
-	_data = base::take(other._data);
-	_view = base::take(other._view);
+	if (this != &other) {
+		// destroy() fires itemRemoved, so members must be updated first.
+		const auto old = base::take(_data);
+		_data = base::take(other._data);
+		_view = base::take(other._view);
+		if (old) {
+			old->destroy();
+		}
+	}
 	return *this;
 }
 
@@ -66,69 +76,30 @@ void OwnedItem::clearView() {
 void GenerateItems(
 	not_null<HistoryView::ElementDelegate*> delegate,
 	not_null<History*> history,
-	AyuMessageBase message,
+	const AyuMessageBase &message,
 	bool useSentDate,
 	Fn<void(OwnedItem item, TimeId sentDate, MsgId)> callback) {
-	PeerData *from = history->owner().userLoaded(message.fromId);
-	if (!from) {
-		from = history->owner().channelLoaded(message.fromId);
-	}
-	if (!from) {
-		from = reinterpret_cast<PeerData*>(history->owner().chatLoaded(message.fromId));
-	}
+	const auto owner = &history->owner();
+	const auto from = [&]() -> PeerData* {
+		if (const auto user = owner->userLoaded(message.fromId)) {
+			return user;
+		} else if (const auto channel = owner->channelLoaded(message.fromId)) {
+			return channel;
+		}
+		return owner->chatLoaded(message.fromId);
+	}();
 	const auto date = (useSentDate && message.date > 0)
 		? TimeId(message.date)
 		: TimeId(message.entityCreateDate);
 	const auto addPart = [&](
-		not_null<HistoryItem*> item,
-		TimeId sentDate = 0,
-		MsgId realId = MsgId())
-	{
-		return callback(
-			OwnedItem(delegate, item),
-			sentDate,
-			realId ? realId : MsgId(message.messageId));
+			not_null<HistoryItem*> item,
+			TimeId sentDate = 0,
+			MsgId realId = MsgId()) {
+		return callback(OwnedItem(delegate, item), sentDate, realId);
 	};
-
-	const auto makeSimpleTextMessage = [&](TextWithEntities &&text)
-	{
-		base::flags<MessageFlag> flags = MessageFlag::AdminLogEntry;
-		if (from) {
-			flags |= MessageFlag::HasFromId;
-		} else {
-			flags |= MessageFlag::HasPostAuthor;
-		}
-		if (!message.postAuthor.empty()) {
-			flags |= MessageFlag::HasPostAuthor;
-		}
-
-		return history->makeMessage({
-										.id = history->nextNonHistoryEntryId(),
-										.flags = flags,
-										.from = from ? from->id : 0,
-										.date = date,
-										.postAuthor = !message.postAuthor.empty()
-														  ? QString::fromStdString(message.postAuthor)
-														  : from
-																? QString()
-																: QString("unknown user: %1").arg(message.fromId),
-									},
-									std::move(text),
-									MTP_messageMediaEmpty());
-	};
-
-	const auto addSimpleTextMessage = [&](TextWithEntities &&text)
-	{
-		addPart(makeSimpleTextMessage(std::move(text)));
-	};
-
-	const auto text = QString::fromStdString(message.text);
-	auto textAndEntities = Ui::Text::WithEntities(text);
-	const auto entities = AyuMapper::deserializeTextWithEntities(message.textEntities);
-	textAndEntities.entities = Api::EntitiesFromMTP(&history->session(), entities.v);
 
 	const auto makeFields = [&] {
-		base::flags<MessageFlag> flags = MessageFlag::AdminLogEntry;
+		auto flags = MessageFlags(MessageFlag::AdminLogEntry);
 		if (from) {
 			flags |= MessageFlag::HasFromId;
 		} else {
@@ -140,24 +111,50 @@ void GenerateItems(
 		return HistoryItemCommonFields{
 			.id = history->nextNonHistoryEntryId(),
 			.flags = flags,
-			.from = from ? from->id : 0,
+			.from = from ? from->id : PeerId(),
 			.date = date,
 			.postAuthor = !message.postAuthor.empty()
 				? QString::fromStdString(message.postAuthor)
 				: from
 				? QString()
-				: QString("unknown user: %1").arg(message.fromId),
+				: u"unknown user: %1"_q.arg(message.fromId),
 		};
 	};
-	if (const auto photo = AyuMessages::restorePhoto(&history->session(), message)) {
-		addPart(history->makeMessage(makeFields(), photo, textAndEntities));
+	const auto makeSimpleTextMessage = [&](TextWithEntities &&text) {
+		return history->makeMessage(
+			makeFields(),
+			std::move(text),
+			MTP_messageMediaEmpty());
+	};
+
+	const auto sentDate = (message.date != date) ? TimeId(message.date) : 0;
+	const auto addSimpleTextMessage = [&](TextWithEntities &&text) {
+		addPart(makeSimpleTextMessage(std::move(text)), sentDate);
+	};
+
+	auto textAndEntities = tr::marked(QString::fromStdString(message.text));
+	const auto entities = AyuMapper::deserializeTextWithEntities(
+		message.textEntities);
+	textAndEntities.entities = Api::EntitiesFromMTP(
+		&history->session(),
+		entities.v);
+
+	const auto session = &history->session();
+	if (const auto photo = AyuMessages::restorePhoto(session, message)) {
+		addPart(
+			history->makeMessage(makeFields(), photo, textAndEntities),
+			sentDate);
 		return;
-	} else if (const auto document = AyuMessages::restoreDocument(&history->session(), message)) {
-		addPart(history->makeMessage(makeFields(), document, textAndEntities));
+	} else if (const auto document = AyuMessages::restoreDocument(
+			session,
+			message)) {
+		addPart(
+			history->makeMessage(makeFields(), document, textAndEntities),
+			sentDate);
 		return;
 	} else if (message.documentType != 0 && textAndEntities.text.isEmpty()) {
-		textAndEntities = Ui::Text::WithEntities(
-			QString::fromUtf8("📎 ") + tr::ayu_DeletedMediaUnavailable(tr::now));
+		textAndEntities = tr::marked(QString::fromUtf8("📎 ")
+			+ tr::ayu_DeletedMediaUnavailable(tr::now));
 	}
 	addSimpleTextMessage(std::move(textAndEntities));
 }

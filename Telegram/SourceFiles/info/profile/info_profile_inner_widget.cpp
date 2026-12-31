@@ -553,6 +553,7 @@ base::weak_qptr<Ui::RpWidget> InnerWidget::createPinnedToTop(
 				members->setGroupByRole(grouped);
 			}));
 	}
+	_topBarColor = content->edgeColor();
 	_topBar = content;
 	return base::make_weak(not_null<Ui::RpWidget*>{ content });
 }

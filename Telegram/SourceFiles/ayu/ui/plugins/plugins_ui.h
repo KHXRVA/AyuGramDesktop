@@ -10,8 +10,11 @@
 
 namespace Ui {
 class GenericBox;
-struct PluginMetadata;
 } // namespace Ui
+
+namespace AyuMetadata {
+struct PluginMetadata;
+} // namespace AyuMetadata
 
 namespace AyuPlugins {
 
@@ -43,6 +46,6 @@ void ShowInstallFromFile(const QString &path);
 void AddInstallContent(
 	not_null<Ui::GenericBox*> box,
 	const QString &path,
-	const Ui::PluginMetadata &metadata);
+	const AyuMetadata::PluginMetadata &metadata);
 
 } // namespace AyuPlugins

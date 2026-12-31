@@ -9,10 +9,13 @@
 #include "ayu/ayu_settings.h"
 
 namespace AyuState {
+namespace {
 
 std::unordered_map<PeerId, std::unordered_set<MsgId>> hiddenMessages;
 std::unordered_map<PeerId, std::unordered_set<MsgId>> joinMessages;
 Main::Session *disableGhostModeOnStoryCloseSession = nullptr;
+
+} // namespace
 
 void hide(PeerId peerId, MsgId messageId) {
 	hiddenMessages[peerId].insert(messageId);
@@ -57,4 +60,4 @@ void disableGhostModeOnStoryClose(Main::Session *session) {
 	}
 }
 
-}
+} // namespace AyuState

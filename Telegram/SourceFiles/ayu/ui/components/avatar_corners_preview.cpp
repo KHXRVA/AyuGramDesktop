@@ -7,14 +7,22 @@
 #include "ayu/ui/components/avatar_corners_preview.h"
 
 #include "ayu/ayu_build.h"
+#include "ayu/ui/ayu_userpic.h"
 #include "ayu/ui/glass/glass_backdrop.h"
+#include "ui/effects/ripple_animation.h"
+#include "ui/painter.h"
+
 #include "styles/style_dialogs.h"
 #include "styles/style_settings.h"
-#include "ayu/ui/ayu_userpic.h"
-#include "ui/painter.h"
-#include "ui/effects/ripple_animation.h"
 
 #include <QtGui/QDesktopServices>
+
+namespace {
+
+const auto kName = u"Yoru"_q;
+const auto kMessageText = u"Better late than never"_q;
+
+} // namespace
 
 AvatarCornersPreview::AvatarCornersPreview(
 	QWidget *parent,
@@ -64,14 +72,19 @@ void AvatarCornersPreview::paintEvent(QPaintEvent *e) {
 		p.setBrush(Qt::NoBrush);
 	}
 
-	const auto nameText = u"Yoru"_q;
 	p.setPen(st::dialogsNameFg);
 	p.setFont(st::semiboldFont);
-	p.drawText(row.nameLeft + xShift, row.nameTop + st::semiboldFont->ascent, nameText);
+	p.drawText(
+		row.nameLeft + xShift,
+		row.nameTop + st::semiboldFont->ascent,
+		kName);
 
 	p.setPen(st::dialogsTextFg);
 	p.setFont(st::dialogsTextFont);
-	p.drawText(row.textLeft + xShift, row.textTop + st::dialogsTextFont->ascent, u"Better late than never"_q);
+	p.drawText(
+		row.textLeft + xShift,
+		row.textTop + st::dialogsTextFont->ascent,
+		kMessageText);
 }
 
 void AvatarCornersPreview::mousePressEvent(QMouseEvent *e) {

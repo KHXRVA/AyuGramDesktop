@@ -11,10 +11,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ayu/ayu_ui_settings.h"
 #include "apiwrap.h"
+#include "base/binary_guard.h"
 #include "base/unixtime.h"
+#include "core/application.h"
+#include "core/core_settings.h"
 #include "data/data_changes.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
+#include "data/data_cloud_themes.h"
 #include "data/data_forum_topic.h"
 #include "data/data_history_messages.h"
 #include "data/data_peer.h"
@@ -40,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "ui/chat/chat_style.h"
 #include "ui/chat/chat_theme.h"
+#include "ui/chat/chat_theme_readability.h"
 #include "ui/controls/userpic_button.h"
 #include "ui/widgets/menu/menu_item_base.h"
 #include "ui/widgets/buttons.h"
@@ -49,6 +54,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/shadow.h"
 #include "ui/ui_utility.h"
 #include "window/themes/window_theme.h"
+#include "window/themes/window_themes_chat.h"
 #include "window/section_widget.h"
 #include "window/window_session_controller.h"
 
@@ -93,6 +99,8 @@ private:
 	void setupTop();
 	void setupMarkRead();
 	void setupBackground();
+	void setupPlainTheme();
+	void preparePlainColors(bool dark);
 	void setupHistory();
 	void setupAboutView();
 	void updateInnerVisibleArea();
@@ -168,6 +176,7 @@ private:
 	not_null<QWidget*> listEmojiInteractionsParent() override;
 	not_null<const Ui::ChatStyle*> listChatStyle() override;
 	rpl::producer<bool> listChatWideValue() override;
+	rpl::producer<bool> listBubblelessIncomingValue() override;
 	std::unique_ptr<Reactions::Manager> listMakeReactionsManager(
 		QWidget *wheelEventsTarget,
 		Fn<void(QRect)> update) override;
@@ -211,7 +220,8 @@ private:
 	Data::SavedSublist * const _sublist = nullptr;
 	const not_null<History*> _history;
 	const not_null<PeerData*> _peer;
-	const std::shared_ptr<Ui::ChatTheme> _theme;
+	const bool _plain = false;
+	std::shared_ptr<Ui::ChatTheme> _theme;
 	const std::unique_ptr<Ui::ChatStyle> _chatStyle;
 	const std::unique_ptr<Ui::AbstractButton> _top;
 	const std::unique_ptr<Ui::ElasticScroll> _scroll;
@@ -226,6 +236,8 @@ private:
 
 	QImage _bg;
 	QImage _blurred;
+	rpl::variable<std::shared_ptr<Ui::ChatTheme>> _plainColors;
+	base::binary_guard _plainColorsGuard;
 
 };
 
@@ -305,6 +317,7 @@ Item::Item(not_null<Ui::Menu::Menu*> parent, not_null<Data::Thread*> thread)
 , _sublist(thread->asSublist())
 , _history(thread->owningHistory())
 , _peer(thread->peer())
+, _plain(Core::App().settings().plainMode())
 , _theme(Window::Theme::DefaultChatThemeOn(lifetime()))
 , _chatStyle(std::make_unique<Ui::ChatStyle>(_session->colorIndicesValue()))
 , _top(std::make_unique<Ui::AbstractButton>(this))
@@ -324,7 +337,10 @@ Item::Item(not_null<Ui::Menu::Menu*> parent, not_null<Data::Thread*> thread)
 		nullptr,
 		nullptr,
 		1) {
-	_chatStyle->apply(_theme.get());
+	_chatStyle->apply(
+		_theme.get(),
+		_plain ? Ui::ChatSurface::Page : Ui::ChatSurface::Wallpaper,
+		&Window::Theme::IsClassicTheme);
 	setPointerCursor(false);
 	setMinWidth(st::previewMenu.menu.widthMin);
 	resize(minWidth(), contentHeight());
@@ -549,6 +565,10 @@ void Item::setupMarkRead() {
 }
 
 void Item::setupBackground() {
+	if (_plain) {
+		setupPlainTheme();
+		return;
+	}
 	const auto ratio = style::DevicePixelRatio();
 	_bg = QImage(
 		size() * ratio,
@@ -574,6 +594,77 @@ void Item::setupBackground() {
 		paint();
 		update();
 	}, lifetime());
+}
+
+void Item::setupPlainTheme() {
+	_chatStyle->paletteChanged() | rpl::on_next([=] {
+		update();
+	}, lifetime());
+
+	const auto window = _session->tryResolveWindow();
+	if (!window) {
+		return;
+	}
+	rpl::combine(
+		rpl::merge(
+			_session->changes().peerFlagsValue(
+				_peer,
+				Data::PeerUpdate::Flag::ChatThemeToken
+			) | rpl::to_empty,
+			_session->data().cloudThemes().chatThemesUpdated()),
+		Window::Theme::IsThemeDarkValue() | rpl::distinct_until_changed()
+	) | rpl::on_next([=](auto, bool dark) {
+		preparePlainColors(dark);
+	}, lifetime());
+
+	rpl::combine(
+		_plainColors.value(),
+		window->peerThemeOverrideValue()
+	) | rpl::on_next([=,
+		fallback = _theme,
+		defaultTheme = window->defaultChatTheme()
+	](
+			const std::shared_ptr<Ui::ChatTheme> &colors,
+			const Window::PeerThemeOverride &overriden) {
+		const auto &theme = (overriden.peer == _peer.get()
+			&& _peer->themeToken() != overriden.token)
+			? overriden.theme
+			: colors;
+		_theme = (!theme || theme == defaultTheme) ? fallback : theme;
+		_chatStyle->apply(
+			_theme.get(),
+			Ui::ChatSurface::Page,
+			&Window::Theme::IsClassicTheme);
+	}, lifetime());
+}
+
+void Item::preparePlainColors(bool dark) {
+	const auto theme = _session->data().cloudThemes().themeForToken(
+		_peer->themeToken());
+	const auto type = dark
+		? Data::CloudThemeType::Dark
+		: Data::CloudThemeType::Light;
+	_plainColorsGuard = nullptr;
+	_plainColors = nullptr;
+	if (!theme || !theme->settings.contains(type)) {
+		return;
+	}
+	crl::async([
+		this,
+		descriptor = Window::Theme::ChatThemeColorsDescriptor(
+			*theme,
+			type,
+			dark),
+		guard = _plainColorsGuard.make_guard()
+	]() mutable {
+		crl::on_main(std::move(guard), [
+			this,
+			result = std::make_shared<Ui::ChatTheme>(std::move(descriptor))
+		]() mutable {
+			result->finishCreateOnMain();
+			_plainColors = std::move(result);
+		});
+	});
 }
 
 void Item::setupHistory() {
@@ -680,7 +771,11 @@ void Item::setupAboutView() {
 
 void Item::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
-	p.drawImage(0, 0, _bg);
+	if (_plain) {
+		p.fillRect(e->rect(), Ui::PageSurfaceColor(*_chatStyle));
+	} else {
+		p.drawImage(0, 0, _bg);
+	}
 	if (!AyuUiSettings::isClassicDesign()) {
 		paintPill(p, _top->geometry());
 		if (!_markRead->isHidden()) {
@@ -694,7 +789,7 @@ void Item::paintPill(QPainter &p, QRect rect) {
 	const auto radius = rect.height() / 2.;
 	p.setPen(Qt::NoPen);
 	auto tint = st::topBarBg->c;
-	if (!_blurred.isNull()) {
+	if (!_plain && !_blurred.isNull()) {
 		auto brush = QBrush(_blurred);
 		brush.setTransform(QTransform::fromScale(
 			width() / float64(_blurred.width()),
@@ -977,6 +1072,10 @@ not_null<const Ui::ChatStyle*> Item::listChatStyle() {
 
 rpl::producer<bool> Item::listChatWideValue() {
 	return rpl::single(false);
+}
+
+rpl::producer<bool> Item::listBubblelessIncomingValue() {
+	return rpl::single(_plain);
 }
 
 std::unique_ptr<Reactions::Manager> Item::listMakeReactionsManager(

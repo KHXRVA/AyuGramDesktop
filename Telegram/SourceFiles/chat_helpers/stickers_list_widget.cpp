@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/share_box.h"
 #include "boxes/sticker_set_box.h"
 #include "boxes/stickers_box.h"
+#include "chat_helpers/sticker_pack_undo.h"
 #include "chat_helpers/stickers_list_footer.h"
 #include "chat_helpers/stickers_lottie.h"
 #include "core/application.h"
@@ -184,8 +185,6 @@ struct StickersListWidget::Sticker {
 	QImage savedFrame;
 	QSize savedFrameFor;
 	QImage premiumLock;
-
-	void ensureMediaCreated();
 };
 
 struct StickersListWidget::Set {
@@ -202,6 +201,8 @@ struct StickersListWidget::Set {
 	Set &operator=(Set &&other);
 	~Set();
 
+	[[nodiscard]] Sticker &stickerWithMedia(int index);
+
 	uint64 id = 0;
 	Data::StickersSet *set = nullptr;
 	DocumentData *thumbnailDocument = nullptr;
@@ -217,6 +218,7 @@ struct StickersListWidget::Set {
 
 	int count = 0;
 	bool externalLayout = false;
+	bool hasHeavyData = false;
 };
 
 auto StickersListWidget::PrepareStickers(
@@ -256,11 +258,14 @@ StickersListWidget::Set &StickersListWidget::Set::operator=(
 	Set &&other) = default;
 StickersListWidget::Set::~Set() = default;
 
-void StickersListWidget::Sticker::ensureMediaCreated() {
-	if (documentMedia) {
-		return;
+StickersListWidget::Sticker &StickersListWidget::Set::stickerWithMedia(
+		int index) {
+	auto &sticker = stickers[index];
+	if (!sticker.documentMedia) {
+		sticker.documentMedia = sticker.document->createMediaView();
+		hasHeavyData = true;
 	}
-	documentMedia = document->createMediaView();
+	return sticker;
 }
 
 StickersListWidget::StickersListWidget(
@@ -532,7 +537,7 @@ void StickersListWidget::checkVisibleFeatured(
 }
 
 void StickersListWidget::preloadMoreOfficial() {
-	if (_officialRequestId) {
+	if (_officialRequestId || _officialAllLoaded) {
 		return;
 	}
 	_officialRequestId = _api.request(MTPmessages_GetOldFeaturedStickers(
@@ -542,10 +547,13 @@ void StickersListWidget::preloadMoreOfficial() {
 	)).done([=](const MTPmessages_FeaturedStickers &result) {
 		_officialRequestId = 0;
 		result.match([&](const MTPDmessages_featuredStickersNotModified &d) {
+			_officialAllLoaded = true;
 			LOG(("Api Error: messages.featuredStickersNotModified."));
 		}, [&](const MTPDmessages_featuredStickers &data) {
 			const auto &list = data.vsets().v;
 			_officialOffset += list.size();
+			_officialAllLoaded = list.empty()
+				|| (_officialOffset >= data.vcount().v);
 			for (int i = 0, l = list.size(); i != l; ++i) {
 				const auto set = session().data().stickers().feedSet(
 					list[i]);
@@ -562,7 +570,7 @@ void StickersListWidget::preloadMoreOfficial() {
 		});
 		resizeToWidth(width());
 		repaintItems();
-	}).send();
+	}).fail([=] { _officialRequestId = 0; }).send();
 }
 
 void StickersListWidget::readVisibleFeatured(
@@ -814,7 +822,7 @@ void StickersListWidget::searchForSets(
 			0,
 			true);
 	}
-	if (_searchQuery != cleaned) {
+	if (_searchNextQuery != cleaned) {
 		toggleSearchLoading(false);
 		if (const auto requestId = base::take(_searchSetsRequestId)) {
 			_api.request(requestId).cancel();
@@ -833,8 +841,8 @@ void StickersListWidget::searchForSets(
 		_searchSelectedSetId = 0;
 		_searchShortcutsScroll = 0;
 		_searchShortcutsDragging = false;
-		showSearchResults();
 	}
+	showSearchResults();
 }
 
 void StickersListWidget::cancelSetsSearch() {
@@ -1646,6 +1654,10 @@ void StickersListWidget::takeHeavyData(
 }
 
 void StickersListWidget::takeHeavyData(Set &to, Set &from) {
+	if (!from.hasHeavyData) {
+		return;
+	}
+	to.hasHeavyData = true;
 	to.lottiePlayer = std::move(from.lottiePlayer);
 	to.lottieLifetime = std::move(from.lottieLifetime);
 	auto &toList = to.stickers;
@@ -2021,8 +2033,7 @@ void StickersListWidget::paintSearchShortcutIcon(
 	if (set.stickers.empty()) {
 		return;
 	}
-	auto &sticker = set.stickers.front();
-	sticker.ensureMediaCreated();
+	const auto &sticker = set.stickerWithMedia(0);
 	const auto document = sticker.document;
 	const auto media = sticker.documentMedia.get();
 	media->thumbnailWanted(document->stickerSetOrigin());
@@ -2390,12 +2401,17 @@ void StickersListWidget::checkVisibleLottie() {
 }
 
 void StickersListWidget::clearHeavyIn(Set &set, bool clearSavedFrames) {
+	if (!base::take(set.hasHeavyData)) {
+		return;
+	}
 	const auto player = base::take(set.lottiePlayer);
 	const auto lifetime = base::take(set.lottieLifetime);
 	for (auto &sticker : set.stickers) {
 		if (clearSavedFrames) {
 			sticker.savedFrame = QImage();
 			sticker.savedFrameFor = QSize();
+		} else if (!sticker.savedFrame.isNull()) {
+			set.hasHeavyData = true;
 		}
 		sticker.webm = nullptr;
 		sticker.lottie = nullptr;
@@ -2573,7 +2589,7 @@ void StickersListWidget::clipCallback(
 		}
 
 		updateSet(info);
-		return false;
+		return (setId == SearchEmojiSectionSetId());
 	});
 }
 
@@ -2673,8 +2689,7 @@ void StickersListWidget::paintSticker(
 		bool paused,
 		bool selected,
 		bool deleteSelected) {
-	auto &sticker = set.stickers[index];
-	sticker.ensureMediaCreated();
+	auto &sticker = set.stickerWithMedia(index);
 	const auto document = sticker.document;
 	const auto &media = sticker.documentMedia;
 	if (!document->sticker()) {
@@ -2718,8 +2733,11 @@ void StickersListWidget::paintSticker(
 
 	auto lottieFrame = QImage();
 
-	QPainterPath path;
-	path.addRoundedRect(QRectF(ppos, size), st::stickerRoundingSize, st::stickerRoundingSize);
+	auto path = QPainterPath();
+	path.addRoundedRect(
+		QRectF(ppos, size),
+		st::stickerRoundingSize,
+		st::stickerRoundingSize);
 
 	p.save();
 
@@ -3383,29 +3401,24 @@ void StickersListWidget::mouseReleaseEvent(QMouseEvent *e) {
 				showStickerSetBox(document, set.id);
 			} else {
 				const auto &settings = AyuSettings::getInstance();
-				auto from = messageSentAnimationInfo(
+				const auto from = messageSentAnimationInfo(
 					sticker->section,
 					sticker->index,
-					document
-				);
-				auto options = Api::SendOptions();
-				options.fromStickerSet = (set.set != nullptr);
-				auto sendStickerCallback = crl::guard(
-					this,
-					[=, this]
-					{
-						_chosen.fire({
-							.document = document,
-							.options = options,
-							.messageSendingFrom = from,
-						});
+					document);
+				const auto fromStickerSet = (set.set != nullptr);
+				const auto sendStickerCallback = crl::guard(this, [=] {
+					_chosen.fire({
+						.document = document,
+						.options = { .fromStickerSet = fromStickerSet },
+						.messageSendingFrom = from,
 					});
+				});
 
 				if (settings.stickerConfirmation() && _requireConfirmation) {
 					_show->showBox(Ui::MakeConfirmBox({
 						.text = tr::ayu_ConfirmationSticker(),
 						.confirmed = sendStickerCallback,
-						.confirmText = tr::lng_send_button()
+						.confirmText = tr::lng_send_button(),
 					}));
 				} else {
 					sendStickerCallback();
@@ -3670,13 +3683,24 @@ void StickersListWidget::refreshMySets() {
 }
 
 void StickersListWidget::refreshFeaturedSets() {
+	const auto &stickers = session().data().stickers();
+	if (_featuredSetsVersion != stickers.featuredSetsVersion()) {
+		_featuredSetsVersion = stickers.featuredSetsVersion();
+		if (const auto id = base::take(_officialRequestId)) {
+			_api.request(id).cancel();
+		}
+		_officialOffset = 0;
+		_officialAllLoaded = false;
+		_officialSets.clear();
+		_featuredSetsCount = 0;
+	}
 	auto wasFeaturedSetsCount = base::take(_featuredSetsCount);
 	auto wereOfficial = base::take(_officialSets);
 	_officialSets.reserve(
-		session().data().stickers().featuredSetsOrder().size()
+		stickers.featuredSetsOrder().size()
 		+ wereOfficial.size()
 		- wasFeaturedSetsCount);
-	for (const auto setId : session().data().stickers().featuredSetsOrder()) {
+	for (const auto setId : stickers.featuredSetsOrder()) {
 		const auto externalLayout = true;
 		appendSet(
 			_officialSets,
@@ -3686,7 +3710,7 @@ void StickersListWidget::refreshFeaturedSets() {
 	}
 	_featuredSetsCount = _officialSets.size();
 	if (wereOfficial.size() > wasFeaturedSetsCount) {
-		const auto &sets = session().data().stickers().sets();
+		const auto &sets = stickers.sets();
 		const auto from = begin(wereOfficial) + wasFeaturedSetsCount;
 		const auto till = end(wereOfficial);
 		for (auto i = from; i != till; ++i) {
@@ -3715,6 +3739,7 @@ void StickersListWidget::refreshSearchSets() {
 			skipPremium);
 		if (!elements.empty()) {
 			entry.lottiePlayer = nullptr;
+			entry.hasHeavyData = false;
 			entry.stickers = std::move(elements);
 		}
 		entry.thumbnailDocument = set->lookupThumbnailDocument();
@@ -4592,27 +4617,7 @@ object_ptr<Ui::BoxContent> MakeConfirmRemoveSetBox(
 		.text = text,
 		.confirmed = [=](Fn<void()> &&close) {
 			close();
-			const auto &sets = session->data().stickers().sets();
-			const auto it = sets.find(setId);
-			if (it != sets.cend()) {
-				const auto set = it->second.get();
-				if (set->id && set->accessHash) {
-					session->api().request(MTPmessages_UninstallStickerSet(
-						MTP_inputStickerSetID(
-							MTP_long(set->id),
-							MTP_long(set->accessHash)))
-					).send();
-				} else if (!set->shortName.isEmpty()) {
-					session->api().request(MTPmessages_UninstallStickerSet(
-						MTP_inputStickerSetShortName(
-							MTP_string(set->shortName)))
-					).send();
-				}
-				session->data().stickers().removeFromInstalled(
-					set->type(),
-					{ setId },
-					Data::Stickers::Removal::Uninstall);
-			}
+			RemoveStickerPacksWithUndo(session, { setId }, false);
 		},
 		.confirmText = tr::lng_stickers_remove_pack_confirm(),
 		.labelStyle = &st,

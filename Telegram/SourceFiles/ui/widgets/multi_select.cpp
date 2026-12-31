@@ -244,7 +244,11 @@ void Item::paintDeleteButton(
 	{
 		auto hq = PainterHighQualityEnabler(p);
 		const auto rect = style::rtlrect(
-			x, y, _st.height, _st.height, outerWidth);
+			x,
+			y,
+			_st.height,
+			_st.height,
+			outerWidth);
 		AyuUserpic::PaintShape(p, rect);
 	}
 

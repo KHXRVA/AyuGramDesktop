@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/sticker_creator_box.h"
 #include "boxes/sticker_set_cover.h"
 #include "chat_helpers/compose/compose_show.h"
+#include "chat_helpers/sticker_pack_undo.h"
 #include "chat_helpers/stickers_list_widget.h"
 #include "chat_helpers/stickers_lottie.h"
 #include "chat_helpers/tabbed_panel.h"
@@ -80,14 +81,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_premium.h"
 #include "styles/style_window.h"
 
-#include <QtWidgets/QApplication>
 #include <QtSvg/QSvgRenderer>
+#include <QtWidgets/QApplication>
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 #include "ayu/utils/telegram_helpers.h"
-#include "styles/style_ayu_styles.h"
 #include "data/data_user.h"
+#include "styles/style_ayu_styles.h"
 
 
 namespace {
@@ -492,7 +493,6 @@ public:
 	void install();
 	void showPreviewForDocument(DocumentId documentId);
 	[[nodiscard]] rpl::producer<uint64> setInstalled() const;
-	[[nodiscard]] rpl::producer<uint64> setArchived() const;
 	[[nodiscard]] rpl::producer<> updateControls() const;
 
 	void setReorderState(bool enabled);
@@ -501,8 +501,6 @@ public:
 	}
 
 	[[nodiscard]] rpl::producer<Error> errors() const;
-
-	void archiveStickers();
 
 	[[nodiscard]] Data::StickersType setType() const;
 
@@ -689,7 +687,6 @@ private:
 	Fn<int()> _pickerBoxTop;
 
 	rpl::event_stream<uint64> _setInstalled;
-	rpl::event_stream<uint64> _setArchived;
 	rpl::event_stream<> _updateControls;
 	rpl::event_stream<Error> _errors;
 
@@ -793,17 +790,6 @@ void StickerSetBox::prepare() {
 	_inner->errors(
 	) | rpl::on_next([=](Error error) {
 		handleError(error);
-	}, lifetime());
-
-	_inner->setArchived(
-	) | rpl::on_next([=](uint64 setId) {
-		const auto type = _inner->setType();
-		showToast((type == Data::StickersType::Masks)
-			? tr::lng_masks_has_been_archived(tr::now)
-			: tr::lng_stickers_has_been_archived(tr::now));
-		_session->data().stickers().archiveLocally(setId);
-
-		closeBox();
 	}, lifetime());
 
 	boxClosing(
@@ -1003,76 +989,50 @@ void StickerSetBox::updateButtons() {
 				menu->addAction(std::move(item));
 			});
 		}();
-		const auto addPackIdActions = [=](Ui::PopupMenu *menu)
-		{
-			if (type == Data::StickersType::Stickers || type == Data::StickersType::Emoji) {
-				const auto &settings = AyuSettings::getInstance();
-				const auto weak = base::make_weak(this);
-				const auto session = _session;
-				const auto setId = _inner->setId();
-				const auto innerId = setId >> 32;
+		const auto addPackIdActions = [=](not_null<Ui::PopupMenu*> menu) {
+			if (type != Data::StickersType::Stickers
+				&& type != Data::StickersType::Emoji) {
+				return;
+			}
+			const auto weak = base::make_weak(this);
+			const auto session = _session;
+			const auto setId = _inner->setId();
+			const auto ownerId = setId >> 32;
 
-				menu->addAction(
-					tr::ayu_MessageDetailsPackOwnerPC(tr::now),
-					[weak, session, innerId]
-					{
-						if (!weak) {
-							return;
-						}
-
-						const auto strong = weak.get();
-						if (!strong) {
-							return;
-						}
-
-						searchUserById(
-							innerId,
-							session,
-							[session, weak, innerId](const QString &username, PeerData *user)
-							{
-								if (!weak) {
-									return;
-								}
-
-								const auto strongInner = weak.get();
-								if (!strongInner) {
-									return;
-								}
-
-								if (!user) {
-									QGuiApplication::clipboard()->setText(QString::number(innerId));
-									strongInner->showToast(tr::ayu_IDCopiedToast(tr::now));
-									return;
-								}
-
-								if (const auto window = session->tryResolveWindow()) {
-									if (const auto mainWidget = window->widget()->sessionController()) {
-										mainWidget->showPeer(user);
-									}
-								}
-							});
-					},
-					&st::menuIconProfile);
-
-				if (settings.showPeerId() != PeerIdDisplay::Hidden) {
-					menu->addAction(
-						tr::ayu_ContextCopyID(tr::now),
-						[weak, setId]
-						{
-							if (!weak) {
-								return;
-							}
-
-							const auto strongInner = weak.get();
-							if (!strongInner) {
-								return;
-							}
-
-							QGuiApplication::clipboard()->setText(QString::number(setId));
-							strongInner->showToast(tr::ayu_IDCopiedToast(tr::now));
-						},
-						&st::menuIconCopy);
+			menu->addAction(tr::ayu_MessageDetailsPackOwnerPC(tr::now), [=] {
+				if (!weak) {
+					return;
 				}
+				searchUserById(ownerId, session, [=](
+						const QString &username,
+						PeerData *user) {
+					const auto strong = weak.get();
+					if (!strong) {
+						return;
+					} else if (!user) {
+						QGuiApplication::clipboard()->setText(
+							QString::number(ownerId));
+						strong->showToast(tr::ayu_IDCopiedToast(tr::now));
+						return;
+					}
+					if (const auto window = session->tryResolveWindow()) {
+						const auto widget = window->widget();
+						if (const auto controller = widget->sessionController()) {
+							controller->showPeer(user);
+						}
+					}
+				});
+			}, &st::menuIconProfile);
+
+			const auto &settings = AyuSettings::getInstance();
+			if (settings.showPeerId() != PeerIdDisplay::Hidden) {
+				menu->addAction(tr::ayu_ContextCopyID(tr::now), [=] {
+					if (const auto strong = weak.get()) {
+						QGuiApplication::clipboard()->setText(
+							QString::number(setId));
+						strong->showToast(tr::ayu_IDCopiedToast(tr::now));
+					}
+				}, &st::menuIconCopy);
 			}
 		};
 		if (_inner->notInstalled()) {
@@ -1180,7 +1140,15 @@ void StickerSetBox::updateButtons() {
 						((type == Data::StickersType::Masks)
 							? tr::lng_masks_archive_pack(tr::now)
 							: tr::lng_stickers_archive_pack(tr::now)),
-						[=] { _inner->archiveStickers(); },
+						[=] {
+							const auto session = _session;
+							const auto id = _inner->setId();
+							closeBox();
+							ChatHelpers::RemoveStickerPacksWithUndo(
+								session,
+								{ id },
+								true);
+						},
 						&st::menuIconArchive);
 				}
 				if (fillSetCreatorFooter) {
@@ -1366,10 +1334,6 @@ void StickerSetBox::Inner::applySet(const TLStickerSet &set) {
 
 rpl::producer<uint64> StickerSetBox::Inner::setInstalled() const {
 	return _setInstalled.events();
-}
-
-rpl::producer<uint64> StickerSetBox::Inner::setArchived() const {
-	return _setArchived.events();
 }
 
 rpl::producer<> StickerSetBox::Inner::updateControls() const {
@@ -1885,12 +1849,10 @@ void StickerSetBox::Inner::contextMenuEvent(QContextMenuEvent *e) {
 
 			const auto &settings = AyuSettings::getInstance();
 			if (settings.showPeerId() != PeerIdDisplay::Hidden) {
-				_menu->addAction(tr::ayu_ContextCopyID(tr::now),
-								 [=]
-								 {
-									 QGuiApplication::clipboard()->setText(QString::number(_pack[index]->id));
-								 },
-								 &st::menuIconCopy);
+				const auto id = chosenDocument->id;
+				_menu->addAction(tr::ayu_ContextCopyID(tr::now), [=] {
+					QGuiApplication::clipboard()->setText(QString::number(id));
+				}, &st::menuIconCopy);
 			}
 		}
 		if (!amSetCreator()) {
@@ -2548,8 +2510,11 @@ void StickerSetBox::Inner::paintSticker(
 	auto lottieFrame = QImage();
 
 	if (sticker->setType == Data::StickersType::Stickers) {
-		QPainterPath path;
-		path.addRoundedRect(QRectF(innerPos, size), st::stickerRoundingSize, st::stickerRoundingSize);
+		auto path = QPainterPath();
+		path.addRoundedRect(
+			QRectF(innerPos, size),
+			st::stickerRoundingSize,
+			st::stickerRoundingSize);
 
 		p.save();
 
@@ -2661,6 +2626,13 @@ void StickerSetBox::Inner::install() {
 	if (_installRequest) {
 		return;
 	}
+	const auto weak = base::make_weak(this);
+	if (_session->data().stickers().undoRemoval(_setId)) {
+		if (weak) {
+			_setInstalled.fire_copy(_setId);
+		}
+		return;
+	}
 	_installRequest = _api.request(MTPmessages_InstallStickerSet(
 		Data::InputStickerSet(_input),
 		MTP_bool(false)
@@ -2668,19 +2640,6 @@ void StickerSetBox::Inner::install() {
 		installDone(result);
 	}).fail([=] {
 		_errors.fire(Error::NotFound);
-	}).send();
-}
-
-void StickerSetBox::Inner::archiveStickers() {
-	_api.request(MTPmessages_InstallStickerSet(
-		Data::InputStickerSet(_input),
-		MTP_boolTrue()
-	)).done([=](const MTPmessages_StickerSetInstallResult &result) {
-		if (result.type() == mtpc_messages_stickerSetInstallResultSuccess) {
-			_setArchived.fire_copy(_setId);
-		}
-	}).fail([=] {
-		_show->showToast(Lang::Hard::ServerError());
 	}).send();
 }
 

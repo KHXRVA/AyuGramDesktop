@@ -6,12 +6,7 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ui/settings/settings_main.h"
 
-#include "settings/sections/settings_main.h"
 #include "lang_auto.h"
-#include "ayu/ayu_settings.h"
-#include "ayu/ayu_build.h"
-#include "ui/text/text_utilities.h"
-#include "ayu/ui/ayu_logo.h"
 #include "ayu/ui/settings/settings_appearance.h"
 #include "ayu/ui/settings/settings_ayu.h"
 #include "ayu/ui/settings/settings_chats.h"
@@ -20,19 +15,26 @@
 #include "ayu/ui/settings/settings_other.h"
 #include "ayu/ui/settings/settings_plugins.h"
 #include "ayu/ui/settings/settings_sync.h"
+#include "ayu/ui/ayu_logo.h"
+#include "ayu/ayu_build.h"
+#include "ayu/ayu_settings.h"
 #include "core/version.h"
+#include "data/data_chat_participant_status.h"
+#include "settings/sections/settings_main.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
+#include "ui/text/text_utilities.h"
+#include "ui/widgets/buttons.h"
+#include "ui/widgets/labels.h"
+#include "ui/wrap/vertical_layout.h"
+#include "ui/painter.h"
+#include "window/window_session_controller.h"
+#include "window/window_session_controller_link_info.h"
+
 #include "styles/style_ayu_settings.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
-#include "ui/painter.h"
-#include "ui/widgets/buttons.h"
-#include "ui/widgets/labels.h"
-#include "ui/wrap/vertical_layout.h"
-#include "window/window_session_controller.h"
-#include "window/window_session_controller_link_info.h"
 
 #include <QDesktopServices>
 
@@ -47,8 +49,8 @@ void BuildLogo(SectionBuilder &builder) {
 		auto logo = object_ptr<Ui::RpWidget>(ctx.container);
 		const auto logoRaw = logo.data();
 		logoRaw->resize(
-			QSize(st::settingsCloudPasswordIconSize,
-				st::settingsCloudPasswordIconSize));
+			st::settingsCloudPasswordIconSize,
+			st::settingsCloudPasswordIconSize);
 		logoRaw->setNaturalWidth(st::settingsCloudPasswordIconSize);
 		logoRaw->paintRequest(
 		) | rpl::on_next([=] {
@@ -75,7 +77,7 @@ void BuildVersionInfo(SectionBuilder &builder) {
 			AyuSettings::getInstance().customAppNameValue(
 			) | rpl::map([](const QString &) {
 				return AyuSettings::getInstance().effectiveAppNameFull()
-					+ QString(" v")
+					+ u" v"_q
 					+ QString::fromLatin1(AppVersionStr);
 			}),
 			st::boxTitle);
@@ -164,21 +166,21 @@ void BuildLinks(SectionBuilder &builder) {
 
 	builder.addButton({
 		.id = u"ayu/source"_q,
-		.title = rpl::single(QString("GitHub")),
+		.title = rpl::single(u"GitHub"_q),
 		.icon = { &st::menuIconLink },
-		.label = rpl::single(QString("Yoru")),
+		.label = rpl::single(u"Yoru"_q),
 		.onClick = [] {
 			QDesktopServices::openUrl(AyuBuild::ProjectLink());
 		},
 	});
 	builder.addButton({
 		.id = u"ayu/channel"_q,
-		.title = rpl::single(QString("YoruGram")),
+		.title = rpl::single(u"YoruGram"_q),
 		.icon = { &st::menuIconChannel },
-		.label = rpl::single(QString("@YoruGram")),
+		.label = rpl::single(u"@YoruGram"_q),
 		.onClick = [=] {
 			controller->showPeerByLink(Window::PeerByLinkInfo{
-				.usernameOrId = QString("YoruGram"),
+				.usernameOrId = u"YoruGram"_q,
 			});
 		},
 	});
@@ -202,12 +204,12 @@ const auto kMeta = BuildHelper({
 } // namespace
 
 rpl::producer<QString> AyuMain::title() {
-	return rpl::single(QString(""));
+	return rpl::single(QString());
 }
 
 AyuMain::AyuMain(
-	QWidget *parent,
-	not_null<Window::SessionController*> controller)
+		QWidget *parent,
+		not_null<Window::SessionController*> controller)
 : Section(parent, controller) {
 	setupContent();
 }

@@ -298,7 +298,8 @@ void InsertThumbnail(QJsonObject &object, const QByteArray &bytes) {
 			MTP_int(std::max(h, 1)),
 			MTPint(),
 			MTPdouble(),
-			MTPstring()));
+			MTPstring(),
+			MTPVideoMessageDisplayMetadata()));
 		if (kind == u"gif"_q) {
 			result.push_back(MTP_documentAttributeAnimated());
 		}
@@ -590,7 +591,9 @@ bool ApplyDeleted(not_null<Main::Session*> session, const Event &event) {
 	ApplyEdited(session, event);
 	if (const auto item = session->data().message(peer, MsgId(id))) {
 		if (!item->isDeleted()) {
-			processMessageDelete(item);
+			if (!SaveDeletedMessage(item)) {
+				item->destroy();
+			}
 		}
 		return true;
 	} else if (FindRow(session, { peer, id })) {

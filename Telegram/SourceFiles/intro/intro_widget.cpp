@@ -879,7 +879,9 @@ void Widget::updateControlsGeometry() {
 			height() - st::introTermsBottom - _terms->height());
 	}
 
-	_footer->move((width() - _footer->width()) / 2, height() - _footer->height() - st::lineWidth * 6);
+	_footer->move(
+		(width() - _footer->width()) / 2,
+		height() - _footer->height() - st::lineWidth * 6);
 }
 
 void Widget::keyPressEvent(QKeyEvent *e) {

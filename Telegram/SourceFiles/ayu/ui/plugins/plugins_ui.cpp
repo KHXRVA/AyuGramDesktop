@@ -11,6 +11,7 @@
 #include "ayu/features/plugins/plugins_manager.h"
 #include "ayu/ui/boxes/plugin_info_box.h"
 #include "ayu/ui/toasts.h"
+#include "ayu/utils/metadata_parsers.h"
 #include "boxes/abstract_box.h"
 #include "core/application.h"
 #include "core/click_handler_types.h"
@@ -958,7 +959,7 @@ void ShowInstallFromFile(const QString &path) {
 	const auto data = file.open(QIODevice::ReadOnly)
 		? file.readAll()
 		: QByteArray();
-	auto metadata = Ui::ParsePluginMetadata(data);
+	auto metadata = AyuMetadata::ParsePlugin(path, data);
 	const auto window = Core::App().activePrimaryWindow();
 	const auto controller = window ? window->sessionController() : nullptr;
 	if (metadata.id.isEmpty() || !controller) {
@@ -971,7 +972,7 @@ void ShowInstallFromFile(const QString &path) {
 void AddInstallContent(
 		not_null<Ui::GenericBox*> box,
 		const QString &path,
-		const Ui::PluginMetadata &metadata) {
+		const AyuMetadata::PluginMetadata &metadata) {
 	const auto layout = box->verticalLayout();
 	const auto content = layout->add(object_ptr<Ui::VerticalLayout>(layout));
 	const auto meta = Metadata{
@@ -1061,7 +1062,10 @@ void AddInstallContent(
 		SetWideButton(box, tr::lng_cancel(), close);
 		Check(source, show);
 	});
-	if (refused) {
+	if (path.endsWith(u".elyx"_q, Qt::CaseInsensitive)) {
+		message(tr::ayu_PluginsDesktopNone(tr::now));
+		SetWideButton(box, tr::lng_close(), close);
+	} else if (refused) {
 		AddTrust(content, trust);
 		resize();
 		SetWideButton(box, tr::lng_close(), close);

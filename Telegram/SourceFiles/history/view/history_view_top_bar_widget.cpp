@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_stories.h"
 #include "data/data_user.h"
 #include "dialogs/dialogs_main_list.h"
+#include "history/view/controls/history_view_agent_model.h"
 #include "history/view/history_view_send_action.h"
 #include "history/history.h"
 #include "info/profile/info_profile_values.h"
@@ -82,8 +83,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/peers/edit_participants_box.h"
 #include "data/data_chat_filters.h"
 #include "history/admin_log/history_admin_log_section.h"
-#include "styles/style_ayu_styles.h"
 #include "styles/style_ayu_icons.h"
+#include "styles/style_ayu_styles.h"
 #include "window/section_widget.h"
 
 
@@ -193,18 +194,20 @@ TopBarWidget::TopBarWidget(
 	_menuToggle->setAcceptBoth(true, true);
 	_infoToggle->setClickedCallback([=] { toggleInfoSection(); });
 
-	_recentActions->setClickedCallback([=]
-	{
-		const auto channel = _activeChat.key.peer()->asChannel();
-		_controller->showSection(std::make_shared<AdminLog::SectionMemento>(channel));
+	_recentActions->setClickedCallback([=] {
+		const auto peer = _activeChat.key.peer();
+		if (const auto channel = peer ? peer->asChannel() : nullptr) {
+			_controller->showSection(
+				std::make_shared<AdminLog::SectionMemento>(channel));
+		}
 	});
-	_admins->setClickedCallback([=]
-	{
-		ParticipantsBoxController::Start(
-			controller,
-			_activeChat.key.peer(),
-			ParticipantsBoxController::Role::Admins
-		);
+	_admins->setClickedCallback([=] {
+		if (const auto peer = _activeChat.key.peer()) {
+			ParticipantsBoxController::Start(
+				controller,
+				peer,
+				ParticipantsBoxController::Role::Admins);
+		}
 	});
 
 	AyuSettings::getInstance().quickAdminShortcutsChanges(
@@ -357,6 +360,17 @@ void TopBarWidget::connectingAnimationCallback() {
 
 void TopBarWidget::refreshLang() {
 	InvokeQueued(this, [this] { updateControlsGeometry(); });
+}
+
+bool TopBarWidget::startCall() {
+	if (!window()->isActiveWindow()
+		|| !_call->isVisible()
+		|| showSelectedActions()
+		|| _searchMode) {
+		return false;
+	}
+	call({});
+	return true;
 }
 
 void TopBarWidget::call(Calls::StartOutgoingCallArgs args) {
@@ -974,8 +988,10 @@ void TopBarWidget::backClicked() {
 	if (_activeChat.key.folder()) {
 		const auto &settings = AyuSettings::getInstance();
 		if (settings.hideAllChatsFolder()) {
-			const auto filters = &_controller->session().data().chatsFilters();
-			const auto lookupId = filters->lookupId(_controller->session().premium() ? 0 : 1);
+			const auto session = &_controller->session();
+			const auto filters = &session->data().chatsFilters();
+			const auto lookupId = filters->lookupId(
+				session->premium() ? 0 : 1);
 			_controller->setActiveChatsFilter(lookupId);
 		} else {
 			_controller->closeFolder();
@@ -1034,6 +1050,12 @@ void TopBarWidget::setActiveChat(
 			) | rpl::on_next([=] {
 				updateControlsVisibility();
 				updateControlsGeometry();
+			}, _activeChatLifetime);
+
+			Controls::AgentChatStateValue(
+				peer
+			) | rpl::on_next([=] {
+				updateOnlineDisplay();
 			}, _activeChatLifetime);
 
 			if (const auto channel = peer->asChannel()) {
@@ -1567,45 +1589,20 @@ void TopBarWidget::updateControlsVisibility() {
 		&& _controller->canShowThirdSection()
 		&& !_chooseForReportReason);
 
-	const auto showRecentActions = [&]
-	{
-		const auto &settings = AyuSettings::getInstance();
-		if (!settings.quickAdminShortcuts()) {
-			return false;
+	const auto shortcutsChannel = [&]() -> ChannelData* {
+		if (!settings.quickAdminShortcuts()
+			|| _activeChat.section == Section::ChatsList) {
+			return nullptr;
 		}
-		if (_activeChat.section == Section::ChatsList) {
-			return false;
-		}
-		if (const auto peer = _activeChat.key.peer()) {
-			if (peer->isMegagroup() || peer->isChannel()) {
-				const auto channel = peer->asChannel();
-				return channel->hasAdminRights() || channel->amCreator();
-			}
-		}
-		return false;
+		const auto peer = _activeChat.key.peer();
+		return peer ? peer->asChannel() : nullptr;
 	}();
-	_recentActions->setVisible(showRecentActions);
-	const auto showAdmins = [&]
-	{
-		const auto &settings = AyuSettings::getInstance();
-		if (!settings.quickAdminShortcuts()) {
-			return false;
-		}
-		if (_activeChat.section == Section::ChatsList) {
-			return false;
-		}
-		if (const auto peer = _activeChat.key.peer()) {
-			if (peer->isMegagroup()) {
-				return true;
-			}
-			if (peer->isChannel()) {
-				const auto channel = peer->asChannel();
-				return channel->hasAdminRights() || channel->amCreator();
-			}
-		}
-		return false;
-	}();
-	_admins->setVisible(showAdmins);
+	const auto amChannelAdmin = shortcutsChannel
+		&& (shortcutsChannel->hasAdminRights()
+			|| shortcutsChannel->amCreator());
+	_recentActions->setVisible(amChannelAdmin);
+	_admins->setVisible(amChannelAdmin
+		|| (shortcutsChannel && shortcutsChannel->isMegagroup()));
 
 	const auto callsEnabled = [&] {
 		if (const auto peer = _activeChat.key.peer()) {
@@ -1678,7 +1675,10 @@ bool TopBarWidget::showSelectedState() const {
 	const auto &settings = AyuSettings::getInstance();
 
 	return (_selectedCount > 0)
-		&& (_canDelete || _canForward || _canSendNow || ShotAllowed(settings));
+		&& (_canDelete
+			|| _canForward
+			|| _canSendNow
+			|| ShotAllowed(settings));
 }
 
 void TopBarWidget::showSelected(SelectedState state) {
@@ -1687,7 +1687,10 @@ void TopBarWidget::showSelected(SelectedState state) {
 	auto canDelete = (state.count > 0 && state.count == state.canDeleteCount);
 	auto canForward = (state.count > 0 && state.count == state.canForwardCount);
 	auto canSendNow = (state.count > 0 && state.count == state.canSendNowCount);
-	auto count = (!canDelete && !canForward && !canSendNow && !ShotAllowed(settings)) ? 0 : state.count;
+	auto count = (!canDelete
+		&& !canForward
+		&& !canSendNow
+		&& !ShotAllowed(settings)) ? 0 : state.count;
 	if (_selectedCount == count
 		&& _canDelete == canDelete
 		&& _canForward == canForward
@@ -2119,10 +2122,14 @@ void TopBarWidget::updateOnlineDisplay() {
 	const auto now = base::unixtime::now();
 	bool titlePeerTextOnline = false;
 	if (const auto user = peer->asUser()) {
+		const auto agentStatus = Controls::AgentModelStatusText(
+			Controls::LookupAgentChatState(user).model);
 		if (session().supportMode()
 			&& !session().supportHelper().infoCurrent(user).text.empty()) {
 			text = QString::fromUtf8("\xe2\x9a\xa0\xef\xb8\x8f check info");
 			titlePeerTextOnline = false;
+		} else if (!agentStatus.isEmpty()) {
+			text = agentStatus;
 		} else {
 			text = Data::OnlineText(user, now);
 			titlePeerTextOnline = Data::OnlineTextActive(user, now);

@@ -105,7 +105,8 @@ base::flat_set<FullMsgId> InjectedPending;
 			MTP_int(h),
 			MTPint(),
 			MTPdouble(),
-			MTPstring()));
+			MTPstring(),
+			MTPVideoMessageDisplayMetadata()));
 		if (document->isGifv()) {
 			result.push_back(MTP_documentAttributeAnimated());
 		}
@@ -241,6 +242,7 @@ base::flat_set<FullMsgId> InjectedPending;
 		MTPMessageReplyHeader(),
 		MTP_int(message.date),
 		MTP_string(text),
+		MTPVector<MTPTranscriptionTimestamp>(),
 		media ? *media : MTPMessageMedia(),
 		MTPReplyMarkup(),
 		entities,

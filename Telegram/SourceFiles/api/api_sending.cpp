@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "api/api_sending.h"
 
+#include "api/api_media.h"
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
 #include "base/random.h"
@@ -179,6 +180,7 @@ void SendSimpleMedia(SendAction action, MTPInputMedia inputMedia) {
 			Data::Histories::ReplyToPlaceholder(),
 			std::move(inputMedia),
 			MTPstring(),
+			MTPVector<MTPTranscriptionTimestamp>(), // transcription_timestamps
 			MTP_long(randomId),
 			MTPReplyMarkup(),
 			MTPvector<MTPMessageEntity>(),
@@ -343,6 +345,7 @@ void SendExistingMedia(
 				Data::Histories::ReplyToPlaceholder(),
 				inputMedia(),
 				MTP_string(captionText),
+				MTPVector<MTPTranscriptionTimestamp>(), // transcription_timestamps
 				MTP_long(randomId),
 				MTPReplyMarkup(),
 				sentEntities,
@@ -642,6 +645,7 @@ void SendMusicSelectionBatch(
 							MTPstring()))
 						: inputMedia),
 					MTP_string(item.caption.text),
+					MTPVector<MTPTranscriptionTimestamp>(), // transcription_timestamps
 					MTP_long(item.randomId),
 					MTPReplyMarkup(),
 					entities,
@@ -732,8 +736,9 @@ void SendExistingDocument(
 				message.action.replyTo.messageId.peer,
 				message.action.replyTo.topicRootId);
 		}
-	} else if (message.action.replyTo && message.action.history) {
-		if (const auto item = message.action.history->session().data().message(message.action.replyTo.messageId)) {
+	} else if (message.action.replyTo) {
+		if (const auto item = message.action.history->owner().message(
+				message.action.replyTo.messageId)) {
 			if (item->isDeleted()) {
 				message.action.replyTo.messageId = FullMsgId(
 					message.action.replyTo.messageId.peer,
@@ -742,16 +747,9 @@ void SendExistingDocument(
 		}
 	}
 
+	const auto spoiler = message.action.options.mediaSpoiler;
 	const auto inputMedia = [=] {
-		return MTP_inputMediaDocument(
-			MTP_flags(message.action.options.mediaSpoiler
-				? MTPDinputMediaDocument::Flag::f_spoiler
-				: MTPDinputMediaDocument::Flags(0)),
-			document->mtpInput(),
-			MTPInputPhoto(), // video_cover
-			MTPint(), // ttl_seconds
-			MTPint(), // video_timestamp
-			MTPstring()); // query
+		return PrepareExistingDocument(document, spoiler);
 	};
 	SendExistingMedia(
 		std::move(message),
@@ -776,6 +774,7 @@ void ForwardSavedMusic(
 		.origin = item->fullId(),
 	};
 	const auto api = &action.history->session().api();
+	applyGhostScheduling(action);
 	action.clearDraft = false;
 	action.generateLocal = true;
 	api->sendAction(action);
@@ -1013,6 +1012,7 @@ bool SendDice(MessageToSend &message) {
 					MTP_bytes(seed))
 				: MTP_inputMediaDice(MTP_string(emoji))),
 			MTP_string(),
+			MTPVector<MTPTranscriptionTimestamp>(), // transcription_timestamps
 			MTP_long(randomId),
 			MTPReplyMarkup(),
 			MTP_vector<MTPMessageEntity>(),
@@ -1053,7 +1053,7 @@ MTPmessages_SendMedia::Flags PrepareSendMedia(
 		not_null<Main::Session*> session,
 		SendAction &action,
 		int &starsPaid) {
-	StripEphemeralReply(session, action.replyTo);
+	StripEphemeralReply(action);
 	session->api().sendAction(action);
 
 	const auto history = action.history;
@@ -1286,19 +1286,25 @@ struct ConfirmedLocalFile {
 	const auto history = session->data().history(file->to.peer);
 	const auto peer = history->peer;
 
-	// AyuGram: pseudo-reply / deleted-reply handling
+	const auto inAlbum = !welcomeTemplate && file->album.lock();
 	if (!isEditing
+		&& !welcomeTemplate
+		&& !inAlbum
 		&& file->type != SendMediaType::Audio
 		&& file->type != SendMediaType::Round) {
 		const auto clearReplyTo = prependPseudoReply(
-			session, history, file->caption, file->to.replyTo);
+			session,
+			history,
+			file->caption,
+			file->to.replyTo);
 		if (clearReplyTo) {
 			file->to.replyTo.messageId = FullMsgId(
 				file->to.replyTo.messageId.peer,
 				file->to.replyTo.topicRootId);
 		}
-	} else if (!isEditing && file->to.replyTo) {
-		if (const auto item = session->data().message(file->to.replyTo.messageId)) {
+	} else if (!isEditing && !welcomeTemplate && file->to.replyTo) {
+		if (const auto item = session->data().message(
+				file->to.replyTo.messageId)) {
 			if (item->isDeleted()) {
 				file->to.replyTo.messageId = FullMsgId(
 					file->to.replyTo.messageId.peer,
@@ -1370,6 +1376,11 @@ void AddConfirmedLocalPlaceholder(const ConfirmedLocalFile &local) {
 	const auto album = welcomeTemplate
 		? nullptr
 		: local.file->album.lock();
+	const auto target = local.history->owner().message(
+		local.file->to.replyTo.messageId);
+	const auto plain = welcomeTemplate
+		|| (local.flags & MessageFlag::Ephemeral)
+		|| (target && target->isEphemeral());
 	const auto item = local.history->addNewLocalMessage({
 		.id = local.newId.msg,
 		.flags = local.flags,
@@ -1383,9 +1394,16 @@ void AddConfirmedLocalPlaceholder(const ConfirmedLocalFile &local) {
 		.groupedId = album ? album->groupId : uint64(0),
 		.effectId = local.file->to.options.effectId,
 		.suggest = HistoryMessageSuggestInfo(local.file->to.options),
+		.transcription = (plain
+			? HistoryTranscription()
+			: local.file->transcription),
 	}, local.caption, local.media);
 	if (welcomeTemplate) {
 		local.history->session().welcomeMessages().appendSending(item);
+	}
+	if (album && album->failed) {
+		item->sendFailed();
+		local.history->session().uploader().cancel(local.newId);
 	}
 }
 
@@ -1497,6 +1515,28 @@ void SendConfirmedFile(
 		(local.action.options.scheduled
 			? Data::HistoryUpdate::Flag::ScheduledSent
 			: Data::HistoryUpdate::Flag::MessageSent));
+}
+
+void FailAlbumUpload(
+		not_null<Main::Session*> session,
+		not_null<SendingAlbum*> album,
+		const QString &error) {
+	album->failed = true;
+	for (const auto &part : album->items) {
+		const auto item = session->data().message(part.msgId);
+		if (!item || !item->isSending()) {
+			continue;
+		}
+		const auto randomId = part.randomId
+			? part.randomId
+			: base::RandomValue<uint64>();
+		session->api().sendMessageFail(
+			error,
+			item->history()->peer,
+			randomId,
+			part.msgId);
+		session->uploader().cancel(part.msgId);
+	}
 }
 
 } // namespace Api

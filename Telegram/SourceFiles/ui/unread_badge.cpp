@@ -315,7 +315,8 @@ int PeerBadge::drawGetWidth(QPainter &p, Descriptor &&descriptor) {
 	const auto paintEmoji = emojiStatus
 		&& (!paintVerify || descriptor.bothVerifyAndStatus)
 		&& !hidePremiumStatuses;
-	const auto paintStar = premiumStar && !paintVerify
+	const auto paintStar = premiumStar
+		&& !paintVerify
 		&& !hidePremiumStatuses;
 
 	const auto yoru = (hidePremiumStatuses || !descriptor.exteraSupporter)
@@ -472,7 +473,8 @@ int PeerBadge::drawPremiumEmojiStatus(
 	const auto peer = descriptor.peer;
 	const auto id = peer->emojiStatusId();
 	const auto rectForName = descriptor.rectForName;
-	const auto iconw = descriptor.premium->width() + st::infoVerifiedCheckPosition.x();
+	const auto iconw = descriptor.premium->width()
+		+ st::infoVerifiedCheckPosition.x();
 	const auto iconx = rectForName.x()
 		+ std::min(descriptor.nameWidth, rectForName.width() - iconw);
 	const auto icony = rectForName.y();
@@ -517,7 +519,7 @@ int PeerBadge::drawExteraCustom(
 	const auto rectForName = descriptor.rectForName;
 	const auto iconw = descriptor.premium->width();
 	const auto iconx = rectForName.x()
-		+ qMin(descriptor.nameWidth, rectForName.width() - iconw);
+		+ std::min(descriptor.nameWidth, rectForName.width() - iconw);
 	const auto icony = rectForName.y();
 	if (!_exteraCustomStatus) {
 		_exteraCustomStatus = std::make_unique<EmojiStatus>();
@@ -563,7 +565,7 @@ int PeerBadge::drawExteraOfficial(QPainter &p, const Descriptor &descriptor) {
 	const auto nameWidth = descriptor.nameWidth;
 	descriptor.exteraOfficial->paint(
 		p,
-		rectForName.x() + qMin(nameWidth, rectForName.width() - iconw),
+		rectForName.x() + std::min(nameWidth, rectForName.width() - iconw),
 		rectForName.y(),
 		descriptor.outerWidth);
 	return iconw;
@@ -587,7 +589,7 @@ int PeerBadge::drawExteraSupporter(QPainter &p, const Descriptor &descriptor) {
 	}
 	descriptor.exteraSupporter->paint(
 		p,
-		rectForName.x() + qMin(nameWidth, rectForName.width() - iconw),
+		rectForName.x() + std::min(nameWidth, rectForName.width() - iconw),
 		rectForName.y(),
 		descriptor.outerWidth);
 	return iconw;

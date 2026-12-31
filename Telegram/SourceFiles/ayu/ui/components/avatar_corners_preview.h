@@ -31,4 +31,5 @@ protected:
 private:
 	QImage _userpic;
 	std::unique_ptr<Ui::RippleAnimation> _ripple;
+
 };

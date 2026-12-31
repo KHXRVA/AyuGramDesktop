@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/premium_preview_box.h"
 #include "boxes/send_credits_box.h"
 #include "boxes/send_files_box_reply_header.h"
+#include "boxes/send_files_box_undo.h"
 #include "boxes/send_gif_with_caption_box.h"
 #include "chat_helpers/emoji_pack_source.h"
 #include "chat_helpers/emoji_suggestions_widget.h"
@@ -38,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "editor/video/video_editor_layer.h"
 #include "editor/photo_editor_layer_widget.h"
+#include "editor/video_cover.h"
 #include "history/view/controls/history_view_characters_limit.h"
 #include "history/view/controls/history_view_compose_ai_button.h"
 #include "history/view/history_view_schedule_box.h"
@@ -71,6 +73,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "window/window_undo_toast.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -84,8 +87,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
-#include "base/unixtime.h"
 #include "ayu/utils/telegram_helpers.h"
+#include "base/unixtime.h"
 #include <QApplication>
 #include <QBuffer>
 #include <QDrag>
@@ -740,7 +743,7 @@ SendFilesBox::SendFilesBox(
 	.check = DefaultCheckForPeer(controller, toPeer),
 	.sendType = sendType,
 	.sendMenuDetails = [=] { return sendMenuDetails; },
-	.cancelled2 = cancelled2,
+	.cancelled2 = std::move(cancelled2),
 }) {
 }
 
@@ -996,9 +999,11 @@ void SendFilesBox::prepare() {
 			&& _cancelledCallback) {
 			_cancelledCallback();
 		}
-		auto text = _caption->getTextWithAppliedMarkdown();
-		if (!_confirmed && _cancelled2Callback && !text.empty()) {
-			_cancelled2Callback(std::move(text));
+		if (!_confirmed && !_stashed && !_textTaken && _cancelled2Callback) {
+			auto text = _caption->getTextWithAppliedMarkdown();
+			if (!text.empty()) {
+				_cancelled2Callback(std::move(text));
+			}
 		}
 	}, lifetime());
 
@@ -1091,6 +1096,42 @@ void SendFilesBox::refreshAllAfterChanges(int fromItem, Fn<void()> perform) {
 	refreshControls();
 	captionResized();
 	updateSelectionMode();
+}
+
+void SendFilesBox::removeFileWithUndo(int index) {
+	auto removed = std::make_shared<SendFiles::RemovedFile>();
+	refreshAllAfterChanges(index, [&] {
+		removed->take(_list, index, _caption.data());
+	});
+	const auto restore = crl::guard(this, [=] {
+		if (_confirmed || _stashed || _whenReadySend || isHidden()) {
+			return;
+		}
+		const auto &added = removed->files();
+		if (!checkWith(added, _sendWay.current())) {
+			return;
+		} else if (_limits & SendFilesAllow::OnlyOne) {
+			auto queued = base::take(_list.filesToProcess);
+			const auto allowed = _list.canBeSentInSlowmodeWith(added);
+			_list.filesToProcess = std::move(queued);
+			if (!allowed) {
+				showToast(tr::lng_slowmode_no_many(tr::now));
+				return;
+			}
+		}
+		const auto at = std::min(index, int(_list.files.size()));
+		refreshAllAfterChanges(at, [&] {
+			removed->restore(_list, at, _caption.data());
+		});
+	});
+	auto action = Window::UndoAction{
+		.text = removed->text(),
+		.undo = restore,
+	};
+	Window::ShowUndoToast(
+		&_show->session(),
+		std::move(action),
+		_scroll.data());
 }
 
 void SendFilesBox::unpackArchive(int index) {
@@ -1570,6 +1611,42 @@ void SendFilesBox::addMenuButton() {
 		_menu = base::make_unique_q<Ui::PopupMenu>(top, tabbed.menu);
 		_menu->setForcedOrigin(Ui::PanelAnimation::Origin::TopRight);
 		const auto position = QCursor::pos();
+
+		using ImageInfo = Ui::PreparedFileInformation::Image;
+		const auto singleImage = [=]() -> const ImageInfo* {
+			if (_list.files.size() != 1
+				|| !_list.files.front().information) {
+				return nullptr;
+			}
+			return std::get_if<ImageInfo>(
+				&_list.files.front().information->media);
+		};
+		if (singleImage()) {
+			_menu->addAction(tr::ayu_SendAsSticker(tr::now), [=] {
+				const auto image = singleImage();
+				if (!image) {
+					return;
+				}
+				auto bytes = QByteArray();
+				{
+					auto buffer = QBuffer(&bytes);
+					buffer.open(QIODevice::WriteOnly);
+					image->data.save(&buffer, "WEBP");
+				}
+				auto sticker = QImage();
+				sticker.loadFromData(bytes, "WEBP");
+				_list.files.clear();
+
+				addFiles(Storage::PrepareMediaFromImage(
+					std::move(sticker),
+					std::move(bytes),
+					st::sendMediaPreviewSize));
+				_list.overrideSendImagesAsPhotos = false;
+				initSendWay();
+
+				send({}, false);
+			}, &st::menuIconStickers);
+		}
 		if (canArchiveAll()) {
 			_menu->addAction(
 				tr::lng_folder_archive_pack(tr::now),
@@ -1582,6 +1659,7 @@ void SendFilesBox::addMenuButton() {
 				[=] { unpackArchives(); },
 				&st::menuIconUnarchive);
 		}
+
 		const auto result = SendMenu::FillSendMenu(
 			_menu.get(),
 			_show,
@@ -1592,36 +1670,6 @@ void SendFilesBox::addMenuButton() {
 		if (result == SendMenu::FillMenuResult::Failed || _menu->empty()) {
 			_menu = nullptr;
 			return true;
-		}
-
-		using ImageInfo = Ui::PreparedFileInformation::Image;
-		if (_list.files.size() == 1 && std::get_if<ImageInfo>(&_list.files[0].information->media)) {
-			_menu->addAction(
-				tr::ayu_SendAsSticker(tr::now),
-				[=]() mutable
-				{
-					const auto file = std::move(_list.files[0]);
-					_list.files.clear();
-
-					const auto sourceImage = std::get_if<ImageInfo>(&file.information->media);
-
-					QByteArray targetArray;
-					QBuffer buffer(&targetArray);
-					buffer.open(QIODevice::WriteOnly);
-					sourceImage->data.save(&buffer, "WEBP");
-
-					QImage targetImage;
-					targetImage.loadFromData(targetArray, "WEBP");
-
-					addFiles(Storage::PrepareMediaFromImage(std::move(targetImage),
-															std::move(targetArray),
-															st::sendMediaPreviewSize));
-					_list.overrideSendImagesAsPhotos = false;
-					initSendWay();
-
-					send({}, false);
-				},
-				&st::menuIconStickers);
 		}
 		_menu->popup(position);
 		return true;
@@ -1787,6 +1835,7 @@ void SendFilesBox::pushBlock(int from, int till) {
 			if (!_sendWay.current().sendImagesAsPhotos()) {
 				return;
 			}
+			_videoEditorHint.opened(&show->session());
 			Editor::OpenWithPreparedVideoFile(
 				this,
 				show,
@@ -1888,68 +1937,6 @@ void SendFilesBox::pushBlock(int from, int till) {
 			this,
 			tr::lng_choose_file(tr::now),
 			FileDialog::AllOrImagesFilter(),
-			crl::guard(this, callback));
-	};
-	const auto editCover = [=, show = _show](int index) {
-		applyBlockChanges();
-
-		const auto replace = [=](Ui::PreparedList list) {
-			if (list.files.empty()) {
-				return;
-			}
-			auto &entry = _list.files[index];
-			const auto video = entry.information
-				? std::get_if<Ui::PreparedFileInformation::Video>(
-					&entry.information->media)
-				: nullptr;
-			if (!video) {
-				return;
-			}
-			auto old = std::shared_ptr<Ui::PreparedFile>(
-				std::move(entry.videoCover));
-			entry.videoCover = std::make_unique<Ui::PreparedFile>(
-				std::move(list.files.front()));
-			Editor::OpenWithPreparedFile(
-				this,
-				show,
-				entry.videoCover.get(),
-				st::sendMediaPreviewSize,
-				crl::guard(this, [=](bool ok) {
-					if (!ok) {
-						_list.files[index].videoCover = old
-							? std::make_unique<Ui::PreparedFile>(
-								std::move(*old))
-							: nullptr;
-					}
-					refreshAllAfterChanges(from);
-				}),
-				PhotoSideLimit(true),
-				video->thumbnail.size());
-		};
-		const auto checkResult = [=](const Ui::PreparedList &list) {
-			if (list.files.empty()) {
-				return true;
-			}
-			if (list.files.front().type != Ui::PreparedFile::Type::Photo) {
-				show->showToast(tr::lng_choose_cover_bad(tr::now));
-				return false;
-			}
-			return true;
-		};
-		const auto callback = [=](FileDialog::OpenResult &&result) {
-			const auto premium = _show->session().premium();
-			FileDialogCallback(
-				std::move(result),
-				checkResult,
-				replace,
-				premium,
-				show);
-		};
-
-		FileDialog::GetOpenPath(
-			this,
-			tr::lng_choose_cover(tr::now),
-			FileDialog::ImagesFilter(),
 			crl::guard(this, callback));
 	};
 	const auto clearCover = [=](int index) {
@@ -2200,10 +2187,17 @@ void SendFilesBox::pushBlock(int from, int till) {
 				|| _toPeer->isSelf()
 				|| _toPeer->isBot());
 		if (canEditCover) {
-			state->menu->addAction(tr::lng_context_edit_cover(tr::now), [=] {
-				editCover(fileIndex);
-			}, &st::menuIconEdit);
-
+			const auto edit = [=](Editor::CoverSource source) {
+				applyBlockChanges();
+				Editor::EditPreparedVideoCover(
+					this,
+					_show,
+					source,
+					&_list,
+					fileIndex,
+					[=] { refreshAllAfterChanges(from); });
+			};
+			SendMenu::AddEditCoverAction(state->menu.get(), edit);
 			if (file.videoCover != nullptr) {
 				state->menu->addAction(
 					tr::lng_context_clear_cover(tr::now),
@@ -2254,16 +2248,7 @@ void SendFilesBox::pushBlock(int from, int till) {
 				closeBox();
 				return;
 			}
-			refreshAllAfterChanges(index, [&] {
-				_list.files.erase(_list.files.begin() + index);
-				if (index == _list.files.size()) {
-					auto &last = _list.files.back();
-					const auto was = base::take(last.caption);
-					if (fieldText().empty() && !last.isSticker()) {
-						_caption->setTextWithTags(was);
-					}
-				}
-			});
+			removeFileWithUndo(index);
 		});
 	}, widget->lifetime());
 
@@ -2408,10 +2393,7 @@ void SendFilesBox::setupSendWayControls() {
 		captionResized();
 	}, lifetime());
 
-	_hintLabel.create(
-		this,
-		tr::lng_edit_photo_editor_hint(tr::now),
-		st::editMediaHintLabel);
+	_hintLabel.create(this, st::editMediaHintLabel);
 }
 
 bool SendFilesBox::checkWithWay(Ui::SendFilesWay way, bool silent) const {
@@ -2444,10 +2426,17 @@ void SendFilesBox::updateSendWayControls() {
 		? tr::lng_send_as_documents(tr::now)
 		: tr::lng_send_as_documents_one(tr::now));
 
-	_hintLabel->setVisible(
-		_show->session().settings().photoEditorHintShown()
-			? _list.canHaveEditorHintLabel()
-			: false);
+	const auto session = &_show->session();
+	auto hint = _sendWay.current().sendImagesAsPhotos()
+		? _videoEditorHint.text(session, _list)
+		: QString();
+	if (hint.isEmpty()
+		&& session->settings().photoEditorHintShown()
+		&& _list.canHaveEditorHintLabel()) {
+		hint = tr::lng_edit_photo_editor_hint(tr::now);
+	}
+	_hintLabel->setText(hint);
+	_hintLabel->setVisible(!hint.isEmpty());
 }
 
 void SendFilesBox::setupCaption() {
@@ -3035,16 +3024,28 @@ bool SendFilesBox::validateLength(const QString &text) const {
 void SendFilesBox::send(
 		Api::SendOptions options,
 		bool ctrlShiftEnter) {
+	const auto sumSize = ranges::accumulate(
+		_list.files,
+		int64(0),
+		[](int64 sum, const auto &file) { return sum + file.size; });
+	const auto &ephemeralMessages = _show->session().ephemeralMessages();
+	const auto privateFile = (_list.files.size() == 1)
+		&& (ephemeralMessages.isEphemeralBotReply(_replyTo.messageId)
+			|| IsEphemeralCommandFileCaption(
+				_toPeer->owner().history(_toPeer),
+				fieldText()));
+	if (!privateFile) {
+		applyGhostScheduling(
+			&_show->session(),
+			options,
+			getScheduleTime(sumSize));
+	}
+
 	if (options.scheduled
 		&& ranges::any_of(_list.files, &Ui::PreparedFile::ttlSeconds)) {
 		showToast(tr::lng_ttl_no_schedule(tr::now));
 		return;
 	}
-	const auto sumSize = ranges::accumulate(
-		_list.files, int64(0),
-		[](int64 sum, const auto &file) { return sum + file.size; });
-	applyGhostScheduling(&_show->session(), options, getScheduleTime(sumSize));
-
 	if ((_sendType == Api::SendType::Scheduled
 		|| _sendType == Api::SendType::ScheduledToUser)
 		&& !options.scheduled) {
@@ -3149,6 +3150,21 @@ void SendFilesBox::send(
 		for (const auto &file : _list.files) {
 			if (!SkipCaption(file, way)
 				&& !validateLength(file.caption.text)) {
+				return;
+			}
+		}
+		if (_list.files.size() > 1) {
+			const auto history = _toPeer->owner().history(_toPeer);
+			const auto last = &_list.files.back(); // gets the common caption
+			if (IsEphemeralCommandFileCaption(history, caption)
+				|| ranges::any_of(_list.files, [&](const auto &file) {
+					return (&file != last)
+						&& !SkipCaption(file, way)
+						&& IsEphemeralCommandFileCaption(
+							history,
+							file.caption);
+				})) {
+				showToast(tr::lng_ephemeral_command_single_message(tr::now));
 				return;
 			}
 		}
@@ -3276,88 +3292,92 @@ SendFilesBox::~SendFilesBox() = default;
 
 bool SendFilesBox::isFileBlock(int i) const {
 	using Type = Ui::PreparedFile::Type;
+	if (i < 0 || i >= _list.files.size()) {
+		return false;
+	}
 	const auto &f = _list.files[i];
 	return (f.type == Type::File)
 		|| (f.type == Type::Music)
 		|| (f.type == Type::None)
-		|| (f.type == Type::Photo && !_sendWay.current().sendImagesAsPhotos());
+		|| (f.type == Type::Photo
+			&& !_sendWay.current().sendImagesAsPhotos());
 }
 
 void SendFilesBox::moveFile(int from, int to) {
-	if (from < 0 || to < 0
+	if (from < 0
+		|| to < 0
 		|| from >= _list.files.size()
-		|| to >= _list.files.size())
+		|| to >= _list.files.size()
+		|| from == to) {
 		return;
-
-	if (from == to) return;
-
-	refreshAllAfterChanges(std::min(from, to), [=] { std::swap(_list.files[from], _list.files[to]); });
+	}
+	refreshAllAfterChanges(std::min(from, to), [=] {
+		std::swap(_list.files[from], _list.files[to]);
+	});
 }
 
 void SendFilesBox::setupDragForBlock(not_null<Ui::RpWidget*> w, int index) {
 	w->setAcceptDrops(true);
 
-	const auto pressed = w->lifetime().make_state<rpl::variable<bool>>(false);
-	const auto pressPos = w->lifetime().make_state<rpl::variable<QPoint>>();
+	struct State {
+		QPoint pressPosition;
+		bool pressed = false;
+	};
+	const auto state = w->lifetime().make_state<State>();
+	const auto droppedIndex = [=](not_null<const QMimeData*> mime) {
+		if (!mime->hasFormat(kDragMime)) {
+			return -1;
+		}
+		const auto from = mime->data(kDragMime).toInt();
+		return (isFileBlock(from) && isFileBlock(index)) ? from : -1;
+	};
 
 	w->events(
-	) | rpl::on_next(
-			[=](not_null<QEvent *> e)
-			{
-				switch (e->type()) {
-					case QEvent::MouseButtonPress: {
-						const auto ev = static_cast<QMouseEvent *>(e.get());
-						if (ev->button() == Qt::LeftButton) {
-							pressed->force_assign(true);
-							pressPos->force_assign(ev->pos());
-						}
-						break;
-					}
-					case QEvent::MouseMove: {
-						if (pressed->current()) {
-							const auto ev = static_cast<QMouseEvent *>(e.get());
-							if ((ev->pos() - pressPos->current()).manhattanLength() >=
-								QApplication::startDragDistance()) {
-								pressed->force_assign(false);
+	) | rpl::on_next([=](not_null<QEvent*> e) {
+		switch (e->type()) {
+		case QEvent::MouseButtonPress: {
+			const auto ev = static_cast<QMouseEvent*>(e.get());
+			if (ev->button() == Qt::LeftButton) {
+				state->pressed = true;
+				state->pressPosition = ev->pos();
+			}
+		} break;
+		case QEvent::MouseMove: {
+			const auto ev = static_cast<QMouseEvent*>(e.get());
+			const auto distance = (ev->pos() - state->pressPosition);
+			if (state->pressed
+				&& (distance.manhattanLength()
+					>= QApplication::startDragDistance())) {
+				state->pressed = false;
 
-								const auto drag = new QDrag(w);
-								auto mime = std::make_unique<QMimeData>();
-								mime->setData(kDragMime, QByteArray::number(index));
-								drag->setMimeData(mime.release());
-								drag->setPixmap(w->grab());
-								drag->setHotSpot(ev->pos());
-								drag->exec(Qt::MoveAction);
-							}
-						}
-						break;
-					}
-					case QEvent::MouseButtonRelease: pressed->force_assign(false); break;
-
-					case QEvent::DragEnter:
-					case QEvent::DragMove: {
-						const auto ev = static_cast<QDragMoveEvent *>(e.get());
-						if (ev->mimeData()->hasFormat(kDragMime)) {
-							const auto from = ev->mimeData()->data(kDragMime).toInt();
-							if (isFileBlock(from) && isFileBlock(index)) {
-								ev->acceptProposedAction();
-							}
-						}
-						break;
-					}
-					case QEvent::Drop: {
-						const auto ev = static_cast<QDropEvent *>(e.get());
-						if (ev->mimeData()->hasFormat(kDragMime)) {
-							const auto from = ev->mimeData()->data(kDragMime).toInt();
-							if (isFileBlock(from) && isFileBlock(index)) {
-								crl::on_main(this, [=] { moveFile(from, index); });
-								ev->acceptProposedAction();
-							}
-						}
-						break;
-					}
-					default: break;
-				}
-				return base::EventFilterResult::Continue;
-			},
-			w->lifetime());
+				const auto drag = new QDrag(w);
+				auto mime = std::make_unique<QMimeData>();
+				mime->setData(kDragMime, QByteArray::number(index));
+				drag->setMimeData(mime.release());
+				drag->setPixmap(w->grab());
+				drag->setHotSpot(ev->pos());
+				drag->exec(Qt::MoveAction);
+			}
+		} break;
+		case QEvent::MouseButtonRelease: {
+			state->pressed = false;
+		} break;
+		case QEvent::DragEnter:
+		case QEvent::DragMove: {
+			const auto ev = static_cast<QDragMoveEvent*>(e.get());
+			if (droppedIndex(ev->mimeData()) >= 0) {
+				ev->acceptProposedAction();
+			}
+		} break;
+		case QEvent::Drop: {
+			const auto ev = static_cast<QDropEvent*>(e.get());
+			const auto from = droppedIndex(ev->mimeData());
+			if (from >= 0) {
+				crl::on_main(this, [=] { moveFile(from, index); });
+				ev->acceptProposedAction();
+			}
+		} break;
+		default: break;
+		}
+	}, w->lifetime());
 }

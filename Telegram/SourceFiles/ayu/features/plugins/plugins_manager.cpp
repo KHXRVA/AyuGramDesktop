@@ -18,6 +18,7 @@
 #include "ayu/features/sync/sync_engine.h"
 #include "ayu/ui/boxes/plugin_info_box.h"
 #include "ayu/ui/plugins/plugins_ui.h"
+#include "ayu/utils/metadata_parsers.h"
 #include "base/unixtime.h"
 #include "base/weak_ptr.h"
 #include "chat_helpers/message_field.h"
@@ -599,7 +600,9 @@ void Manager::scan() {
 			continue;
 		}
 		const auto source = file.readAll();
-		const auto parsed = Ui::ParsePluginMetadata(source);
+		const auto parsed = AyuMetadata::ParsePlugin(
+			info.fileName(),
+			source);
 		if (parsed.id.isEmpty() || found.contains(parsed.id)) {
 			continue;
 		}
@@ -1701,8 +1704,7 @@ void Manager::edit(const QJsonObject &args) {
 		Data::WebPageDraft(),
 		Api::SendOptions(),
 		[](mtpRequestId) {},
-		[](const QString &, mtpRequestId) {},
-		false);
+		[](const QString &, mtpRequestId) {});
 }
 
 void Manager::ask(

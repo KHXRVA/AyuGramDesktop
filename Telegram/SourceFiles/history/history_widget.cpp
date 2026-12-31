@@ -242,9 +242,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/features/filters/filters_cache_controller.h"
-#include "ayu/utils/telegram_helpers.h"
-#include "ayu/features/message_shot/message_shot.h"
 #include "ayu/features/forward/ayu_forward.h"
+#include "ayu/features/message_shot/message_shot.h"
+#include "ayu/utils/telegram_helpers.h"
 #include "boxes/abstract_box.h"
 
 
@@ -278,12 +278,6 @@ const auto kPsaAboutPrefix = "cloud_lng_about_psa_";
 	});
 }
 
-#define SWITCH_BUTTON(button, show_v) \
-	if (show_v) { \
-		(button)->show(); \
-	} else { \
-		(button)->hide(); \
-	}
 [[nodiscard]] FullReplyTo EmptyReplyTo(PeerData *peer) {
 	return (peer && peer->forum() && !peer->isBot())
 		? FullReplyTo{ .topicRootId = Data::ForumTopic::kGeneralId }
@@ -359,7 +353,8 @@ HistoryWidget::HistoryWidget(
 	this,
 	tr::lng_channel_mute(tr::now, tr::upper),
 	st::webLookComposeButton)
-, _discuss(this,
+, _discuss(
+	this,
 	tr::ayu_ChannelBottomButtonDiscuss(tr::now).toUpper(),
 	st::webLookComposeButton)
 , _reportMessages(this, QString(), st::webLookComposeButton)
@@ -519,19 +514,20 @@ HistoryWidget::HistoryWidget(
 	});
 	_unblock->addClickHandler([=] { unblockUser(); });
 	_botStart->setAcceptBoth(true);
-	_botStart->clicks() | rpl::on_next(
-		[=](Qt::MouseButton button)
-		{
-			if (button == Qt::LeftButton) {
-				sendBotStartCommand();
-			} else if (button == Qt::RightButton && isBotStart() && !_peer->asUser()->botInfo->startToken.isEmpty()) {
-				_peer->asUser()->botInfo->startToken = QString();
+	_botStart->clicks(
+	) | rpl::on_next([=](Qt::MouseButton button) {
+		if (button == Qt::LeftButton) {
+			sendBotStartCommand();
+		} else if (button == Qt::RightButton && isBotStart()) {
+			const auto info = _peer->asUser()->botInfo.get();
+			if (!info->startToken.isEmpty()) {
+				info->startToken = QString();
 				session().changes().peerUpdated(
 					_peer,
 					Data::PeerUpdate::Flag::BotStartToken);
 			}
-		},
-		_botStart->lifetime());
+		}
+	}, _botStart->lifetime());
 	_joinChannel->addClickHandler([=] { joinChannel(); });
 	_muteUnmute->addClickHandler([=] {
 		if (!HistoryView::HandleChannelBarClick(
@@ -883,38 +879,33 @@ HistoryWidget::HistoryWidget(
 			Data::PeerUpdate::Flag::IsBlocked
 		) | rpl::to_empty,
 		FiltersCacheController::updates()
-	) | rpl::on_next(
-		[=]
-		{
-			crl::on_main(
-				this,
-				[=]
-				{
-					if (_history) {
-						_history->forceFullResize();
-						if (_migrated) {
-							_migrated->forceFullResize();
-						}
-						updateHistoryGeometry();
-						update();
+	) | rpl::on_next([=] {
+		crl::on_main(this, [=] {
+			if (!_history) {
+				return;
+			}
+			_history->forceFullResize();
+			if (_migrated) {
+				_migrated->forceFullResize();
+			}
+			updateHistoryGeometry();
+			update();
 
-						for (const auto &item : _history->blocks) {
-							if (!item) {
-								continue;
-							}
-							for (const auto &msg : item->messages) {
-								if (!msg) {
-									continue;
-								}
-
-								_history->owner().requestViewResize(msg.get());
-								_history->owner().requestItemViewRefresh(msg->data());
-							}
-						}
+			const auto owner = &_history->owner();
+			for (const auto &block : _history->blocks) {
+				if (!block) {
+					continue;
+				}
+				for (const auto &view : block->messages) {
+					if (!view) {
+						continue;
 					}
-				});
-		},
-		lifetime());
+					owner->requestViewResize(view.get());
+					owner->requestItemViewRefresh(view->data());
+				}
+			}
+		});
+	}, lifetime());
 
 	Core::App().settings().largeEmojiChanges(
 	) | rpl::on_next([=] {
@@ -1041,6 +1032,7 @@ HistoryWidget::HistoryWidget(
 	) | rpl::on_next([=] {
 		refreshSendGiftToggle();
 		refreshAttachBotsMenu();
+		updateNotifyControls();
 		updateHistoryGeometry();
 		updateControlsVisibility();
 		updateControlsGeometry();
@@ -1383,7 +1375,15 @@ HistoryWidget::HistoryWidget(
 		const auto cancelSent = [&] {
 			const auto draft = _history->localDraft({}, {});
 			const auto shown = (_replyTo || !draft) ? _replyTo : draft->reply;
-			const auto matches = (shown.messageId == action.replyTo.messageId);
+			const auto sent = action.replyTo.messageId;
+			const auto item = session().data().message(shown.messageId);
+
+			// AyuGram: the id of a deleted message is dropped before sending.
+			const auto deletedDropped = item
+				&& item->isDeleted()
+				&& (sent.peer == shown.messageId.peer)
+				&& (!sent.msg || sent.msg == action.replyTo.topicRootId);
+			const auto matches = (shown.messageId == sent) || deletedDropped;
 			const auto cancelledReply = (matches || lastKeyboardUsed)
 				&& cancelReply(lastKeyboardUsed);
 			const auto cancelledSuggest
@@ -1393,11 +1393,13 @@ HistoryWidget::HistoryWidget(
 		};
 		if (action.replaceMediaOf) {
 		} else if (action.options.scheduled) {
-			if (!action.keepReply) {
+			const auto &ghost = AyuSettings::ghost(&controller->session());
+			const auto byGhost = ghost.isUseScheduledMessages();
+			if (!action.keepReply
+				&& !(byGhost && action.options.skipComposerCleanup)) {
 				cancelSent();
 			}
-			const auto &ghost = AyuSettings::ghost(&controller->session());
-			if (!ghost.isUseScheduledMessages()) {
+			if (!byGhost) {
 				crl::on_main(this, [=, history = action.history] {
 					controller->showSection(
 						std::make_shared<HistoryView::ScheduledMemento>(history));
@@ -1812,7 +1814,7 @@ void HistoryWidget::showRichEditor() {
 				window,
 				item,
 				prepareSendAction({}),
-				_field->getTextWithAppliedMarkdown(),
+				_field->getTextWithAppliedMarkdown(item->originalText().text),
 				crl::guard(this, [=] {
 					cancelEdit();
 				}));
@@ -3057,6 +3059,8 @@ void HistoryWidget::setupShortcuts() {
 			_topBar->showPeerMenu();
 			return true;
 		});
+		request->check(Command::StartCall, 1)
+			&& request->handle([=] { return _topBar->startCall(); });
 		_canSendMessages
 			&& request->check(Command::ShowScheduled, 1)
 			&& request->handle([=] {
@@ -3452,6 +3456,13 @@ bool HistoryWidget::applyDraft(FieldHistoryAction fieldHistoryAction) {
 			_replyEditMsg = _replyTo
 				? session().data().message(_replyTo.messageId)
 				: nullptr;
+			if (_replyEditMsg && IsAnchoredEphemeral(_replyEditMsg)) {
+				_replyEditMsg = nullptr;
+				_replyTo = {
+					.topicRootId = _replyTo.topicRootId,
+					.monoforumPeerId = _replyTo.monoforumPeerId,
+				};
+			}
 			if (_replyEditMsg) {
 				updateReplyEditText(_replyEditMsg);
 				updateReplyToName();
@@ -4157,7 +4168,10 @@ void HistoryWidget::setHistory(History *history) {
 	const auto &settings = AyuSettings::getInstance();
 
 	const auto was = _attachBotsMenu && _history && _history->peer->isUser();
-	const auto now = _attachBotsMenu && history && history->peer->isUser() && settings.showAttachPopup();
+	const auto now = _attachBotsMenu
+		&& history
+		&& history->peer->isUser()
+		&& settings.showAttachPopup();
 	if (was && !now) {
 		_attachToggle->removeEventFilter(_attachBotsMenu.get());
 		_attachBotsMenu->hideFast();
@@ -4246,7 +4260,7 @@ void HistoryWidget::injectSponsoredMessages() const {
 
 void HistoryWidget::refreshAttachBotsMenu() {
 	_attachBotsMenu = nullptr;
-	if (!_history) {
+	if (!_history || _editMsgId) {
 		return;
 	}
 
@@ -4360,7 +4374,11 @@ void HistoryWidget::trackThreadFieldVisibility() {
 
 void HistoryWidget::setEditMsgId(MsgId msgId) {
 	unregisterDraftSources();
+	const auto wasEditing = bool(_editMsgId);
 	_editMsgId = msgId;
+	if (wasEditing != bool(msgId)) {
+		refreshAttachBotsMenu();
+	}
 	if (!msgId) {
 		_mediaEditManager.cancel();
 		_canReplaceMedia = _canAddMedia = false;
@@ -4831,8 +4849,9 @@ void HistoryWidget::updateControlsVisibility() {
 			const auto startToken = _peer->asUser()->botInfo->startToken;
 			if (!startToken.isEmpty()) {
 				const auto shortened = startToken.left(20);
-				const auto s = QString("%1 (%2)").arg(tr::lng_bot_start(tr::now).toUpper()).arg(shortened);
-				_botStart->setText(s);
+				_botStart->setText(u"%1 (%2)"_q.arg(
+					tr::lng_bot_start(tr::now).toUpper(),
+					shortened));
 			} else {
 				_botStart->setText(tr::lng_bot_start(tr::now).toUpper());
 			}
@@ -4877,13 +4896,13 @@ void HistoryWidget::updateControlsVisibility() {
 			_botMenu->hide();
 		}
 		if (_tabbedPanel) {
-			_tabbedPanel->hide();
+			_tabbedPanel->hideFast();
 		}
 		if (_voiceRecordBar) {
 			_voiceRecordBar->dismiss();
 		}
 		if (_inlineResults) {
-			_inlineResults->hide();
+			_inlineResults->hideFast();
 		}
 		if (_sendRestriction) {
 			_sendRestriction->hide();
@@ -4934,27 +4953,31 @@ void HistoryWidget::updateControlsVisibility() {
 			_botCommandStart->hide();
 		} else if (_kbReplyTo) {
 			_kbScroll->hide();
-			SWITCH_BUTTON(_tabbedSelectorToggle, settings.showEmojiButtonInMessageField());
+			_tabbedSelectorToggle->setVisible(
+				settings.showEmojiButtonInMessageField());
 			_botKeyboardHide->hide();
 			_botKeyboardShow->hide();
 			_botCommandStart->hide();
 		} else {
 			_kbScroll->hide();
-			SWITCH_BUTTON(_tabbedSelectorToggle, settings.showEmojiButtonInMessageField());
+			_tabbedSelectorToggle->setVisible(
+				settings.showEmojiButtonInMessageField());
 			_botKeyboardHide->hide();
 			if (_keyboard->hasMarkup()) {
 				_botKeyboardShow->show();
 				_botCommandStart->hide();
 			} else {
 				_botKeyboardShow->hide();
-				_botCommandStart->setVisible(_cmdStartShown && settings.showCommandsButtonInMessageField());
+				_botCommandStart->setVisible(_cmdStartShown
+					&& settings.showCommandsButtonInMessageField());
 			}
 		}
 		if (_replaceMedia) {
 			_replaceMedia->show();
 			_attachToggle->hide();
 		} else {
-			SWITCH_BUTTON(_attachToggle, settings.showAttachButtonInMessageField());
+			_attachToggle->setVisible(
+				settings.showAttachButtonInMessageField());
 		}
 		if (_botMenu) {
 			_botMenu->show();
@@ -5082,7 +5105,7 @@ void HistoryWidget::updateControlsVisibility() {
 		_botKeyboardHide->hide();
 		_botCommandStart->hide();
 		if (_tabbedPanel) {
-			_tabbedPanel->hide();
+			_tabbedPanel->hideFast();
 		}
 		if (_voiceRecordBar) {
 			_voiceRecordBar->dismiss();
@@ -5091,7 +5114,7 @@ void HistoryWidget::updateControlsVisibility() {
 			_composeSearch->hideAnimated();
 		}
 		if (_inlineResults) {
-			_inlineResults->hide();
+			_inlineResults->hideFast();
 		}
 		if (_sendRestriction) {
 			_sendRestriction->show();
@@ -6041,7 +6064,10 @@ void HistoryWidget::windowIsVisibleChanged() {
 }
 
 TextWithEntities HistoryWidget::prepareTextForEditMsg() const {
-	const auto textWithTags = _field->getTextWithAppliedMarkdown();
+	const auto original = (_editMsgId && _replyEditMsg)
+		? QStringView(_replyEditMsg->originalText().text)
+		: QStringView();
+	const auto textWithTags = _field->getTextWithAppliedMarkdown(original);
 	const auto prepareFlags = Ui::ItemTextOptions(
 		_history,
 		session().user()).flags;
@@ -6278,9 +6304,7 @@ void HistoryWidget::saveEditMessage(Api::SendOptions options) {
 		options,
 		done,
 		fail,
-		_mediaEditManager.spoilered(),
-		_mediaEditManager.videoCover(),
-		_mediaEditManager.albumOrder());
+		_mediaEditManager.mediaEdit());
 }
 
 void HistoryWidget::hideChildWidgets() {
@@ -6328,7 +6352,7 @@ void HistoryWidget::hideSelectorControlsAnimated() {
 		_supportAutocomplete->hide();
 	}
 	if (_tabbedPanel) {
-		_tabbedPanel->hideAnimated();
+		_tabbedPanel->hideAnimated(TabbedPanel::HideOption::IgnoreShow);
 	}
 	if (_inlineResults) {
 		_inlineResults->hideAnimated();
@@ -6459,6 +6483,7 @@ void HistoryWidget::sendVoice(
 		data.duration,
 		data.video,
 		data.videoSource,
+		data.transcription,
 		action);
 	_voiceRecordBar->clearListenState(data.preview);
 	if (_draftHeldByRecording && !isSearching()) {
@@ -6693,7 +6718,10 @@ void HistoryWidget::sendTextWithTags(
 	const auto hasText = !message.textWithTags.text.trimmed().isEmpty();
 
 	auto wasScrollBottom = std::optional<int>();
-	if (hasText && message.webPage.url.isEmpty()) {
+	if (hasText
+		&& message.webPage.url.isEmpty()
+		&& _list
+		&& !Ui::SelectionBlocksSendingAnimation(_list->inSelectionMode())) {
 		auto from = Ui::PrepareTextSending(
 			_field,
 			textWithTags,
@@ -6701,7 +6729,6 @@ void HistoryWidget::sendTextWithTags(
 			(options.scheduled != 0));
 		if (from) {
 			if (from->fieldText
-				&& _list
 				&& _historyInited
 				&& _history->loadedAtBottom()
 				&& _scroll->scrollTop() >= _scroll->scrollTopMax()) {
@@ -6934,14 +6961,16 @@ void HistoryWidget::goToDiscussionGroup() {
 
 bool HistoryWidget::hasDiscussionGroup() const {
 	const auto &settings = AyuSettings::getInstance();
-	if (settings.channelBottomButton() != ChannelBottomButton::DiscussWithFallback) {
+	const auto button = settings.channelBottomButton();
+	if (button != ChannelBottomButton::DiscussWithFallback) {
 		return false;
 	}
 
 	const auto channel = _peer ? _peer->asChannel() : nullptr;
 	return channel
 		&& channel->isBroadcast()
-		&& (channel->flags() & ChannelDataFlag::HasLink);
+		&& (channel->flags() & ChannelDataFlag::HasLink)
+		&& channel->discussionLink();
 }
 
 void HistoryWidget::reportSelectedMessages() {
@@ -7352,6 +7381,7 @@ void HistoryWidget::clearOverStates() {
 
 bool HistoryWidget::canEditMediaPreview() const {
 	return _editMsgId
+		&& !_mediaEditManager.hasReplacementGif()
 		&& (_photoEditMedia
 			|| FindEditableMessageVideo(_replyEditMsg));
 }
@@ -7848,12 +7878,15 @@ bool HistoryWidget::searchInChatEmbedded(
 		PeerData *searchFrom) {
 	const auto peer = chat.peer(); // windows todo
 	const auto type = controller()->windowId().type;
-	const auto archiveOrNews = (type == Window::SeparateType::Archive)
-		|| (type == Window::SeparateType::News);
+	const auto allowedInList = (type == Window::SeparateType::Archive)
+		|| (type == Window::SeparateType::News)
+		|| (type == Window::SeparateType::Forum
+			&& chat.history()
+			&& !searchFrom);
 	if (!peer
 		|| ((Window::SeparateId(peer) != controller()->windowId())
 			&& !controller()->isPrimary()
-			&& !archiveOrNews)) {
+			&& !allowedInList)) {
 		return false;
 	} else if (_peer != peer) {
 		const auto weak = base::make_weak(this);
@@ -7865,15 +7898,15 @@ bool HistoryWidget::searchInChatEmbedded(
 	if (_peer != peer) {
 		return false;
 	} else if (_composeSearch) {
-		_composeSearch->setQuery(query);
 		_composeSearch->setInnerFocus();
+		_composeSearch->setQuery(query, searchFrom); // May destroy it.
 		return true;
 	}
-	switchToSearch(query);
+	switchToSearch(query, searchFrom);
 	return true;
 }
 
-void HistoryWidget::switchToSearch(QString query) {
+void HistoryWidget::switchToSearch(QString query, PeerData *from) {
 	const auto search = crl::guard(_list, [=] {
 		if (!_peer) {
 			return;
@@ -7885,7 +7918,6 @@ void HistoryWidget::switchToSearch(QString query) {
 
 			updateControlsGeometry();
 		};
-		const auto from = (PeerData*)nullptr;
 		_composeSearch = std::make_unique<HistoryView::ComposeSearch>(
 			this,
 			controller(),
@@ -7985,7 +8017,8 @@ void HistoryWidget::toggleKeyboard(bool manual) {
 		_botKeyboardHide->hide();
 		_botKeyboardShow->hide();
 		if (fieldEnabled) {
-			SWITCH_BUTTON(_botCommandStart, settings.showCommandsButtonInMessageField());
+			_botCommandStart->setVisible(
+				settings.showCommandsButtonInMessageField());
 		}
 		_kbScroll->hide();
 		_kbShown = false;
@@ -8036,9 +8069,10 @@ void HistoryWidget::toggleKeyboard(bool manual) {
 	updateSendAsFileVisibility();
 	updateExpandButtonVisibility();
 	updateFieldPlaceholder();
-	SWITCH_BUTTON(_tabbedSelectorToggle, _botKeyboardHide->isHidden()
+	_tabbedSelectorToggle->setVisible(_botKeyboardHide->isHidden()
 		&& canWriteMessage()
-		&& !_showAnimation && settings.showEmojiButtonInMessageField());
+		&& !_showAnimation
+		&& settings.showEmojiButtonInMessageField());
 	updateField();
 }
 
@@ -8386,9 +8420,9 @@ void HistoryWidget::moveFieldControls() {
 	if (_replaceMedia) {
 		_replaceMedia->moveToLeft(left, buttonsBottom);
 	}
-	if (settings.showAttachButtonInMessageField()) {
+	if (_replaceMedia || settings.showAttachButtonInMessageField()) {
 		_attachToggle->moveToLeft(left, buttonsBottom);
-	left += _attachToggle->width();
+		left += _attachToggle->width();
 	}
 	if (_sendAs) {
 		_sendAs->moveToLeft(left, buttonsBottom);
@@ -8411,14 +8445,19 @@ void HistoryWidget::moveFieldControls() {
 		bottom - _voiceRecordBar->height());
 	_tabbedSelectorToggle->moveToRight(right, buttonsBottom);
 	_botKeyboardHide->moveToRight(right, buttonsBottom);
-	right += settings.showEmojiButtonInMessageField() || !_botKeyboardHide->isHidden() ? _botKeyboardHide->width() : 0;
+	right += (settings.showEmojiButtonInMessageField()
+			|| !_botKeyboardHide->isHidden())
+		? _botKeyboardHide->width()
+		: 0;
 	_botKeyboardShow->moveToRight(right, buttonsBottom);
 	_botCommandStart->moveToRight(right, buttonsBottom);
 	if (_silent) {
 		_silent->moveToRight(right, buttonsBottom);
 	}
 	const auto kbShowShown = _history && !_kbShown && _keyboard->hasMarkup();
-	if (kbShowShown || (_cmdStartShown && settings.showCommandsButtonInMessageField()) || _silent) {
+	if (kbShowShown
+		|| (_cmdStartShown && settings.showCommandsButtonInMessageField())
+		|| _silent) {
 		right += _botCommandStart->width();
 	}
 	if (_toggleSuggestPost) {
@@ -8479,10 +8518,14 @@ void HistoryWidget::updateFieldSize() {
 	auto fieldWidth = contentWidth()
 		- 2 * st::webLookPill
 		- st::webLookSendGap
-		- (settings.showAttachButtonInMessageField() ? _attachToggle->width() : 0)
+		- ((_replaceMedia || settings.showAttachButtonInMessageField())
+			? _attachToggle->width()
+			: 0)
 		- st::historySendRight
 		- _send->width()
-		- (settings.showEmojiButtonInMessageField() ? _tabbedSelectorToggle->width() : 0);
+		- (settings.showEmojiButtonInMessageField()
+			? _tabbedSelectorToggle->width()
+			: 0);
 	if (_botMenu) {
 		fieldWidth -= st::historyBotMenuSkip + _botMenu->width();
 	}
@@ -8507,7 +8550,9 @@ void HistoryWidget::updateFieldSize() {
 	if (_scheduled && !_scheduled->isHidden()) {
 		fieldWidth -= _scheduled->width();
 	}
-	if (_ttlInfo && _ttlInfo->isVisible() && settings.showAutoDeleteButtonInMessageField()) {
+	if (_ttlInfo
+		&& _ttlInfo->isVisible()
+		&& settings.showAutoDeleteButtonInMessageField()) {
 		fieldWidth -= _ttlInfo->width();
 	}
 
@@ -8593,15 +8638,19 @@ void HistoryWidget::updateFieldPlaceholder() {
 			return tr::lng_message_stars_ph(
 				lt_count,
 				rpl::single(stars * 1.));
-		} else if (const auto channel = peer->asChannel()) {
-			const auto topic = resolveReplyToTopic();
-			const auto topicRootId = topic
-				? topic->rootId()
-				: channel->forum()
+		} else if (const auto channel = peer->asChannel()
+			; channel
+			|| (peer->isForum() && Data::IsBotCreatesTopics(peer))) {
+			const auto topicRootId = peer->forum()
 				? resolveReplyToTopicRootId()
 				: MsgId();
-			if (topicRootId) {
-				auto title = rpl::single(topic
+			if (!channel
+				&& (!topicRootId
+					|| topicRootId == Data::ForumTopic::kGeneralId)) {
+				return tr::lng_bot_off_thread_ph();
+			} else if (topicRootId) {
+				const auto topic = peer->forumTopicFor(topicRootId);
+				auto title = rpl::single((topic && !topic->title().isEmpty())
 					? topic->title()
 					: (topicRootId == Data::ForumTopic::kGeneralId)
 					? u"General"_q
@@ -8609,7 +8658,7 @@ void HistoryWidget::updateFieldPlaceholder() {
 				) | rpl::then(session().changes().topicUpdates(
 					Data::TopicUpdate::Flag::Title
 				) | rpl::filter([=](const Data::TopicUpdate &update) {
-					return (update.topic->peer() == channel)
+					return (update.topic->peer() == peer)
 						&& (update.topic->rootId() == topicRootId);
 				}) | rpl::map([=](const Data::TopicUpdate &update) {
 					return update.topic->title();
@@ -8627,13 +8676,6 @@ void HistoryWidget::updateFieldPlaceholder() {
 			} else {
 				return tr::lng_message_ph();
 			}
-		} else if (const auto user = peer->asUser()) {
-			if (const auto &info = user->botInfo) {
-				if (info->forum() && !info->userCreatesTopics) {
-					return tr::lng_bot_off_thread_ph();
-				}
-			}
-			return tr::lng_message_ph();
 		} else {
 			return tr::lng_message_ph();
 		}
@@ -9044,7 +9086,8 @@ void HistoryWidget::handleHistoryChange(not_null<const History*> history) {
 					&& !unblock
 					&& !botStart
 					&& !joinChannel
-					&& (_muteUnmute->isHidden() == muteUnmute || _discuss->isHidden() == discuss));
+					&& (_muteUnmute->isHidden() == muteUnmute
+						|| _discuss->isHidden() == discuss));
 			if (update) {
 				updateControlsVisibility();
 				updateControlsGeometry();
@@ -9263,6 +9306,10 @@ void HistoryWidget::itemRemoved(not_null<const HistoryItem*> item) {
 
 void HistoryWidget::itemEdited(not_null<HistoryItem*> item) {
 	if (item.get() == _replyEditMsg) {
+		if (_replyTo && !_editMsgId && IsAnchoredEphemeral(item)) {
+			cancelReply();
+			return;
+		}
 		updateReplyEditTexts(true);
 	}
 }
@@ -9372,10 +9419,9 @@ int HistoryWidget::countAutomaticScrollTop() {
 
 	if (const auto unread = _history->firstUnreadMessage()) {
 		const auto firstUnreadTop = _list->itemTop(unread);
-		const auto possibleUnreadBarTop = _scroll->scrollTopMax()
-			+ HistoryView::UnreadBar::height()
-			- HistoryView::UnreadBar::marginTop();
-		if (firstUnreadTop < possibleUnreadBarTop) {
+		const auto unreadNotNearBottom = firstUnreadTop
+			< _scroll->scrollTopMax() + _scroll->height() / 2;
+		if (unreadNotNearBottom) {
 			createUnreadBarAndResize();
 			if (_history->unreadBar() != nullptr) {
 				setMsgId(ShowAtUnreadMsgId);
@@ -9404,10 +9450,14 @@ Data::SendError HistoryWidget::computeSendRestriction() const {
 
 void HistoryWidget::updateSendRestriction() {
 	const auto restriction = computeSendRestriction();
-	if (_sendRestrictionKey == restriction.text) {
+	auto key = restriction.text;
+	if (const auto lifting = restriction.boostsToLift) {
+		key += u":%1:%2"_q.arg(_peer->id.value).arg(lifting);
+	}
+	if (_sendRestrictionKey == key) {
 		return;
 	}
-	_sendRestrictionKey = restriction.text;
+	_sendRestrictionKey = key;
 	if (AyuForward::isForwarding(_peer->id)) {
 		_sendRestriction = AyuForwardWriteRestriction(this, _peer->id, session());
 	} else if (!restriction) {
@@ -9956,7 +10006,8 @@ void HistoryWidget::updateBotKeyboard(History *h, bool force) {
 					showKeyboardHideButton();
 				} else {
 					_kbScroll->hide();
-					SWITCH_BUTTON(_tabbedSelectorToggle, settings.showEmojiButtonInMessageField());
+					_tabbedSelectorToggle->setVisible(
+						settings.showEmojiButtonInMessageField());
 					_botKeyboardHide->hide();
 				}
 				_botKeyboardShow->hide();
@@ -9980,7 +10031,8 @@ void HistoryWidget::updateBotKeyboard(History *h, bool force) {
 		} else {
 			if (!_showAnimation) {
 				_kbScroll->hide();
-				SWITCH_BUTTON(_tabbedSelectorToggle, settings.showEmojiButtonInMessageField());
+				_tabbedSelectorToggle->setVisible(
+					settings.showEmojiButtonInMessageField());
 				_botKeyboardHide->hide();
 				_botKeyboardShow->show();
 				_botCommandStart->hide();
@@ -9999,8 +10051,8 @@ void HistoryWidget::updateBotKeyboard(History *h, bool force) {
 	} else {
 		if (!_scroll->isHidden()) {
 			_kbScroll->hide();
-			//SWITCH_BUTTON(_tabbedSelectorToggle, settings.showEmojiButtonInMessageField);
-			_tabbedSelectorToggle->show();
+			_tabbedSelectorToggle->setVisible(
+				settings.showEmojiButtonInMessageField());
 			_botKeyboardHide->hide();
 			_botKeyboardShow->hide();
 			_botCommandStart->setVisible(!_editMsgId && settings.showCommandsButtonInMessageField());
@@ -10368,8 +10420,7 @@ bool HistoryWidget::replyToPreviousMessage() {
 	const auto skipLocal = [](HistoryView::Element *from) {
 		auto view = from;
 		while (view
-			&& view->data()->isLocal()
-			&& !CanReplyToEphemeral(view->data())) {
+			&& !CanReplyToItem(view->data())) {
 			view = view->previousDisplayedInBlocks();
 		}
 		return view;
@@ -10414,8 +10465,7 @@ bool HistoryWidget::replyToNextMessage() {
 		if (const auto view = item->mainView()) {
 			auto next = view->nextDisplayedInBlocks();
 			while (next
-				&& next->data()->isLocal()
-				&& !CanReplyToEphemeral(next->data())) {
+				&& !CanReplyToItem(next->data())) {
 				next = next->nextDisplayedInBlocks();
 			}
 			if (next) {
@@ -10630,7 +10680,7 @@ void HistoryWidget::checkPinnedBarState() {
 		: (_migrated && !peerIsChannel(currentPinnedId.peer))
 		? (currentPinnedId.msg - ServerMaxMsgId)
 		: currentPinnedId.msg;
-	if (universalPinnedId == hiddenId) {
+	if (_history->unpinningAll() || universalPinnedId == hiddenId) {
 		if (_pinnedBar) {
 			_pinnedBar->setContent(rpl::single(Ui::MessageBarContent()));
 			_pinnedTracker->reset();
@@ -11453,7 +11503,9 @@ void HistoryWidget::restoreFieldText(
 
 void HistoryWidget::replyToMessage(FullReplyTo id) {
 	if (const auto item = session().data().message(id.messageId)) {
-		if (CanSendReply(item) && !base::IsCtrlPressed()) {
+		if (IsAnchoredEphemeral(item)) {
+			return;
+		} else if (CanSendReply(item) && !base::IsCtrlPressed()) {
 			replyToMessage(item, id);
 		} else if (item->allowsForward()) {
 			const auto show = controller()->uiShow();
@@ -11523,8 +11575,7 @@ void HistoryWidget::processReply(bool passive) {
 		return;
 	}
 	cancelSuggestPost();
-	if (!_processingReplyItem->isRegular()
-		&& !CanReplyToEphemeral(_processingReplyItem)) {
+	if (!CanReplyToItem(_processingReplyItem)) {
 		return processCancel();
 	} else if (const auto forum = _peer->forum()
 		; forum && _processingReplyItem->history() == _history) {
@@ -11731,14 +11782,6 @@ bool HistoryWidget::lastForceReplyReplied(const FullMsgId &replyTo) const {
 		&& (_keyboard->forMsgId()
 			== FullMsgId(_peer->id, _history->lastKeyboardId))
 		&& _keyboard->forMsgId().msg == replyTo.msg;
-}
-
-bool HistoryWidget::lastForceReplyReplied() const {
-	return _peer
-		&& _keyboard->forceReply()
-		&& _keyboard->forMsgId() == replyTo().messageId
-		&& (_keyboard->forMsgId()
-			== FullMsgId(_peer->id, _history->lastKeyboardId));
 }
 
 bool HistoryWidget::cancelReplyOrSuggest(bool lastKeyboardUsed) {
@@ -12068,6 +12111,7 @@ void HistoryWidget::messageShotSelected() {
 
 	AyuFeatures::MessageShot::Wrapper(
 		_list.data(),
+		controller(),
 		[=] { clearSelected(); });
 }
 

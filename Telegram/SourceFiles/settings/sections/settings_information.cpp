@@ -151,7 +151,9 @@ ComposedBadge::ComposedBadge(
 		nullptr,
 		std::move(animationPaused),
 		0,
-		Info::Profile::BadgeType::Extera | Info::Profile::BadgeType::ExteraSupporter | Info::Profile::BadgeType::ExteraCustom) {
+		(Info::Profile::BadgeType::Extera
+			| Info::Profile::BadgeType::ExteraSupporter
+			| Info::Profile::BadgeType::ExteraCustom)) {
 	if (hasUnread) {
 		_unread = Badge::CreateUnread(this, rpl::single(
 			rpl::empty
@@ -350,9 +352,12 @@ void SetupPhoto(
 	upload->chosenImages(
 	) | rpl::on_next([=](Ui::UserpicButton::ChosenImage &&chosen) {
 		auto &image = chosen.image;
-		UpdatePhotoLocally(self, image);
-		photo->showCustom(base::duplicate(image));
 		const auto isMarkup = (chosen.markup.documentId != 0);
+		if (isMarkup) {
+			photo->showSource(Ui::UserpicButton::Source::PeerPhoto);
+		} else {
+			photo->showCustom(base::duplicate(image));
+		}
 		self->session().api().peerPhoto().upload(
 			self,
 			{

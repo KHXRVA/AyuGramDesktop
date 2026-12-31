@@ -6,23 +6,21 @@
 // Copyright @Radolyn, 2026
 #pragma once
 
-#define ICON(name, value) const auto name##_ICON = QStringLiteral(value)
-
 namespace AyuAssets {
 
-ICON(MARK, "mark");
-ICON(BLADES, "blades");
-ICON(WINGS, "wings");
-ICON(BEAST_EYE, "beasteye");
+const auto MARK_ICON = u"mark"_q;
+const auto BLADES_ICON = u"blades"_q;
+const auto WINGS_ICON = u"wings"_q;
+const auto BEAST_EYE_ICON = u"beasteye"_q;
 
 bool loadAppIco();
-QString appIcoPath();
+[[nodiscard]] QString appIcoPath();
 
-QImage loadPreview(const QString& name);
+[[nodiscard]] QImage loadPreview(const QString &name);
 
-QString currentAppLogoName();
-QImage currentAppLogo();
-QImage currentAppLogoSmall();
-QImage currentAppLogoPad();
+[[nodiscard]] QString currentAppLogoName();
+[[nodiscard]] QImage currentAppLogo();
+[[nodiscard]] QImage currentAppLogoSmall();
+[[nodiscard]] QImage currentAppLogoPad();
 
-}
+} // namespace AyuAssets

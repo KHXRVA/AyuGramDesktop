@@ -2,7 +2,7 @@
 
 <p align="center"><b>A night Telegram client for the desktop</b><br>Windows and Linux · <a href="https://github.com/KHXRVA/Yoru/releases/latest">Download</a> · <a href="https://t.me/YoruGram">Channel</a> · <a href="https://github.com/KHXRVA/Yoru-Android">Android</a> · <a href="https://github.com/KHXRVA/Yoru-iOS">iPhone</a> · <a href="README-RU.md">Русский</a></p>
 
-Yoru ("night" in Japanese) is an unofficial client based on [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) and [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) 7.5.4. Every AyuGram feature is here: ghost mode, history of deleted and edited messages, filters, local Premium. Below is what was added on top.
+Yoru ("night" in Japanese) is an unofficial client based on [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) and [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) 7.6.0. Every AyuGram feature is here: ghost mode, history of deleted and edited messages, filters, local Premium. Below is what was added on top.
 
 ## Yoru on every platform
 

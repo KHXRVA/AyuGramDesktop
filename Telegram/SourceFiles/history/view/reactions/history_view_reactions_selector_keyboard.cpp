@@ -215,7 +215,9 @@ AttachSelectorResult AttachSelectorToMenu(
 	}
 
 	const auto peer = item->history()->peer;
-	if ((peer->isChannel() && !peer->isMegagroup() && !settings.showChannelReactions())
+	if ((peer->isChannel()
+			&& !peer->isMegagroup()
+			&& !settings.showChannelReactions())
 		|| (peer->isMegagroup() && !settings.showGroupReactions())
 		|| (peer->isUser() && !settings.showPrivateChatReactions())) {
 		return AttachSelectorResult::Skipped;
@@ -247,17 +249,8 @@ AttachSelectorResult AttachSelectorToMenu(
 		menu->hideMenu();
 	}, selector->lifetime());
 
-	const auto weak = base::make_weak(controller);
-	controller->enableGifPauseReason(Window::GifPauseReason::MediaPreview);
-	QObject::connect(
-		menu.get(),
-		&QObject::destroyed,
-		[weak] {
-			if (const auto strong = weak.get()) {
-				strong->disableGifPauseReason(
-					Window::GifPauseReason::MediaPreview);
-			}
-		});
+	menu->lifetime().add(
+		controller->pauseGifs(Window::GifPauseReason::MediaPreview));
 
 	if (collapsedTop) {
 		*collapsedTop = selector->collapsedTopInParent();

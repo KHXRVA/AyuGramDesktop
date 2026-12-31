@@ -10,6 +10,7 @@
 #include "window/section_memento.h"
 #include "ayu/ui/message_history/history_item.h"
 #include "mtproto/sender.h"
+#include "ui/controls/swipe_handler_data.h"
 #include "ui/effects/animations.h"
 
 namespace Ui {
@@ -27,20 +28,23 @@ namespace Profile {
 class BackButton;
 } // namespace Profile
 
+namespace HistoryView {
+class TopBarWidget;
+} // namespace HistoryView
+
 namespace MessageHistory {
 
 class FixedBar;
 class InnerWidget;
 class SectionMemento;
 
-class Widget final : public Window::SectionWidget
-{
+class Widget final : public Window::SectionWidget {
 public:
 	Widget(
 		QWidget *parent,
 		not_null<Window::SessionController*> controller,
 		not_null<PeerData*> peer,
-		HistoryItem *item,
+		FullMsgId itemId,
 		ID topicId);
 
 	not_null<PeerData*> channel() const;
@@ -84,13 +88,16 @@ private:
 	void saveState(not_null<SectionMemento*> memento);
 	void restoreState(not_null<SectionMemento*> memento);
 	void setupShortcuts();
+	void setupSwipeBack();
 
 	object_ptr<Ui::ScrollArea> _scroll;
 	QPointer<InnerWidget> _inner;
 	object_ptr<FixedBar> _fixedBar;
 	object_ptr<Ui::PlainShadow> _fixedBarShadow;
-	HistoryItem *_item;
-	ID _topicId;
+	object_ptr<HistoryView::TopBarWidget> _selectionBar;
+	FullMsgId _itemId;
+	ID _topicId = 0;
+	Ui::Controls::SwipeBackResult _swipeBackData;
 	object_ptr<Ui::JumpDownButton> _scrollDown;
 	Ui::Animations::Simple _scrollDownShown;
 	Ui::Animations::Simple _scrollToAnimation;
@@ -98,15 +105,14 @@ private:
 
 };
 
-class SectionMemento : public Window::SectionMemento
-{
+class SectionMemento : public Window::SectionMemento {
 public:
 	using Element = HistoryView::Element;
 
-	SectionMemento(not_null<PeerData*> peer, HistoryItem *item, ID topicId)
-		: _peer(peer),
-		  _item(item),
-		  _topicId(topicId) {
+	SectionMemento(not_null<PeerData*> peer, FullMsgId itemId, ID topicId)
+	: _peer(peer)
+	, _itemId(itemId)
+	, _topicId(topicId) {
 	}
 
 	object_ptr<Window::SectionWidget> createWidget(
@@ -117,6 +123,14 @@ public:
 
 	not_null<PeerData*> getPeer() const {
 		return _peer;
+	}
+
+	FullMsgId getItemId() const {
+		return _itemId;
+	}
+
+	ID getTopicId() const {
+		return _topicId;
 	}
 
 	void setScrollTop(int scrollTop) {
@@ -130,10 +144,12 @@ public:
 	void setItems(
 		std::vector<OwnedItem> &&items,
 		std::set<uint64> &&eventIds,
+		base::flat_map<not_null<const HistoryItem*>, ID> &&itemIds,
 		bool upLoaded,
 		bool downLoaded) {
 		_items = std::move(items);
 		_messageIds = std::move(eventIds);
+		_itemIds = std::move(itemIds);
 		_upLoaded = upLoaded;
 		_downLoaded = downLoaded;
 	}
@@ -144,6 +160,10 @@ public:
 
 	std::set<uint64> takeMessageIds() {
 		return std::move(_messageIds);
+	}
+
+	base::flat_map<not_null<const HistoryItem*>, ID> takeItemIds() {
+		return std::move(_itemIds);
 	}
 
 	bool upLoaded() const {
@@ -164,14 +184,16 @@ public:
 
 private:
 	not_null<PeerData*> _peer;
-	HistoryItem *_item;
-	ID _topicId;
+	FullMsgId _itemId;
+	ID _topicId = 0;
 	int _scrollTop = 0;
 	std::vector<OwnedItem> _items;
 	std::set<uint64> _messageIds;
+	base::flat_map<not_null<const HistoryItem*>, ID> _itemIds;
 	bool _upLoaded = false;
 	bool _downLoaded = true;
 	QString _searchQuery;
+
 };
 
 } // namespace MessageHistory

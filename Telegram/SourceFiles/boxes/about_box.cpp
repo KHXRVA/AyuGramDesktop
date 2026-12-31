@@ -35,11 +35,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_premium.h"
 #include "styles/style_settings.h"
 
+#include <QtGui/QClipboard>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QGuiApplication>
-#include <QtGui/QClipboard>
 
 // AyuGram includes
+#include "data/data_chat_participant_status.h"
 #include "window/window_session_controller.h"
 #include "window/window_session_controller_link_info.h"
 
@@ -49,11 +50,11 @@ namespace {
 rpl::producer<TextWithEntities> Text() {
 	return tr::lng_about_text2(
 		lt_gpl_link,
-		rpl::single(Ui::Text::Link(
+		rpl::single(tr::link(
 			"GNU GPL",
 			AyuBuild::ProjectLink() + u"/blob/ayu-plus/LICENSE"_q)),
 		lt_github_link,
-		rpl::single(Ui::Text::Link(
+		rpl::single(tr::link(
 			"GitHub",
 			AyuBuild::ProjectLink())),
 		tr::marked);
@@ -61,7 +62,9 @@ rpl::producer<TextWithEntities> Text() {
 
 } // namespace
 
-void AboutBox(not_null<Ui::GenericBox*> box, Window::SessionController* controller) {
+void AboutBox(
+		not_null<Ui::GenericBox*> box,
+		Window::SessionController *controller) {
 	box->setTitle(rpl::single(AyuSettings::getInstance().effectiveAppNameFull()));
 
 	auto layout = box->verticalLayout();

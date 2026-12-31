@@ -2,7 +2,7 @@
 
 <p align="center"><b>Ночной клиент Telegram для компьютера</b><br>Windows и Linux · <a href="https://github.com/KHXRVA/Yoru/releases/latest">Скачать</a> · <a href="https://t.me/YoruGram">Канал</a> · <a href="https://github.com/KHXRVA/Yoru-Android">Android</a> · <a href="https://github.com/KHXRVA/Yoru-iOS">iPhone</a> · <a href="README.md">English</a></p>
 
-Yoru («ёру», по-японски «ночь») — неофициальный клиент на базе [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) и [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) 7.5.4. Все функции AyuGram на месте: режим призрака, история удалённых и изменённых сообщений, фильтры, локальный Premium. Ниже то, что добавлено сверху.
+Yoru («ёру», по-японски «ночь») — неофициальный клиент на базе [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) и [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) 7.6.0. Все функции AyuGram на месте: режим призрака, история удалённых и изменённых сообщений, фильтры, локальный Premium. Ниже то, что добавлено сверху.
 
 ## Yoru на всех платформах
 
