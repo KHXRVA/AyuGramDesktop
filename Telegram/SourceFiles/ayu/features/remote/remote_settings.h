@@ -49,6 +49,7 @@ void HideNews(const QString &key);
 [[nodiscard]] bool Known();
 [[nodiscard]] PluginTrust TrustOfPlugin(const QString &hash);
 [[nodiscard]] QString BlockedPluginText(const QString &hash);
+[[nodiscard]] QString SupportName();
 [[nodiscard]] QString SupportLink(const QString &action);
 
 } // namespace YoruRemote

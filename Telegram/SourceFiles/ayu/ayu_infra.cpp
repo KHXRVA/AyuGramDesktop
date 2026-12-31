@@ -7,6 +7,7 @@
 #include "ayu/ayu_infra.h"
 
 #include "ayu/data/ayu_database.h"
+#include "ayu/features/crash/crash_keeper.h"
 #include "ayu/features/translator/ayu_translator.h"
 #include "ayu/ui/ayu_logo.h"
 #include "ayu/utils/rc_manager.h"
@@ -89,6 +90,7 @@ void init() {
 	YoruRemote::Start();
 	AyuPlugins::Start();
 	AyuSync::Start();
+	YoruCrash::OfferLater();
 }
 
 } // namespace AyuInfra

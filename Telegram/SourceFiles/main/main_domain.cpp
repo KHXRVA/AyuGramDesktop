@@ -43,21 +43,6 @@ Domain::Domain(const QString &dataName)
 			Core::App().notifications().createManager();
 		});
 	}, _lifetime);
-
-	_active.changes(
-	) | rpl::map([](Main::Account *account) {
-		return account ? account->sessionValue() : rpl::never<Session*>();
-		}) | rpl::flatten_latest(
-	) | rpl::map([](Main::Session *session) {
-		return session
-			? session->changes().peerFlagsValue(
-				session->user(),
-				Data::PeerUpdate::Flag::Username)
-			: rpl::never<Data::PeerUpdate>();
-	}) | rpl::flatten_latest(
-	) | rpl::on_next([](const Data::PeerUpdate &update) {
-		CrashReports::SetAnnotation("Username", update.peer->username());
-	}, _lifetime);
 }
 
 Domain::~Domain() {

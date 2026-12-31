@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "core/core_syntax_highlighting.h"
 #include "core/crash_report_window.h"
+#include "ayu/features/crash/crash_keeper.h"
 #include "core/crash_reports.h"
 #include "core/deadlock_detector.h"
 #include "core/launcher.h"
@@ -236,7 +237,9 @@ int Sandbox::stopRunningInstance() {
 void Sandbox::QuitWhenStarted() {
 	if (!QApplication::instance() || !Instance()._started) {
 		QuitOnStartRequested = true;
-	} else if (!IsHelperExitPrevent()) {
+	} else if (IsHelperExitPrevent()) {
+		LOG(("Quit: waiting for the widget helper."));
+	} else {
 		// WHY: quit() on macOS since Qt 6.0 routes through [NSApp terminate:],
 		// and since Qt 6.7 even exit() emits aboutToQuit synchronously, which
 		// destroys windows mid-dispatch. So exit(0), deferred one loop tick.
@@ -486,9 +489,8 @@ void Sandbox::singleInstanceChecked() {
 			launchApplication();
 		}
 	}, [&](const QByteArray &crashdump) {
-		// If crash dump is empty with that status it means that we
-		// didn't close the application properly. Just ignore for now.
-		if (crashdump.isEmpty()) {
+		YoruCrash::Keep(crashdump);
+		if (crashdump.isEmpty() || !YoruCrash::CrashesAtStart()) {
 			if (CrashReports::Restart() == CrashReports::CantOpen) {
 				new NotStartedWindow();
 			} else {

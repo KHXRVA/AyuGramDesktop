@@ -51,6 +51,16 @@ endif()
 
 if (DESKTOP_APP_DISABLE_CRASH_REPORTS)
     target_compile_definitions(Telegram PRIVATE TDESKTOP_DISABLE_CRASH_REPORTS)
+elseif (WIN32)
+    target_link_options(Telegram
+    PRIVATE
+        $<$<CONFIG:Release>:/OPT:REF>
+        $<$<CONFIG:Release>:/OPT:ICF>
+        $<$<CONFIG:Release>:/PDBALTPATH:Yoru.pdb>
+    )
+    get_target_property(yoru_link_options common_options INTERFACE_LINK_OPTIONS)
+    string(REPLACE "/DEBUG:NONE" "/DEBUG:FULL" yoru_link_options "${yoru_link_options}")
+    set_target_properties(common_options PROPERTIES INTERFACE_LINK_OPTIONS "${yoru_link_options}")
 endif()
 
 if (DESKTOP_APP_USE_PACKAGED)

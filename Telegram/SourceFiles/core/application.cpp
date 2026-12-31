@@ -286,9 +286,11 @@ void Application::closeAdditionalWindows() {
 }
 
 Application::~Application() {
+	LOG(("Quit: closing the application."));
 	AyuPlugins::Finish();
 	AyuSync::Finish();
 	YoruRemote::Finish();
+	LOG(("Quit: plugins and sync are stopped."));
 	if (_savedWindows) {
 		_savedWindows->writeNow();
 	}
@@ -335,6 +337,7 @@ Application::~Application() {
 	style::StopManager();
 
 	Instance = nullptr;
+	LOG(("Quit: the application is closed."));
 }
 
 void Application::run() {
@@ -2262,6 +2265,7 @@ bool Application::readyToQuit() {
 		}
 	}
 	if (prevented) {
+		LOG(("Quit: waiting for unsent changes."));
 		quitDelayed();
 		return false;
 	}
@@ -2392,6 +2396,7 @@ void Quit(QuitReason reason) {
    } else if (IsAppLaunched() && App().preventsQuit(reason)) {
 	   return;
    }
+   LOG(("Quit: requested, reason: %1.").arg(int(reason)));
    SetLaunchState(LaunchState::QuitRequested);
 
    QuitAttempt();

@@ -65,7 +65,7 @@ jobs:
             -D TDESKTOP_API_HASH="$(echo "$API_HASH" | tr -d '[:space:]')" \
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
             -D AYU_BUILD_PACKER=ON \
-            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF \
             -D AYU_COMMUNITY_BUILD="$COMMUNITY" > /work/build.log 2>&1 || code=$?
           ccache -s | head -12
           if [ $code -ne 0 ]; then

@@ -10022,8 +10022,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SupportBoxSendProofInfo" = "Send a photo of the payment confirmation to **{item}**. Make sure the photo clearly shows the amount, date, and time of the transfer.";
 "ayu_SupportBoxReceiveBadgeHeader" = "Receive Your Badge";
 "ayu_SupportBoxReceiveBadgeInfo" = "After payment verification, you will receive a unique badge that will be displayed on your profile and visible to other users.";
-"ayu_CrashReporting" = "Crash Reporting";
-"ayu_CrashReportingDescription" = "When this option is enabled, you'll be prompted to send a report after the app crashes. You can decide whether to send it or not.";
+"ayu_CrashReporting" = "Offer to send crash reports";
+"ayu_CrashReportingDescription" = "If Yoru crashes, the report stays on this computer in tdata/dumps. At the next start Yoru offers to send it to the developer. Nothing is sent without your click.";
+"ayu_CrashOfferTitle" = "Yoru crashed last time";
+"ayu_CrashOffer" = "The report is saved on this computer. Send it to the developer through {bot}?\n\nIt has technical details of the crash and the end of the program log. Your chats are not added to it, but bits of them could remain in memory.";
+"ayu_CrashOfferSend" = "Send";
+"ayu_CrashOfferSkip" = "Don't send";
+"ayu_CrashSent" = "Thank you! The report is on its way.";
+"ayu_CrashSendFailed" = "Could not send the report. Here is the file.";
 "ayu_ReduceNetworkActivity" = "Reduce Network Activity";
 "ayu_ReduceNetworkActivityDescription" = "When this option is enabled, Yoru won't fetch supporter badges, missing music covers or interface translation updates, and won't show when accounts were registered. {updates} and the {translator} will keep working.";
 "ayu_ReduceNetworkActivityUpdates" = "App updates";

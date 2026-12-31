@@ -11,6 +11,7 @@
 #include "api/api_editing.h"
 #include "api/api_sending.h"
 #include "apiwrap.h"
+#include "ayu/features/crash/crash_keeper.h"
 #include "ayu/features/plugins/plugin_convert.h"
 #include "ayu/features/plugins/plugin_host.h"
 #include "ayu/features/plugins/plugin_names.h"
@@ -196,16 +197,6 @@ bool WriteObject(const QString &path, const QJsonObject &object) {
 [[nodiscard]] bool MayInstall(const QString &hash, const Metadata &meta) {
 	const auto trust = ComputeTrust(hash, meta.name, meta.author).trust;
 	return (trust != Trust::Blocked) && (trust != Trust::Impostor);
-}
-
-[[nodiscard]] bool CrashedAfter(const QDateTime &moment) {
-	const auto dumps = QDir(cWorkingDir() + u"tdata/dumps"_q).entryInfoList(
-		{ u"*.dmp"_q },
-		QDir::Files,
-		QDir::Time);
-	return !dumps.isEmpty()
-		&& moment.isValid()
-		&& (dumps.front().lastModified() >= moment);
 }
 
 void RemoveMarker() {
@@ -640,8 +631,7 @@ void Manager::scan() {
 
 void Manager::checkCrash() {
 	const auto marker = ReadObject(MarkerFile());
-	const auto proven = CrashedAfter(
-		QFileInfo(MarkerFile()).lastModified());
+	const auto proven = YoruCrash::CrashedLastTime();
 	RemoveMarker();
 	if (marker.isEmpty() || !_enabled) {
 		return;

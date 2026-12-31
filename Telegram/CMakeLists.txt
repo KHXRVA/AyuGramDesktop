@@ -287,6 +287,8 @@ set(ayugram_files
         ayu/ui/plugins/plugins_ui.h
         ayu/ui/settings/settings_plugins.cpp
         ayu/ui/settings/settings_plugins.h
+        ayu/features/crash/crash_keeper.cpp
+        ayu/features/crash/crash_keeper.h
         ayu/features/remote/remote_news.cpp
         ayu/features/remote/remote_protocol.cpp
         ayu/features/remote/remote_protocol.h

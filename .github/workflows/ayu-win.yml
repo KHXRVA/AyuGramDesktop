@@ -279,7 +279,7 @@ jobs:
           @(
             '@echo off',
             "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
-            'call configure.bat -G "Ninja Multi-Config" -D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH% -D CMAKE_CONFIGURATION_TYPES=Release -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF -D AYU_BUILD_PACKER=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON -D AYU_COMMUNITY_BUILD=OFF || exit /b 1'
+            'call configure.bat -G "Ninja Multi-Config" -D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH% -D CMAKE_CONFIGURATION_TYPES=Release -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF -D AYU_BUILD_PACKER=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF -D AYU_COMMUNITY_BUILD=OFF || exit /b 1'
           ) | Set-Content "$env:RUNNER_TEMP\configure.bat" -Encoding ascii
           $env:API_ID = $env:API_ID.Trim()
           $env:API_HASH = $env:API_HASH.Trim()
@@ -317,6 +317,12 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
+          name: Yoru-windows-regular-symbols
+          path: ${{ env.TBUILD }}\tdesktop\out\Release\Yoru.pdb
+          retention-days: 90
+
+      - uses: actions/upload-artifact@v7
+        with:
           name: Yoru-windows-regular
           path: ${{ runner.temp }}\regular
           retention-days: 7
@@ -343,6 +349,12 @@ jobs:
           }
           python "$env:TBUILD\tdesktop\.github\scripts\package.py" "$env:TBUILD\tdesktop" community "$env:RUNNER_TEMP\community"
           if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Yoru-windows-community-symbols
+          path: ${{ env.TBUILD }}\tdesktop\out\Release\Yoru.pdb
+          retention-days: 90
 
       - uses: actions/upload-artifact@v7
         with:

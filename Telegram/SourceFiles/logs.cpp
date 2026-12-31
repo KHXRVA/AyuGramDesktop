@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ayu/ayu_build.h"
 
+#include "ayu/features/crash/crash_keeper.h"
 #include "core/crash_reports.h"
 #include "core/launcher.h"
 #include "core/update_channel.h"
@@ -166,6 +167,10 @@ private:
 				const auto targetName = _logsFilePath(type, postfix);
 
 				auto target = QFile(targetName);
+				const auto previous = YoruCrash::PreviousLogPath();
+				QDir().mkpath(QFileInfo(previous).absolutePath());
+				QFile::remove(previous);
+				QFile::copy(targetName, previous);
 				if (target.exists() && !target.remove()) {
 					LOG(("Could not replace log.txt: %1").arg(
 						target.errorString()));

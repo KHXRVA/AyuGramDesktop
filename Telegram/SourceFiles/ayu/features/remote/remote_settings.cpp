@@ -549,6 +549,11 @@ QString BlockedPluginText(const QString &hash) {
 	return Global ? Global->blockedText(hash) : QString();
 }
 
+QString SupportName() {
+	const auto name = Global ? Global->support() : QString();
+	return name.isEmpty() ? DefaultBot() : name;
+}
+
 QString SupportLink(const QString &action) {
 	const auto name = Global ? Global->support() : QString();
 	return name.isEmpty()
