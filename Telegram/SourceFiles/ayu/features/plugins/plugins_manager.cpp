@@ -50,6 +50,7 @@
 #include "window/window_session_controller.h"
 
 #include <QtCore/QCryptographicHash>
+#include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -103,6 +104,7 @@ struct Plugin {
 	QString group;
 	std::vector<crl::time> sends;
 	crl::time crashed = 0;
+	int suspected = 0;
 	bool isolate = false;
 	bool split = false;
 	crl::time linkShown = 0;
@@ -119,6 +121,7 @@ struct Group {
 struct PendingSend {
 	base::weak_ptr<Main::Session> session;
 	Api::MessageToSend message;
+	std::optional<MsgId> localMessageId;
 	Fn<void(bool)> finished;
 	std::vector<QString> order;
 	int index = 0;
@@ -160,6 +163,79 @@ bool WriteObject(const QString &path, const QJsonObject &object) {
 	return QString::fromLatin1(QCryptographicHash::hash(
 		source,
 		QCryptographicHash::Sha256).toHex());
+}
+
+[[nodiscard]] bool ClaimsYoru(const QString &author) {
+	static const auto similar = base::flat_map<QChar, QChar>{
+		{ QChar(0x0430), 'a' },
+		{ QChar(0x0435), 'e' },
+		{ QChar(0x043E), 'o' },
+		{ QChar(0x0440), 'p' },
+		{ QChar(0x0441), 'c' },
+		{ QChar(0x0443), 'y' },
+		{ QChar(0x0445), 'x' },
+		{ QChar(0x0455), 's' },
+		{ QChar(0x0456), 'i' },
+		{ QChar(0x0501), 'd' },
+		{ QChar(0x051D), 'w' },
+		{ QChar(0x04BB), 'h' },
+		{ QChar(0x0433), 'r' },
+	};
+	auto plain = QString();
+	const auto lower = author.normalized(
+		QString::NormalizationForm_KC).toLower();
+	for (const auto ch : lower) {
+		if (ch == '0') {
+			plain.append('o');
+		} else if (ch.isLetterOrNumber()) {
+			const auto i = similar.find(ch);
+			plain.append((i != end(similar)) ? i->second : ch);
+		}
+	}
+	return (plain == u"yoru"_q)
+		|| plain.contains(u"yorugram"_q)
+		|| plain.contains(u"yoruhelp"_q)
+		|| plain.contains(u"shxdw"_q);
+}
+
+[[nodiscard]] TrustInfo ComputeTrust(
+		const QString &hash,
+		const QString &author) {
+	switch (YoruRemote::TrustOfPlugin(hash)) {
+	case YoruRemote::PluginTrust::Verified:
+		return { .trust = Trust::Verified };
+	case YoruRemote::PluginTrust::Blocked:
+		return {
+			.trust = Trust::Blocked,
+			.reason = YoruRemote::BlockedPluginText(hash),
+		};
+	case YoruRemote::PluginTrust::Unknown:
+		break;
+	}
+	return { .trust = ClaimsYoru(author)
+		? Trust::Impostor
+		: Trust::Unknown };
+}
+
+[[nodiscard]] bool IsBlocked(const QString &hash) {
+	return YoruRemote::TrustOfPlugin(hash)
+		== YoruRemote::PluginTrust::Blocked;
+}
+
+[[nodiscard]] bool CrashedAfter(const QDateTime &moment) {
+	const auto dumps = QDir(cWorkingDir() + u"tdata/dumps"_q).entryInfoList(
+		{ u"*.dmp"_q },
+		QDir::Files,
+		QDir::Time);
+	return !dumps.isEmpty()
+		&& moment.isValid()
+		&& (dumps.front().lastModified() >= moment);
+}
+
+void RemoveMarker() {
+	if (QFile::exists(MarkerFile()) && !QFile::remove(MarkerFile())) {
+		WriteObject(MarkerFile(), {});
+	}
 }
 
 [[nodiscard]] QStringList ToStrings(const QJsonValue &value) {
@@ -290,6 +366,7 @@ public:
 	[[nodiscard]] bool interceptSend(
 		not_null<Main::Session*> session,
 		Api::MessageToSend &message,
+		std::optional<MsgId> localMessageId,
 		Fn<void(bool)> &finished);
 	[[nodiscard]] bool interceptRequest(
 		not_null<MTP::Instance*> instance,
@@ -309,6 +386,7 @@ private:
 	void checkCrash();
 	void writeMarker();
 	void acting(const QString &id);
+	void applyBlocks();
 
 	void startAll();
 	void stopAll();
@@ -406,6 +484,7 @@ void Manager::start() {
 	readState();
 	scan();
 	checkCrash();
+	applyBlocks();
 
 	_saveTimer.setSingleShot(true);
 	connect(&_saveTimer, &QTimer::timeout, this, [=] { saveState(); });
@@ -450,7 +529,9 @@ void Manager::start() {
 	}, _lifetime);
 
 	YoruRemote::Changes() | rpl::on_next([=] {
+		applyBlocks();
 		setPaused(YoruRemote::Disabled(u"plugins"_q));
+		_changes.fire({});
 	}, _lifetime);
 
 	Core::App().domain().accountsChanges(
@@ -463,7 +544,13 @@ void Manager::finish() {
 	if (std::exchange(_finished, true)) {
 		return;
 	}
+	RemoveMarker();
 	_lifetime.destroy();
+	for (const auto &[id, plugin] : _plugins) {
+		if (std::exchange(plugin->suspected, 0)) {
+			_saveTimer.start(0);
+		}
+	}
 	if (_saveTimer.isActive()) {
 		_saveTimer.stop();
 		saveState();
@@ -471,7 +558,6 @@ void Manager::finish() {
 	_checker = nullptr;
 	_sends.clear();
 	stopAll();
-	QFile::remove(MarkerFile());
 }
 
 void Manager::readState() {
@@ -486,6 +572,7 @@ void Manager::readState() {
 		plugin->enabled = object.value(u"enabled"_q).toBool();
 		plugin->error = object.value(u"error"_q).toString();
 		plugin->approvedHash = object.value(u"hash"_q).toString();
+		plugin->suspected = object.value(u"suspected"_q).toInt();
 		plugin->permissions = ToStrings(object.value(u"permissions"_q));
 		plugin->isolate = object.value(u"isolate"_q).toBool();
 		plugin->settings = object.value(u"settings"_q).toObject();
@@ -507,6 +594,7 @@ void Manager::saveState() {
 			{ u"enabled"_q, plugin->enabled },
 			{ u"error"_q, plugin->error },
 			{ u"hash"_q, plugin->approvedHash },
+			{ u"suspected"_q, plugin->suspected },
 			{ u"permissions"_q, QJsonArray::fromStringList(plugin->permissions) },
 			{ u"granted"_q, granted },
 			{ u"isolate"_q, plugin->isolate },
@@ -574,7 +662,9 @@ void Manager::scan() {
 
 void Manager::checkCrash() {
 	const auto marker = ReadObject(MarkerFile());
-	QFile::remove(MarkerFile());
+	const auto proven = CrashedAfter(
+		QFileInfo(MarkerFile()).lastModified());
+	RemoveMarker();
 	if (marker.isEmpty() || !_enabled) {
 		return;
 	}
@@ -587,7 +677,13 @@ void Manager::checkCrash() {
 		: starting
 		? recent
 		: QString();
-	if (const auto plugin = lookup(guilty)) {
+	const auto plugin = lookup(guilty);
+	if (plugin && !proven && !plugin->suspected) {
+		plugin->suspected = 1;
+		LOG(("Plugins: the client was closed while %1 was active."
+			).arg(guilty));
+	} else if (plugin) {
+		plugin->suspected = 0;
 		plugin->enabled = false;
 		plugin->error = u"client"_q;
 		LOG(("Plugins: %1 disabled after a client crash.").arg(guilty));
@@ -624,6 +720,26 @@ void Manager::acting(const QString &id) {
 	}
 }
 
+void Manager::applyBlocks() {
+	auto changed = false;
+	for (const auto &[id, plugin] : _plugins) {
+		if (!plugin->enabled || !IsBlocked(plugin->hash)) {
+			continue;
+		}
+		shutdown(*plugin);
+		plugin->enabled = false;
+		changed = true;
+		LOG(("Plugins: %1 is blocked by Yoru.").arg(id));
+		ShowNoticeLater(tr::ayu_PluginsBlockedNotice(
+			tr::now,
+			lt_name,
+			plugin->meta.name));
+	}
+	if (changed) {
+		saveState();
+	}
+}
+
 void Manager::setEnabled(bool enabled) {
 	if (_enabled == enabled) {
 		return;
@@ -635,7 +751,7 @@ void Manager::setEnabled(bool enabled) {
 		}
 	} else {
 		stopAll();
-		QFile::remove(MarkerFile());
+		RemoveMarker();
 	}
 	saveState();
 	_changes.fire({});
@@ -649,7 +765,7 @@ void Manager::setPaused(bool paused) {
 	if (_enabled) {
 		if (paused) {
 			stopAll();
-			QFile::remove(MarkerFile());
+			RemoveMarker();
 		} else {
 			startAll();
 		}
@@ -1071,6 +1187,7 @@ Info Manager::infoFor(const Plugin &plugin) const {
 		.permissions = plugin.permissions,
 		.granted = granted,
 		.error = plugin.error,
+		.trust = ComputeTrust(plugin.hash, plugin.meta.author),
 		.approved = (plugin.hash == plugin.approvedHash),
 		.enabled = plugin.enabled,
 		.running = plugin.loaded,
@@ -1177,7 +1294,9 @@ bool Manager::install(
 		const Metadata &meta,
 		const QByteArray &source,
 		const Verdict &verdict) {
-	if (source.size() > kMaxFileSize || !QDir().mkpath(RootPath())) {
+	if (source.size() > kMaxFileSize
+		|| IsBlocked(HashOf(source))
+		|| !QDir().mkpath(RootPath())) {
 		return false;
 	}
 	const auto was = lookup(meta.id);
@@ -1243,13 +1362,17 @@ void Manager::remove(const QString &id, bool withData) {
 
 void Manager::setPluginEnabled(const QString &id, bool enabled) {
 	const auto plugin = lookup(id);
-	if (!plugin || (enabled && plugin->hash != plugin->approvedHash)) {
+	if (!plugin
+		|| (enabled
+			&& (plugin->hash != plugin->approvedHash
+				|| IsBlocked(plugin->hash)))) {
 		return;
 	}
 	plugin->enabled = enabled;
 	if (enabled) {
 		plugin->error = QString();
 		plugin->crashed = 0;
+		plugin->suspected = 0;
 		_recent = id;
 		if (_enabled
 			&& !_paused
@@ -1760,6 +1883,7 @@ void Manager::rawRequest(
 bool Manager::interceptSend(
 		not_null<Main::Session*> session,
 		Api::MessageToSend &message,
+		std::optional<MsgId> localMessageId,
 		Fn<void(bool)> &finished) {
 	if (message.pluginsPassed || message.textWithTags.text.isEmpty()) {
 		return false;
@@ -1781,6 +1905,7 @@ bool Manager::interceptSend(
 	auto pending = std::make_shared<PendingSend>(PendingSend{
 		.session = base::make_weak(session),
 		.message = std::move(message),
+		.localMessageId = localMessageId,
 		.finished = std::move(finished),
 	});
 	for (const auto &[priority, id] : hooks) {
@@ -1889,7 +2014,7 @@ void Manager::sendNow(
 	pending->message.pluginsPassed = true;
 	session->api().sendMessage(
 		std::move(pending->message),
-		std::nullopt,
+		pending->localMessageId,
 		std::move(pending->finished));
 }
 
@@ -2111,6 +2236,10 @@ QStringList Log(const QString &id) {
 	return Global ? Global->log(id) : QStringList();
 }
 
+TrustInfo TrustFor(const QByteArray &source, const QString &author) {
+	return ComputeTrust(HashOf(source), author);
+}
+
 void Check(
 		const QByteArray &source,
 		Fn<void(std::optional<Verdict>)> done) {
@@ -2232,8 +2361,13 @@ void ClickMenu(
 bool InterceptSend(
 		not_null<Main::Session*> session,
 		Api::MessageToSend &message,
+		std::optional<MsgId> localMessageId,
 		Fn<void(bool)> &finished) {
-	return Global && Global->interceptSend(session, message, finished);
+	return Global && Global->interceptSend(
+		session,
+		message,
+		localMessageId,
+		finished);
 }
 
 bool InterceptRequest(

@@ -9,7 +9,9 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
 
+#include <map>
 #include <optional>
+#include <set>
 #include <unordered_map>
 #include <vector>
 
@@ -66,6 +68,8 @@ struct Settings {
 	std::unordered_map<qint64, int> people;
 	std::vector<News> news;
 	std::vector<Switch> switches;
+	std::set<QString> verifiedPlugins;
+	std::map<QString, Text> blockedPlugins;
 };
 
 struct Place {

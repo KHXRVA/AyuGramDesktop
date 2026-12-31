@@ -259,6 +259,13 @@ struct KeyDeleter {
 			});
 }
 
+[[nodiscard]] bool GoodHash(const QString &hash) {
+	return (hash.size() == 64)
+		&& std::all_of(hash.begin(), hash.end(), [](QChar ch) {
+			return (ch >= u'0' && ch <= u'9') || (ch >= u'a' && ch <= u'f');
+		});
+}
+
 } // namespace
 
 QByteArray ReleaseKey() {
@@ -367,6 +374,19 @@ std::optional<Settings> Parse(const QByteArray &body) {
 			.audience = ParseAudience(off),
 			.text = ParseText(off),
 		});
+	}
+	const auto plugins = object.value(QStringLiteral("plugins")).toObject();
+	for (const auto &item : plugins.value(QStringLiteral("ok")).toArray()) {
+		if (const auto hash = item.toString(); GoodHash(hash)) {
+			result.verifiedPlugins.emplace(hash);
+		}
+	}
+	for (const auto &item : plugins.value(QStringLiteral("bad")).toArray()) {
+		const auto blocked = item.toObject();
+		const auto hash = blocked.value(QStringLiteral("h")).toString();
+		if (GoodHash(hash)) {
+			result.blockedPlugins.emplace(hash, ParseText(blocked));
+		}
 	}
 	return result;
 }

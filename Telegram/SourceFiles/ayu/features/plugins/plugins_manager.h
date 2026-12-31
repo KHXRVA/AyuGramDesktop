@@ -7,6 +7,7 @@
 #pragma once
 
 #include "base/basic_types.h"
+#include "data/data_msg_id.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
@@ -56,11 +57,24 @@ struct Metadata {
 	QString version;
 };
 
+enum class Trust {
+	Unknown,
+	Impostor,
+	Verified,
+	Blocked,
+};
+
+struct TrustInfo {
+	Trust trust = Trust::Unknown;
+	QString reason;
+};
+
 struct Info {
 	Metadata meta;
 	QStringList permissions;
 	QStringList granted;
 	QString error;
+	TrustInfo trust;
 	bool approved = false;
 	bool enabled = false;
 	bool running = false;
@@ -107,6 +121,9 @@ void Accept();
 [[nodiscard]] QString FilePath(const QString &id);
 [[nodiscard]] QStringList Log(const QString &id);
 
+[[nodiscard]] TrustInfo TrustFor(
+	const QByteArray &source,
+	const QString &author);
 void Check(
 	const QByteArray &source,
 	Fn<void(std::optional<Verdict>)> done);
@@ -145,6 +162,7 @@ void ClickMenu(
 [[nodiscard]] bool InterceptSend(
 	not_null<Main::Session*> session,
 	Api::MessageToSend &message,
+	std::optional<MsgId> localMessageId,
 	Fn<void(bool)> &finished);
 [[nodiscard]] bool InterceptRequest(
 	not_null<MTP::Instance*> instance,

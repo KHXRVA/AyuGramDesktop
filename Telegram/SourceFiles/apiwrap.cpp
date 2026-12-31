@@ -5193,9 +5193,12 @@ void ApiWrap::sendMessage(
 		std::optional<MsgId> localMessageId,
 		Fn<void(bool)> finished,
 		bool commandOnly) {
-	if (!localMessageId
-		&& !commandOnly
-		&& AyuPlugins::InterceptSend(_session, message, finished)) {
+	if (!commandOnly
+		&& AyuPlugins::InterceptSend(
+			_session,
+			message,
+			localMessageId,
+			finished)) {
 		return;
 	}
 	applyGhostScheduling(message.action, message.textWithTags.text);

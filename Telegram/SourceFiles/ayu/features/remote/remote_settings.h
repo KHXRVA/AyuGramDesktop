@@ -21,6 +21,12 @@ struct ShownBadge {
 	Text text;
 };
 
+enum class PluginTrust {
+	Unknown,
+	Verified,
+	Blocked,
+};
+
 struct ShownNews {
 	QString key;
 	QString title;
@@ -40,6 +46,8 @@ void Finish();
 void HideNews(const QString &key);
 [[nodiscard]] bool Disabled(const QString &feature);
 [[nodiscard]] QString DisabledText(const QString &feature);
+[[nodiscard]] PluginTrust TrustOfPlugin(const QString &hash);
+[[nodiscard]] QString BlockedPluginText(const QString &hash);
 [[nodiscard]] QString SupportLink(const QString &action);
 
 } // namespace YoruRemote

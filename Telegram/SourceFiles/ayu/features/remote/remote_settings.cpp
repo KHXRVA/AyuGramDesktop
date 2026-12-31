@@ -128,6 +128,8 @@ public:
 	void hideNews(const QString &key);
 	[[nodiscard]] bool disabled(const QString &feature) const;
 	[[nodiscard]] QString disabledText(const QString &feature) const;
+	[[nodiscard]] PluginTrust trust(const QString &hash) const;
+	[[nodiscard]] QString blockedText(const QString &hash) const;
 	[[nodiscard]] QString support() const;
 
 private:
@@ -208,6 +210,26 @@ QString Loader::disabledText(const QString &feature) const {
 		: i->second.isEmpty()
 		? tr::ayu_RemoteDisabled(tr::now)
 		: i->second;
+}
+
+PluginTrust Loader::trust(const QString &hash) const {
+	return !_settings
+		? PluginTrust::Unknown
+		: _settings->blockedPlugins.contains(hash)
+		? PluginTrust::Blocked
+		: _settings->verifiedPlugins.contains(hash)
+		? PluginTrust::Verified
+		: PluginTrust::Unknown;
+}
+
+QString Loader::blockedText(const QString &hash) const {
+	if (!_settings) {
+		return QString();
+	}
+	const auto i = _settings->blockedPlugins.find(hash);
+	return (i != end(_settings->blockedPlugins))
+		? Local(i->second)
+		: QString();
 }
 
 QString Loader::support() const {
@@ -510,6 +532,14 @@ bool Disabled(const QString &feature) {
 
 QString DisabledText(const QString &feature) {
 	return Global ? Global->disabledText(feature) : QString();
+}
+
+PluginTrust TrustOfPlugin(const QString &hash) {
+	return Global ? Global->trust(hash) : PluginTrust::Unknown;
+}
+
+QString BlockedPluginText(const QString &hash) {
+	return Global ? Global->blockedText(hash) : QString();
 }
 
 QString SupportLink(const QString &action) {

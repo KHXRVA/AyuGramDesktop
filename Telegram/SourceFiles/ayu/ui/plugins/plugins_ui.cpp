@@ -27,9 +27,11 @@
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
+#include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "styles/style_ayu_icons.h"
 #include "styles/style_boxes.h"
 #include "styles/style_giveaway.h"
 #include "styles/style_layers.h"
@@ -70,6 +72,63 @@ void AddText(
 	container->add(
 		object_ptr<Ui::FlatLabel>(container, rpl::single(text), st),
 		st::boxRowPadding);
+	Ui::AddSkip(container);
+}
+
+void AddTrust(
+		not_null<Ui::VerticalLayout*> container,
+		const TrustInfo &info) {
+	const auto withPoint = [](const QString &title, const QString &point) {
+		auto result = tr::bold(title);
+		if (!point.isEmpty()) {
+			result.append(u"\n\u2022 "_q).append(point);
+		}
+		return result;
+	};
+	if (info.trust == Trust::Impostor) {
+		AddText(container, withPoint(
+			tr::ayu_PluginsTrustImpostor(tr::now),
+			tr::ayu_PluginsTrustImpostorAbout(tr::now)));
+		return;
+	} else if (info.trust == Trust::Blocked) {
+		AddText(container, withPoint(
+			tr::ayu_PluginsTrustBlocked(tr::now),
+			info.reason));
+		return;
+	} else if (info.trust == Trust::Unknown) {
+		AddText(container, withPoint(
+			tr::ayu_PluginsTrustUnknown(tr::now),
+			tr::ayu_PluginsTrustUnknownAbout(tr::now)));
+		return;
+	}
+	const auto &seal = st::yoruDialogsBadgeSeal;
+	const auto skip = seal.width() + st::boxRowPadding.left() / 4;
+	const auto row = container->add(
+		object_ptr<Ui::PaddingWrap<Ui::FlatLabel>>(
+			container,
+			object_ptr<Ui::FlatLabel>(
+				container,
+				rpl::single(tr::bold(tr::ayu_PluginsTrustVerified(tr::now))),
+				st::boxLabel),
+			st::boxRowPadding + QMargins(skip, 0, 0, 0)));
+	const auto icon = Ui::CreateChild<Ui::RpWidget>(row);
+	icon->setAttribute(Qt::WA_TransparentForMouseEvents);
+	icon->resize(seal.size());
+	icon->show();
+	icon->paintRequest() | rpl::on_next([=] {
+		auto p = QPainter(icon);
+		const auto width = icon->width();
+		st::yoruDialogsBadgeSeal.paint(p, 0, 0, width, QColor(229, 56, 59));
+		st::yoruDialogsBadgeTorii.paint(
+			p,
+			0,
+			0,
+			width,
+			QColor(255, 255, 255));
+	}, icon->lifetime());
+	row->heightValue() | rpl::on_next([=](int height) {
+		icon->move(st::boxRowPadding.left(), (height - icon->height()) / 2);
+	}, icon->lifetime());
 	Ui::AddSkip(container);
 }
 
@@ -500,7 +559,9 @@ void PluginBox(not_null<Ui::GenericBox*> box, const QString &id) {
 					+ u" \u2022 "_q
 					+ info->meta.author) },
 			st::boxDividerLabel);
-		if (!info->error.isEmpty()) {
+		AddTrust(content, info->trust);
+		const auto blocked = (info->trust.trust == Trust::Blocked);
+		if (!info->error.isEmpty() && !blocked) {
 			AddText(content, TextWithEntities{ ErrorText(info->error) });
 		}
 		const auto toggle = content->add(object_ptr<Ui::SettingsButton>(
@@ -508,6 +569,7 @@ void PluginBox(not_null<Ui::GenericBox*> box, const QString &id) {
 			tr::ayu_PluginsPluginEnabled(),
 			st::settingsButtonNoIcon));
 		toggle->toggleOn(rpl::single(info->enabled));
+		toggle->setToggleLocked(blocked);
 		toggle->toggledChanges() | rpl::on_next([=](bool enabled) {
 			if (enabled && !info->approved) {
 				const auto path = FilePath(id);
@@ -717,7 +779,9 @@ QString ErrorText(const QString &error) {
 }
 
 QString StatusText(const Info &info) {
-	return !info.approved
+	return (info.trust.trust == Trust::Blocked)
+		? tr::ayu_PluginsStatusBlocked(tr::now)
+		: !info.approved
 		? tr::ayu_PluginsStatusNew(tr::now)
 		: !info.error.isEmpty()
 		? tr::ayu_PluginsStatusError(tr::now)
@@ -919,6 +983,7 @@ void AddInstallContent(
 	const auto source = file.open(QIODevice::ReadOnly)
 		? file.readAll()
 		: QByteArray();
+	const auto trust = TrustFor(source, metadata.author);
 	const auto close = [=] { box->closeBox(); };
 	const auto resize = [=] {
 		if (const auto width = box->width()) {
@@ -937,6 +1002,7 @@ void AddInstallContent(
 			return;
 		}
 		content->clear();
+		AddTrust(content, trust);
 		AddText(content, VerdictText(*verdict));
 		if (verdict->verdict == u"unreadable"_q) {
 			resize();
@@ -962,7 +1028,8 @@ void AddInstallContent(
 			}
 			box->closeBox();
 		};
-		const auto danger = (verdict->verdict == u"danger"_q);
+		const auto impostor = (trust.trust == Trust::Impostor);
+		const auto danger = impostor || (verdict->verdict == u"danger"_q);
 		SetWideButton(
 			box,
 			danger
@@ -976,7 +1043,9 @@ void AddInstallContent(
 					return;
 				}
 				Show(Ui::MakeConfirmBox({
-					.text = tr::ayu_PluginsDangerSure(tr::now),
+					.text = (impostor
+						? tr::ayu_PluginsImpostorSure
+						: tr::ayu_PluginsDangerSure)(tr::now),
 					.confirmed = crl::guard(box, [=](Fn<void()> close) {
 						close();
 						install();
@@ -991,7 +1060,11 @@ void AddInstallContent(
 		SetWideButton(box, tr::lng_cancel(), close);
 		Check(source, show);
 	});
-	if (!SandboxSupported()) {
+	if (trust.trust == Trust::Blocked) {
+		AddTrust(content, trust);
+		resize();
+		SetWideButton(box, tr::lng_close(), close);
+	} else if (!SandboxSupported()) {
 		message(tr::ayu_PluginsUnsupported(tr::now));
 		SetWideButton(box, tr::lng_close(), close);
 	} else if (Accepted() && RuntimeReady()) {
