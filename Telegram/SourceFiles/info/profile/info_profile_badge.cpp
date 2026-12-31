@@ -234,10 +234,11 @@ void Badge::setContent(Content content) {
 		_view->paintRequest(
 		) | rpl::on_next([=, check = _view.data()]{
 			QPainter p(check);
-			if (_overrideSt) {
+			if (yoru) {
+				st::yoruBadgeSeal.paint(p, skip, 0, check->width(), yoruColor);
+				icon->paint(p, skip, 0, check->width(), QColor(255, 255, 255));
+			} else if (_overrideSt) {
 				icon->paint(p, skip, 0, check->width(), _overrideSt->premiumFg->c);
-			} else if (yoru) {
-				icon->paint(p, skip, 0, check->width(), yoruColor);
 			} else {
 				icon->paint(p, skip, 0, check->width());
 			}

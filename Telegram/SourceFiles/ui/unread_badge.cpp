@@ -577,14 +577,12 @@ int PeerBadge::drawExteraSupporter(QPainter &p, const Descriptor &descriptor) {
 	const auto rectForName = descriptor.rectForName;
 	const auto nameWidth = descriptor.nameWidth;
 	if (yoru) {
-		const auto active = (descriptor.exteraSupporter
-			== &st::dialogsExteraSupporterIcon.active);
-		yoru->dialogs->paint(
-			p,
-			rectForName.x() + qMin(nameWidth, rectForName.width() - iconw),
-			rectForName.y(),
-			descriptor.outerWidth,
-			active ? st::dialogsVerifiedIconBgActive->c : yoru->color);
+		const auto left = rectForName.x()
+			+ qMin(nameWidth, rectForName.width() - iconw);
+		const auto top = rectForName.y();
+		const auto outer = descriptor.outerWidth;
+		st::yoruDialogsBadgeSeal.paint(p, left, top, outer, yoru->color);
+		yoru->dialogs->paint(p, left, top, outer, QColor(255, 255, 255));
 		return iconw;
 	}
 	descriptor.exteraSupporter->paint(
