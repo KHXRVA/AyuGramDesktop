@@ -87,6 +87,7 @@ struct MessageToSend {
 	SendAction action;
 	TextWithTags textWithTags;
 	Data::WebPageDraft webPage;
+	bool pluginsPassed = false;
 };
 
 struct RemoteFileInfo {

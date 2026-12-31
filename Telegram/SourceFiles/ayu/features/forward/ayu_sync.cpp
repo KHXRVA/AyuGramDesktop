@@ -502,6 +502,7 @@ void loadPhotoSync(
 
 void sendMessageSync(not_null<Main::Session*> session, Api::MessageToSend &&message) {
 	const auto action = message.action;
+	message.pluginsPassed = true;
 	crl::on_main([=, message = std::move(message)]() mutable
 	{
 		// we cannot send events to objects

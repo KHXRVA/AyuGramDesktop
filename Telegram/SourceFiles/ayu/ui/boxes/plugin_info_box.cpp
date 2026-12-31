@@ -10,6 +10,7 @@
 
 #include "apiwrap.h"
 #include "ayu/ayu_url_handlers.h"
+#include "ayu/ui/plugins/plugins_ui.h"
 #include "core/file_utilities.h"
 #include "core/ui_integration.h"
 #include "data/data_document.h"
@@ -417,28 +418,9 @@ void FillPluginInfoBox(
 
 	Ui::AddSkip(box->verticalLayout());
 
-	box->verticalLayout()->add(
-		object_ptr<Ui::FlatLabel>(
-			box->verticalLayout(),
-			tr::ayu_PluginsNotAvailable(),
-			st::boxDividerLabel),
-		st::boxRowPadding);
+	AyuPlugins::AddInstallContent(box, pluginPath, metadata);
 
 	Ui::AddSkip(box->verticalLayout());
-
-	const auto closeButton = box->addButton(
-		tr::lng_close(),
-		[=] { box->closeBox(); });
-	const auto buttonWidth = box->width()
-		- rect::m::sum::h(st::starrefFooterBox.buttonPadding);
-	closeButton->widthValue() | rpl::filter([=]
-	{
-		return (closeButton->widthNoMargins() != buttonWidth);
-	}) | rpl::on_next([=]
-					  {
-						  closeButton->resizeToWidth(buttonWidth);
-					  },
-					  closeButton->lifetime());
 }
 
 }

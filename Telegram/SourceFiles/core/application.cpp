@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
 
+#include "ayu/features/plugins/plugins_manager.h"
 #include "ayu/ayu_build.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ui/design/classic_style.h"
@@ -280,6 +281,7 @@ void Application::closeAdditionalWindows() {
 }
 
 Application::~Application() {
+	AyuPlugins::Finish();
 	if (_savedWindows) {
 		_savedWindows->writeNow();
 	}

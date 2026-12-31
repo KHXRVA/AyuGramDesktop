@@ -91,6 +91,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/abstract_box.h"
 #include "styles/style_ayu_icons.h"
 #include "lang_auto.h"
+#include "ayu/features/plugins/plugins_manager.h"
 #include "ayu/ui/settings/settings_main.h"
 #include "styles/style_info.h"
 
@@ -1031,6 +1032,20 @@ void MainMenu::setupMenu() {
 		}
 	}, _nightThemeToggle->lifetime());
 
+	}
+
+	for (const auto &item : AyuPlugins::MenuItems(
+			AyuPlugins::MenuPlace::Drawer)) {
+		addAction(
+			rpl::single(item.text),
+			{ &st::menuIconBot }
+		)->setClickedCallback([=, controller = _controller] {
+			AyuPlugins::ClickMenu(
+				item,
+				&controller->session(),
+				nullptr,
+				nullptr);
+		});
 	}
 
 	if (settings.showGhostToggleInDrawer()) {

@@ -13,6 +13,7 @@
 #include "lang_auto.h"
 #include "mainwidget.h"
 #include "api/api_sending.h"
+#include "ayu/features/plugins/plugins_manager.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_state.h"
 #include "ayu/data/messages_storage.h"
@@ -393,6 +394,19 @@ void AddAyuGramActions(PeerData *peerData,
 
 	const auto topic = peerData->isForum() && thread ? thread->asTopic() : nullptr;
 	const auto topicId = topic ? topic->rootId().bare : 0;
+
+	if (!peerData->isServiceUser()) {
+		for (const auto &item : AyuPlugins::MenuItems(
+				AyuPlugins::MenuPlace::Chat)) {
+			addCallback(item.text, crl::guard(&peerData->session(), [=] {
+				AyuPlugins::ClickMenu(
+					item,
+					&peerData->session(),
+					peerData,
+					nullptr);
+			}), &st::menuIconBot);
+		}
+	}
 
 	addCallback(Window::PeerMenuCallback::Args{
 		.text = AyuSettings::getInstance().effectiveAppName(),

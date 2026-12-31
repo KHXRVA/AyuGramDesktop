@@ -271,6 +271,18 @@ set(ayugram_files
         ayu/features/forward/ayu_forward_rich.h
         ayu/features/forward/ayu_sync.cpp
         ayu/features/forward/ayu_sync.h
+        ayu/features/plugins/plugin_convert.cpp
+        ayu/features/plugins/plugin_convert.h
+        ayu/features/plugins/plugin_host.cpp
+        ayu/features/plugins/plugin_host.h
+        ayu/features/plugins/plugin_runtime.cpp
+        ayu/features/plugins/plugin_runtime.h
+        ayu/features/plugins/plugins_manager.cpp
+        ayu/features/plugins/plugins_manager.h
+        ayu/ui/plugins/plugins_ui.cpp
+        ayu/ui/plugins/plugins_ui.h
+        ayu/ui/settings/settings_plugins.cpp
+        ayu/ui/settings/settings_plugins.h
         ayu/features/translator/ayu_translator.cpp
         ayu/features/translator/ayu_translator.h
         ayu/features/translator/ayu_translate_provider.cpp
@@ -3188,6 +3200,7 @@ endif()
 nice_target_sources(Telegram ${res_loc}
 PRIVATE
     qrc/ayu/ayu.qrc
+    qrc/ayu/plugins.qrc
 
     qrc/emoji_1.qrc
     qrc/emoji_2.qrc

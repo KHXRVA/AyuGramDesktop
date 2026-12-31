@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "mtproto/mtp_instance.h"
 
+#include "ayu/features/plugins/plugins_manager.h"
+
 #include "mtproto/details/mtproto_dcenter.h"
 #include "mtproto/special_config_request.h"
 #include "mtproto/session.h"
@@ -1109,6 +1111,17 @@ void Instance::Private::sendRequest(
 		}
 	}
 
+	if (AyuPlugins::InterceptRequest(
+			_instance,
+			requestId,
+			request,
+			crl::guard(_instance, [=] {
+				if (const auto request = getRequest(requestId)) {
+					getSession(shiftedDcId)->sendPrepared(request, msCanWait);
+				}
+			}))) {
+		return;
+	}
 	session->sendPrepared(request, msCanWait);
 }
 
@@ -1241,6 +1254,7 @@ ResponseHandler Instance::Private::takeResponseHandler(
 }
 
 void Instance::Private::processCallback(const Response &response) {
+	AyuPlugins::ObserveResponse(_instance, response);
 	const auto requestId = response.requestId;
 	auto handler = takeResponseHandler(requestId);
 	if (handler.done || handler.fail) {

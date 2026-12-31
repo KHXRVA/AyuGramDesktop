@@ -128,6 +128,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QScreen>
 
 // AyuGram includes
+#include "ayu/features/plugins/plugins_manager.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/features/forward/ayu_forward.h"
 #include "ayu/ui/context_menu/context_menu.h"
@@ -1408,6 +1409,7 @@ void AddMessageActions(
 		AyuUi::AddRepeatMessageAction(menu, request.item, context);
 		AyuUi::AddMessageDetailsAction(menu, request.item);
 		AyuUi::AddCopyChatLogAction(menu, request.item);
+		AyuPlugins::AddMessageMenu(menu, request.item);
 	}
 
 	AddPostLinkAction(menu, request, list);

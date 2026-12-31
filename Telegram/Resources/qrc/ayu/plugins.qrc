@@ -1,0 +1,26 @@
+<RCC>
+    <qresource prefix="/plugins">
+        <file alias="android_utils.py">../../plugins/android_utils.py</file>
+        <file alias="base_plugin.py">../../plugins/base_plugin.py</file>
+        <file alias="client_utils.py">../../plugins/client_utils.py</file>
+        <file alias="core.py">../../plugins/core.py</file>
+        <file alias="handlers.py">../../plugins/handlers.py</file>
+        <file alias="extera_utils.py">../../plugins/extera_utils.py</file>
+        <file alias="file_utils.py">../../plugins/file_utils.py</file>
+        <file alias="hook_utils.py">../../plugins/hook_utils.py</file>
+        <file alias="host.py">../../plugins/host.py</file>
+        <file alias="java_bridge.py">../../plugins/java_bridge.py</file>
+        <file alias="log_utils.py">../../plugins/log_utils.py</file>
+        <file alias="markdown_utils.py">../../plugins/markdown_utils.py</file>
+        <file alias="messages.py">../../plugins/messages.py</file>
+        <file alias="plugin_check.py">../../plugins/plugin_check.py</file>
+        <file alias="text_entities.py">../../plugins/text_entities.py</file>
+        <file alias="tl.py">../../plugins/tl.py</file>
+        <file alias="ui/__init__.py">../../plugins/ui/__init__.py</file>
+        <file alias="ui/alert.py">../../plugins/ui/alert.py</file>
+        <file alias="ui/bulletin.py">../../plugins/ui/bulletin.py</file>
+        <file alias="ui/settings.py">../../plugins/ui/settings.py</file>
+        <file alias="yoru.py">../../plugins/yoru.py</file>
+        <file alias="api.tl">../../../SourceFiles/mtproto/scheme/api.tl</file>
+    </qresource>
+</RCC>
