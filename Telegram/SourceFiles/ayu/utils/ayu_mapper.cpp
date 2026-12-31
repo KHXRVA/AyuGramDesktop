@@ -89,6 +89,15 @@ std::pair<std::string, std::vector<char>> serializeTextWithEntities(not_null<His
 	return std::make_pair(textWithEntities.text.toStdString(), entities);
 }
 
+std::vector<char> serializeEntities(
+		not_null<Main::Session*> session,
+		const EntitiesInText &entities) {
+	return serializeObject(Api::EntitiesToMTP(
+		session,
+		entities,
+		Api::ConvertOption::WithLocal));
+}
+
 MTPVector<MTPMessageEntity> deserializeTextWithEntities(std::vector<char> serialized) {
 	return deserializeObject<MTPVector<MTPMessageEntity>>(serialized);
 }

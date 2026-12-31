@@ -12,6 +12,7 @@
 #include "apiwrap.h"
 #include "lang_auto.h"
 #include "api/api_common.h"
+#include "ayu/features/sync/sync_engine.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_state.h"
 #include "ayu/ayu_worker.h"
@@ -754,7 +755,8 @@ bool isMessageSavable(const not_null<HistoryItem*> item) {
 	}
 
 	const auto peer = item->history()->peer;
-	if (settings.isDeletedSavingExcluded(getDialogIdFromPeer(peer))) {
+	if (settings.isDeletedSavingExcluded(getDialogIdFromPeer(peer))
+		|| AyuSync::IsSyncPeer(peer)) {
 		return false;
 	}
 	if (const auto channel = peer->asChannel()) {
@@ -786,6 +788,7 @@ void processMessageDelete(not_null<HistoryItem*> item) {
 		}
 		item->setDeleted();
 		AyuMessages::addDeletedMessage(item);
+		AyuSync::NoticeDeleted(item);
 	}
 }
 

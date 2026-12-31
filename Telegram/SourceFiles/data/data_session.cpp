@@ -107,6 +107,7 @@ namespace Test {
 } // namespace Test
 
 // AyuGram includes
+#include "ayu/features/sync/sync_engine.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/data/messages_storage.h"
 #include "ayu/features/filters/filters_controller.h"
@@ -3234,6 +3235,7 @@ void Session::updateEditedMessage(const MTPMessage &data) {
 		}
 
 		AyuMessages::addEditedMessage(existing);
+		AyuSync::NoticeEdited(existing);
 	}
 
 	FiltersController::invalidate(existing);

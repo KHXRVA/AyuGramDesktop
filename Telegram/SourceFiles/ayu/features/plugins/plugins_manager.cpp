@@ -13,6 +13,7 @@
 #include "ayu/features/plugins/plugin_convert.h"
 #include "ayu/features/plugins/plugin_host.h"
 #include "ayu/features/plugins/plugin_runtime.h"
+#include "ayu/features/sync/sync_engine.h"
 #include "ayu/ui/boxes/plugin_info_box.h"
 #include "ayu/ui/plugins/plugins_ui.h"
 #include "base/unixtime.h"
@@ -997,6 +998,7 @@ void Manager::newItem(not_null<HistoryItem*> item) {
 	const auto peer = item->history()->peer;
 	if (!item->isRegular()
 		|| peer->isServiceUser()
+		|| AyuSync::IsSyncPeer(peer)
 		|| ranges::none_of(_plugins, [](const auto &pair) {
 			return !pair.second->updateHooks.empty();
 		})) {

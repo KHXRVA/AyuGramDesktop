@@ -283,6 +283,16 @@ set(ayugram_files
         ayu/ui/plugins/plugins_ui.h
         ayu/ui/settings/settings_plugins.cpp
         ayu/ui/settings/settings_plugins.h
+        ayu/features/sync/sync_engine.cpp
+        ayu/features/sync/sync_engine.h
+        ayu/features/sync/sync_messages.cpp
+        ayu/features/sync/sync_messages.h
+        ayu/features/sync/sync_protocol.cpp
+        ayu/features/sync/sync_protocol.h
+        ayu/features/sync/sync_state.cpp
+        ayu/features/sync/sync_state.h
+        ayu/ui/settings/settings_sync.cpp
+        ayu/ui/settings/settings_sync.h
         ayu/features/translator/ayu_translator.cpp
         ayu/features/translator/ayu_translator.h
         ayu/features/translator/ayu_translate_provider.cpp

@@ -13,6 +13,7 @@
 #include "ayu/data/ayu_database.h"
 #include "ayu/data/deleted_media.h"
 #include "ayu/features/plugins/plugins_manager.h"
+#include "ayu/features/sync/sync_engine.h"
 #include "ayu/ui/ayu_logo.h"
 #include "features/translator/ayu_translator.h"
 #include "lang/lang_instance.h"
@@ -83,6 +84,7 @@ void init() {
 	initRCManager();
 	initTranslator();
 	AyuPlugins::Start();
+	AyuSync::Start();
 }
 
 }
