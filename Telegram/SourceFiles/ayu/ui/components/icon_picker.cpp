@@ -33,8 +33,7 @@ const auto rows = static_cast<int>(icons.size()) / IconPicker::kColumns
 
 void applyIcon() {
 #ifdef Q_OS_WIN
-	AyuAssets::loadAppIco();
-	reloadAppIconFromTaskBar();
+	reloadAppIconFromTaskBar(AyuAssets::loadAppIco());
 #endif
 
 	Window::OverrideApplicationIcon(AyuAssets::currentAppLogo());

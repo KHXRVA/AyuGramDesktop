@@ -30,17 +30,30 @@ QString appIcoPath() {
 		+ u".ico"_q;
 }
 
-void loadAppIco() {
+bool loadAppIco() {
 	const auto &settings = AyuSettings::getInstance();
 	const auto iconPath = appIcoPath();
+
+	const auto sourcePath = qsl(":/gui/art/ayu/%1/app_icon.ico").arg(
+		settings.appIcon());
+	const auto read = [](const QString &path) {
+		auto file = QFile(path);
+		return file.open(QIODevice::ReadOnly)
+			? file.readAll()
+			: QByteArray();
+	};
+	const auto source = read(sourcePath);
+	if (!source.isEmpty() && read(iconPath) == source) {
+		return false;
+	}
 
 	auto f = QFile(iconPath);
 	if (f.exists()) {
 		f.setPermissions(QFile::WriteOther);
 		f.remove();
 	}
-	f.close();
-	QFile::copy(qsl(":/gui/art/ayu/%1/app_icon.ico").arg(settings.appIcon()), iconPath);
+	QFile::copy(sourcePath, iconPath);
+	return true;
 }
 
 QImage CreateImage(const QString &name, const QSize resultImageSize, const int padding = 0) {

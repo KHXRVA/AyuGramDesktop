@@ -15,10 +15,12 @@
 #include <propvarutil.h>
 #include <ShlObj_core.h>
 
-void processIcon(QString shortcut, QString iconPath) {
+bool processIcon(QString shortcut, QString iconPath) {
 	if (!QFile::exists(shortcut)) {
-		return;
+		return false;
 	}
+
+	auto changed = false;
 
 	IShellLink *pShellLink = NULL;
 	IPersistFile *pPersistFile = NULL;
@@ -34,8 +36,18 @@ void processIcon(QString shortcut, QString iconPath) {
 			const auto shortcutPath = shortcut.toStdWString();
 
 			if (SUCCEEDED(pPersistFile->Load(shortcutPath.c_str(), STGM_READWRITE))) {
-				pShellLink->SetIconLocation(iconPath.toStdWString().c_str(), 0);
-				pPersistFile->Save(shortcutPath.c_str(), TRUE);
+				const auto icon = iconPath.toStdWString();
+				WCHAR was[MAX_PATH] = { 0 };
+				auto index = 0;
+				const auto same = SUCCEEDED(
+					pShellLink->GetIconLocation(was, MAX_PATH, &index))
+					&& (index == 0)
+					&& (icon == was);
+				if (!same) {
+					pShellLink->SetIconLocation(icon.c_str(), 0);
+					changed = SUCCEEDED(
+						pPersistFile->Save(shortcutPath.c_str(), TRUE));
+				}
 			}
 
 			pPersistFile->Release();
@@ -43,24 +55,22 @@ void processIcon(QString shortcut, QString iconPath) {
 
 		pShellLink->Release();
 	}
+	return changed;
 }
 
-void processLegacy(const QString &iconPath) {
+bool processLegacy(const QString &iconPath) {
 	const auto appdata = QDir::fromNativeSeparators(qgetenv("APPDATA"));
 	auto shortcut = appdata + "/Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar/Yoru Desktop.lnk";
 	if (!QFile::exists(shortcut)) {
 		shortcut = appdata + "/Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar/Yoru.lnk";
 	}
-	if (!QFile::exists(shortcut)) {
-		return;
-	}
-
-	processIcon(shortcut, iconPath);
+	return processIcon(shortcut, iconPath);
 }
 
-void processNewPinned(const QString &iconPath) {
+bool processNewPinned(const QString &iconPath) {
+	auto changed = false;
 	if (!SUCCEEDED(CoInitialize(0))) {
-		return;
+		return changed;
 	}
 	const auto coGuard = gsl::finally([]
 	{
@@ -72,7 +82,7 @@ void processNewPinned(const QString &iconPath) {
 
 	const auto srcid = Platform::AppUserModelId::MyExecutablePathId();
 	if (!srcid) {
-		return;
+		return changed;
 	}
 
 	WIN32_FIND_DATA findData;
@@ -84,7 +94,7 @@ void processNewPinned(const QString &iconPath) {
 		0,
 		0);
 	if (findHandle == INVALID_HANDLE_VALUE) {
-		return;
+		return changed;
 	}
 
 	do {
@@ -123,20 +133,23 @@ void processNewPinned(const QString &iconPath) {
 				continue;
 			}
 
-			processIcon(filePath, iconPath);
+			if (processIcon(filePath, iconPath)) {
+				changed = true;
+			}
 		}
 	} while (FindNextFile(findHandle, &findData));
 	DWORD errorCode = GetLastError();
 	if (errorCode && errorCode != ERROR_NO_MORE_FILES) {
-		return;
+		return changed;
 	}
 	FindClose(findHandle);
+	return changed;
 }
 
-void processNewShortcuts(const QString &iconPath) {
+bool processNewShortcuts(const QString &iconPath) {
 	const auto path = Platform::AppUserModelId::systemShortcutPath();
 	if (path.isEmpty()) {
-		return;
+		return false;
 	}
 
 	const auto shortcuts = {
@@ -144,6 +157,7 @@ void processNewShortcuts(const QString &iconPath) {
 		path + u"Yoru/Yoru.lnk"_q,
 		path + u"Yoru.lnk"_q,
 	};
+	auto changed = false;
 	for (const auto &shortcut : shortcuts) {
 		const auto native = QDir::toNativeSeparators(shortcut).toStdWString();
 
@@ -152,18 +166,23 @@ void processNewShortcuts(const QString &iconPath) {
 			continue;
 		}
 
-		processIcon(QString::fromStdWString(native), iconPath);
+		if (processIcon(QString::fromStdWString(native), iconPath)) {
+			changed = true;
+		}
 	}
+	return changed;
 }
 
-void reloadAppIconFromTaskBar() {
-	const auto iconPath = AyuAssets::appIcoPath();
+void reloadAppIconFromTaskBar(bool iconChanged) {
+	const auto iconPath = QDir::toNativeSeparators(AyuAssets::appIcoPath());
 
-	processNewPinned(iconPath);
-	processNewShortcuts(iconPath);
-	processLegacy(iconPath);
+	const auto pinned = processNewPinned(iconPath);
+	const auto shortcuts = processNewShortcuts(iconPath);
+	const auto legacy = processLegacy(iconPath);
 
-	SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
+	if (iconChanged || pinned || shortcuts || legacy) {
+		SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
+	}
 }
 
 #endif

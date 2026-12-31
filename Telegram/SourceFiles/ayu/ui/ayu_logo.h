@@ -15,7 +15,7 @@ ICON(BLADES, "blades");
 ICON(WINGS, "wings");
 ICON(BEAST_EYE, "beasteye");
 
-void loadAppIco();
+bool loadAppIco();
 QString appIcoPath();
 
 QImage loadPreview(const QString& name);

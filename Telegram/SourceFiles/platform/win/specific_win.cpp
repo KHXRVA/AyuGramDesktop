@@ -218,6 +218,12 @@ bool ManageAppLink(
 }
 
 void MoveOldAutostart() {
+	const auto initialized = SUCCEEDED(CoInitialize(nullptr));
+	const auto coGuard = gsl::finally([&] {
+		if (initialized) {
+			CoUninitialize();
+		}
+	});
 	const auto appdata = QDir::fromNativeSeparators(
 		qEnvironmentVariable("APPDATA"));
 	if (appdata.isEmpty()) {

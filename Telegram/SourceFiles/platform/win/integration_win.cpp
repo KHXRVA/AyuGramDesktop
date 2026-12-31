@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "platform/win/integration_win.h"
 
+#include "ayu/ayu_settings.h"
 #include "base/platform/win/base_windows_winrt.h"
 #include "core/application.h"
 #include "core/sandbox.h"
@@ -171,7 +172,10 @@ void WindowsIntegration::refreshCustomJumpList() {
 	AddJumpListItem(collection.get(), tr::ayu_GhostModeShortcut(tr::now), "-ghost", Tray::GhostJumpListIconPath());
 
 	// add "Quit" item
-	AddJumpListItem(collection.get(), tr::lng_quit_from_tray(tr::now), "-quit", Tray::QuitJumpListIconPath());
+	const auto quit = tr::lng_quit_from_tray(tr::now).replace(
+		u"Telegram"_q,
+		AyuSettings::getInstance().effectiveAppName());
+	AddJumpListItem(collection.get(), quit, "-quit", Tray::QuitJumpListIconPath());
 
 	_jumpList->AddUserTasks(collection.get());
 	added = true;
