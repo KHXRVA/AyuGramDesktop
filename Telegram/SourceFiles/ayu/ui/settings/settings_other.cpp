@@ -28,6 +28,7 @@
 #include "ui/widgets/buttons.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
+#include "window/window_session_controller_link_info.h"
 #include "window/themes/window_theme.h"
 
 #include <QGuiApplication>
@@ -140,16 +141,27 @@ void BuildDonations(SectionBuilder &builder) {
 		v::match(ctx, [&](const WidgetContext &wctx) {
 			const auto container = wctx.container;
 
-			AddSubsectionTitle(container, tr::ayu_SupportHeader());
+			AddSubsectionTitle(container, tr::ayu_YoruSupportHeader());
 			AddCryptoDonate("Tron", QString("TAMaimjaJ2zCqCwhcCjxF6vqQ71PrTjduu"), container);
 			AddCryptoDonate("Bitcoin", QString("1G7tk7sLLJGhbPt1LMVWduNKLieERKvJEZ"), container);
 			AddCryptoDonate("Litecoin", QString("LXHGtgx7NuVHmdGYcPuueFg3J7aPQTr2k5"), container);
+			AddButtonWithLabel(
+				container,
+				tr::ayu_YoruSupportContact(),
+				rpl::single(u"@shxdw"_q),
+				st::settingsButton,
+				{ &st::menuIconChatBubble }
+			)->setClickedCallback([controller = wctx.controller] {
+				controller->showPeerByLink(Window::PeerByLinkInfo{
+					.usernameOrId = u"shxdw"_q,
+				});
+			});
 			AddSkip(container);
-			AddDivider(container);
+			AddDividerText(container, tr::ayu_YoruSupportNote());
 		}, [&](const SearchContext &sctx) {
 			sctx.entries->push_back({
 				.id = u"ayu/donate"_q,
-				.title = tr::ayu_SupportHeader(tr::now),
+				.title = tr::ayu_YoruSupportHeader(tr::now),
 				.section = sctx.sectionId,
 			});
 		});

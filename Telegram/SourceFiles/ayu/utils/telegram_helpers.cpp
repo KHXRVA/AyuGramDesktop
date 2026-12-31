@@ -13,6 +13,7 @@
 #include "lang_auto.h"
 #include "api/api_common.h"
 #include "ayu/features/sync/sync_engine.h"
+#include "ayu/utils/yoru_people.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_state.h"
 #include "ayu/ayu_worker.h"
@@ -180,12 +181,12 @@ ID getBareID(not_null<PeerData*> peer) {
 }
 
 bool isExteraPeer(ID peerId) {
-	return RCManager::getInstance().developers().contains(peerId) || RCManager::getInstance().channels().
+	return YoruPeople::IsDeveloper(peerId) || RCManager::getInstance().developers().contains(peerId) || RCManager::getInstance().channels().
 		contains(peerId);
 }
 
 bool isSupporterPeer(ID peerId) {
-	return RCManager::getInstance().supporters().contains(peerId) || RCManager::getInstance().supporterChannels().
+	return YoruPeople::IsSupporter(peerId) || RCManager::getInstance().supporters().contains(peerId) || RCManager::getInstance().supporterChannels().
 		contains(peerId);
 }
 
@@ -233,7 +234,20 @@ Fn<void()> badgeClickHandler(not_null<PeerData*> peer) {
 		const auto isSupporter = isSupporterPeer(getBareID(peer));
 
 		TextWithEntities text;
-		if (isCustomBadge) {
+		if (peer->isUser() && YoruPeople::IsDeveloper(getBareID(peer))) {
+			text = tr::ayu_YoruDeveloperPopup(
+				tr::now,
+				lt_item,
+				TextWithEntities{ peer->name() },
+				tr::rich);
+		} else if (peer->isUser()
+			&& YoruPeople::IsSupporter(getBareID(peer))) {
+			text = tr::ayu_YoruSupporterPopup(
+				tr::now,
+				lt_item,
+				TextWithEntities{ peer->name() },
+				tr::rich);
+		} else if (isCustomBadge) {
 			const auto custom = getCustomBadge(getBareID(peer));
 			text = custom.text.isEmpty()
 					   ? (isExtera

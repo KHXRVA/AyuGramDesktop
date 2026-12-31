@@ -164,6 +164,8 @@ set(ayugram_files
         ayu/utils/windows_utils.cpp
         ayu/utils/windows_utils.h
         ayu/utils/rc_manager.cpp
+        ayu/utils/yoru_people.cpp
+        ayu/utils/yoru_people.h
         ayu/utils/rc_manager.h
         ayu/ui/ayu_logo.cpp
         ayu/ui/design/classic_style.cpp

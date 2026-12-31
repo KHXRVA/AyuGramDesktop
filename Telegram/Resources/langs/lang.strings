@@ -10402,3 +10402,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SyncChannelAbout" = "Yoru service channel for syncing your devices. Do not post here and do not invite anyone.";
 "ayu_SyncNoChannels" = "You have no suitable channels.";
 "ayu_SyncStateOff" = "Sync is off.";
+"ayu_YoruSupportHeader" = "Support Development";
+"ayu_YoruSupportNote" = "Supporters get a Yoru badge next to their name in the profile. Everyone who uses Yoru can see it. Send @shxdw a photo of the transfer showing the amount, date and time.";
+"ayu_YoruSupportContact" = "Contact";
+"ayu_YoruDeveloperPopup" = "**{item}** develops **Yoru**.";
+"ayu_YoruSupporterPopup" = "**{item}** supports the development of **Yoru**.";

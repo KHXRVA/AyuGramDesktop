@@ -19,6 +19,7 @@
 #include "lang/lang_instance.h"
 #include "ui/chat/chat_style_radius.h"
 #include "utils/rc_manager.h"
+#include "utils/yoru_people.h"
 
 #ifdef Q_OS_WIN
 #include "ayu/utils/windows_utils.h"
@@ -83,6 +84,7 @@ void init() {
 	initWorker();
 	initRCManager();
 	initTranslator();
+	YoruPeople::Start();
 	AyuPlugins::Start();
 	AyuSync::Start();
 }
