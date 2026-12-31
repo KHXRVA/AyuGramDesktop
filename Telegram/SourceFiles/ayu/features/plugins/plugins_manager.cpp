@@ -13,6 +13,7 @@
 #include "apiwrap.h"
 #include "ayu/features/plugins/plugin_convert.h"
 #include "ayu/features/plugins/plugin_host.h"
+#include "ayu/features/plugins/plugin_names.h"
 #include "ayu/features/plugins/plugin_runtime.h"
 #include "ayu/features/sync/sync_engine.h"
 #include "ayu/ui/boxes/plugin_info_box.h"
@@ -165,41 +166,9 @@ bool WriteObject(const QString &path, const QJsonObject &object) {
 		QCryptographicHash::Sha256).toHex());
 }
 
-[[nodiscard]] bool ClaimsYoru(const QString &author) {
-	static const auto similar = base::flat_map<QChar, QChar>{
-		{ QChar(0x0430), 'a' },
-		{ QChar(0x0435), 'e' },
-		{ QChar(0x043E), 'o' },
-		{ QChar(0x0440), 'p' },
-		{ QChar(0x0441), 'c' },
-		{ QChar(0x0443), 'y' },
-		{ QChar(0x0445), 'x' },
-		{ QChar(0x0455), 's' },
-		{ QChar(0x0456), 'i' },
-		{ QChar(0x0501), 'd' },
-		{ QChar(0x051D), 'w' },
-		{ QChar(0x04BB), 'h' },
-		{ QChar(0x0433), 'r' },
-	};
-	auto plain = QString();
-	const auto lower = author.normalized(
-		QString::NormalizationForm_KC).toLower();
-	for (const auto ch : lower) {
-		if (ch == '0') {
-			plain.append('o');
-		} else if (ch.isLetterOrNumber()) {
-			const auto i = similar.find(ch);
-			plain.append((i != end(similar)) ? i->second : ch);
-		}
-	}
-	return (plain == u"yoru"_q)
-		|| plain.contains(u"yorugram"_q)
-		|| plain.contains(u"yoruhelp"_q)
-		|| plain.contains(u"shxdw"_q);
-}
-
 [[nodiscard]] TrustInfo ComputeTrust(
 		const QString &hash,
+		const QString &name,
 		const QString &author) {
 	switch (YoruRemote::TrustOfPlugin(hash)) {
 	case YoruRemote::PluginTrust::Verified:
@@ -212,14 +181,20 @@ bool WriteObject(const QString &path, const QJsonObject &object) {
 	case YoruRemote::PluginTrust::Unknown:
 		break;
 	}
-	return { .trust = ClaimsYoru(author)
+	return { .trust = (ClaimsYoru(author) || ClaimsYoru(name))
 		? Trust::Impostor
 		: Trust::Unknown };
 }
 
-[[nodiscard]] bool IsBlocked(const QString &hash) {
-	return YoruRemote::TrustOfPlugin(hash)
-		== YoruRemote::PluginTrust::Blocked;
+[[nodiscard]] bool MayRun(const QString &hash, const Metadata &meta) {
+	const auto trust = ComputeTrust(hash, meta.name, meta.author).trust;
+	return (trust != Trust::Blocked)
+		&& (trust != Trust::Impostor || !YoruRemote::Known());
+}
+
+[[nodiscard]] bool MayInstall(const QString &hash, const Metadata &meta) {
+	const auto trust = ComputeTrust(hash, meta.name, meta.author).trust;
+	return (trust != Trust::Blocked) && (trust != Trust::Impostor);
 }
 
 [[nodiscard]] bool CrashedAfter(const QDateTime &moment) {
@@ -723,13 +698,13 @@ void Manager::acting(const QString &id) {
 void Manager::applyBlocks() {
 	auto changed = false;
 	for (const auto &[id, plugin] : _plugins) {
-		if (!plugin->enabled || !IsBlocked(plugin->hash)) {
+		if (!plugin->enabled || MayRun(plugin->hash, plugin->meta)) {
 			continue;
 		}
 		shutdown(*plugin);
 		plugin->enabled = false;
 		changed = true;
-		LOG(("Plugins: %1 is blocked by Yoru.").arg(id));
+		LOG(("Plugins: %1 is not allowed by Yoru.").arg(id));
 		ShowNoticeLater(tr::ayu_PluginsBlockedNotice(
 			tr::now,
 			lt_name,
@@ -1187,7 +1162,10 @@ Info Manager::infoFor(const Plugin &plugin) const {
 		.permissions = plugin.permissions,
 		.granted = granted,
 		.error = plugin.error,
-		.trust = ComputeTrust(plugin.hash, plugin.meta.author),
+		.trust = ComputeTrust(
+			plugin.hash,
+			plugin.meta.name,
+			plugin.meta.author),
 		.approved = (plugin.hash == plugin.approvedHash),
 		.enabled = plugin.enabled,
 		.running = plugin.loaded,
@@ -1295,7 +1273,7 @@ bool Manager::install(
 		const QByteArray &source,
 		const Verdict &verdict) {
 	if (source.size() > kMaxFileSize
-		|| IsBlocked(HashOf(source))
+		|| !MayInstall(HashOf(source), meta)
 		|| !QDir().mkpath(RootPath())) {
 		return false;
 	}
@@ -1365,7 +1343,7 @@ void Manager::setPluginEnabled(const QString &id, bool enabled) {
 	if (!plugin
 		|| (enabled
 			&& (plugin->hash != plugin->approvedHash
-				|| IsBlocked(plugin->hash)))) {
+				|| !MayRun(plugin->hash, plugin->meta)))) {
 		return;
 	}
 	plugin->enabled = enabled;
@@ -2236,8 +2214,11 @@ QStringList Log(const QString &id) {
 	return Global ? Global->log(id) : QStringList();
 }
 
-TrustInfo TrustFor(const QByteArray &source, const QString &author) {
-	return ComputeTrust(HashOf(source), author);
+TrustInfo TrustFor(
+		const QByteArray &source,
+		const QString &name,
+		const QString &author) {
+	return ComputeTrust(HashOf(source), name, author);
 }
 
 void Check(

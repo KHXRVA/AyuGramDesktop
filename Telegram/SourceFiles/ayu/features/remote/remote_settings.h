@@ -46,6 +46,7 @@ void Finish();
 void HideNews(const QString &key);
 [[nodiscard]] bool Disabled(const QString &feature);
 [[nodiscard]] QString DisabledText(const QString &feature);
+[[nodiscard]] bool Known();
 [[nodiscard]] PluginTrust TrustOfPlugin(const QString &hash);
 [[nodiscard]] QString BlockedPluginText(const QString &hash);
 [[nodiscard]] QString SupportLink(const QString &action);

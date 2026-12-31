@@ -123,6 +123,7 @@ void Accept();
 
 [[nodiscard]] TrustInfo TrustFor(
 	const QByteArray &source,
+	const QString &name,
 	const QString &author);
 void Check(
 	const QByteArray &source,

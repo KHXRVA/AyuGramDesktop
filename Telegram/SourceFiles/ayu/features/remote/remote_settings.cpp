@@ -128,6 +128,9 @@ public:
 	void hideNews(const QString &key);
 	[[nodiscard]] bool disabled(const QString &feature) const;
 	[[nodiscard]] QString disabledText(const QString &feature) const;
+	[[nodiscard]] bool known() const {
+		return _settings.has_value();
+	}
 	[[nodiscard]] PluginTrust trust(const QString &hash) const;
 	[[nodiscard]] QString blockedText(const QString &hash) const;
 	[[nodiscard]] QString support() const;
@@ -532,6 +535,10 @@ bool Disabled(const QString &feature) {
 
 QString DisabledText(const QString &feature) {
 	return Global ? Global->disabledText(feature) : QString();
+}
+
+bool Known() {
+	return Global && Global->known();
 }
 
 PluginTrust TrustOfPlugin(const QString &hash) {

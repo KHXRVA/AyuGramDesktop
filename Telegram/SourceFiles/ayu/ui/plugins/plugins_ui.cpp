@@ -560,7 +560,8 @@ void PluginBox(not_null<Ui::GenericBox*> box, const QString &id) {
 					+ info->meta.author) },
 			st::boxDividerLabel);
 		AddTrust(content, info->trust);
-		const auto blocked = (info->trust.trust == Trust::Blocked);
+		const auto blocked = (info->trust.trust == Trust::Blocked)
+			|| (info->trust.trust == Trust::Impostor);
 		if (!info->error.isEmpty() && !blocked) {
 			AddText(content, TextWithEntities{ ErrorText(info->error) });
 		}
@@ -569,7 +570,7 @@ void PluginBox(not_null<Ui::GenericBox*> box, const QString &id) {
 			tr::ayu_PluginsPluginEnabled(),
 			st::settingsButtonNoIcon));
 		toggle->toggleOn(rpl::single(info->enabled));
-		toggle->setToggleLocked(blocked);
+		toggle->setToggleLocked(blocked && !info->enabled);
 		toggle->toggledChanges() | rpl::on_next([=](bool enabled) {
 			if (enabled && !info->approved) {
 				const auto path = FilePath(id);
@@ -779,7 +780,8 @@ QString ErrorText(const QString &error) {
 }
 
 QString StatusText(const Info &info) {
-	return (info.trust.trust == Trust::Blocked)
+	return (info.trust.trust == Trust::Blocked
+		|| (info.trust.trust == Trust::Impostor && !info.enabled))
 		? tr::ayu_PluginsStatusBlocked(tr::now)
 		: !info.approved
 		? tr::ayu_PluginsStatusNew(tr::now)
@@ -983,7 +985,9 @@ void AddInstallContent(
 	const auto source = file.open(QIODevice::ReadOnly)
 		? file.readAll()
 		: QByteArray();
-	const auto trust = TrustFor(source, metadata.author);
+	const auto trust = TrustFor(source, metadata.name, metadata.author);
+	const auto refused = (trust.trust == Trust::Blocked)
+		|| (trust.trust == Trust::Impostor);
 	const auto close = [=] { box->closeBox(); };
 	const auto resize = [=] {
 		if (const auto width = box->width()) {
@@ -1028,8 +1032,7 @@ void AddInstallContent(
 			}
 			box->closeBox();
 		};
-		const auto impostor = (trust.trust == Trust::Impostor);
-		const auto danger = impostor || (verdict->verdict == u"danger"_q);
+		const auto danger = (verdict->verdict == u"danger"_q);
 		SetWideButton(
 			box,
 			danger
@@ -1043,9 +1046,7 @@ void AddInstallContent(
 					return;
 				}
 				Show(Ui::MakeConfirmBox({
-					.text = (impostor
-						? tr::ayu_PluginsImpostorSure
-						: tr::ayu_PluginsDangerSure)(tr::now),
+					.text = tr::ayu_PluginsDangerSure(tr::now),
 					.confirmed = crl::guard(box, [=](Fn<void()> close) {
 						close();
 						install();
@@ -1060,7 +1061,7 @@ void AddInstallContent(
 		SetWideButton(box, tr::lng_cancel(), close);
 		Check(source, show);
 	});
-	if (trust.trust == Trust::Blocked) {
+	if (refused) {
 		AddTrust(content, trust);
 		resize();
 		SetWideButton(box, tr::lng_close(), close);

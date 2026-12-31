@@ -275,6 +275,8 @@ set(ayugram_files
         ayu/features/plugins/plugin_convert.h
         ayu/features/plugins/plugin_host.cpp
         ayu/features/plugins/plugin_host.h
+        ayu/features/plugins/plugin_names.cpp
+        ayu/features/plugins/plugin_names.h
         ayu/features/plugins/plugin_runtime.cpp
         ayu/features/plugins/plugin_runtime.h
         ayu/features/plugins/plugins_manager.cpp

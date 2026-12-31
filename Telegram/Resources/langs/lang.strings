@@ -10348,11 +10348,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_PluginsTrustVerified" = "Verified by Yoru";
 "ayu_PluginsTrustUnknown" = "Not verified by Yoru";
 "ayu_PluginsTrustUnknownAbout" = "the author name comes from the plugin itself";
-"ayu_PluginsTrustImpostor" = "The author is not confirmed";
-"ayu_PluginsTrustImpostorAbout" = "the plugin calls itself the work of Yoru, but Yoru has not approved this file";
+"ayu_PluginsTrustImpostor" = "Passes itself off as Yoru";
+"ayu_PluginsTrustImpostorAbout" = "only plugins approved by Yoru may use this name, and this file is not approved";
 "ayu_PluginsTrustBlocked" = "Blocked by Yoru";
 "ayu_PluginsBlockedNotice" = "{name} was blocked by Yoru and turned off.";
-"ayu_PluginsImpostorSure" = "The plugin calls itself the work of Yoru, but Yoru has not approved this file. Install it anyway?";
 "ayu_PluginsStatusNew" = "Needs a check";
 "ayu_PluginsErrorClient" = "Yoru crashed while this plugin was active, so the plugin was turned off.";
 "ayu_PluginsErrorHang" = "The plugin stopped responding and was turned off.";
