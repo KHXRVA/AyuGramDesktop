@@ -326,6 +326,7 @@ public:
 	[[nodiscard]] const QString &appIcon() const { return _appIcon.current(); }
 	[[nodiscard]] bool simpleQuotesAndReplies() const { return _simpleQuotesAndReplies.current(); }
 	[[nodiscard]] bool hideFastShare() const { return _hideFastShare.current(); }
+	[[nodiscard]] bool fullFilenames() const { return _fullFilenames.current(); }
 	[[nodiscard]] bool replaceBottomInfoWithIcons() const { return _replaceBottomInfoWithIcons.current(); }
 	[[nodiscard]] const QString &deletedMark() const { return _deletedMark.current(); }
 	[[nodiscard]] const QString &editedMark() const { return _editedMark.current(); }
@@ -514,6 +515,7 @@ public:
 	void setAppIcon(const QString &val);
 	void setSimpleQuotesAndReplies(bool val);
 	void setHideFastShare(bool val);
+	void setFullFilenames(bool val);
 	void setReplaceBottomInfoWithIcons(bool val);
 	void setDeletedMark(const QString &val);
 	void setEditedMark(const QString &val);
@@ -634,6 +636,7 @@ public:
 	[[nodiscard]] rpl::producer<bool> simpleQuotesAndRepliesChanges() const { return _simpleQuotesAndReplies.changes(); }
 	[[nodiscard]] rpl::producer<bool> hideFastShareValue() const { return _hideFastShare.value(); }
 	[[nodiscard]] rpl::producer<bool> hideFastShareChanges() const { return _hideFastShare.changes(); }
+	[[nodiscard]] rpl::producer<bool> fullFilenamesChanges() const { return _fullFilenames.changes(); }
 	[[nodiscard]] rpl::producer<bool> replaceBottomInfoWithIconsValue() const { return _replaceBottomInfoWithIcons.value(); }
 	[[nodiscard]] rpl::producer<bool> replaceBottomInfoWithIconsChanges() const { return _replaceBottomInfoWithIcons.changes(); }
 	[[nodiscard]] rpl::producer<QString> deletedMarkValue() const { return _deletedMark.value(); }
@@ -792,6 +795,7 @@ private:
 	rpl::variable<QString> _appIcon;
 	rpl::variable<bool> _simpleQuotesAndReplies = false;
 	rpl::variable<bool> _hideFastShare = false;
+	rpl::variable<bool> _fullFilenames = false;
 	rpl::variable<bool> _replaceBottomInfoWithIcons = true;
 	rpl::variable<QString> _deletedMark = QString::fromUtf8("🧹");
 	rpl::variable<QString> _editedMark;

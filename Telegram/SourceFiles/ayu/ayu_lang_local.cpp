@@ -83,6 +83,7 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_SettingsCustomAppNamePlaceholder", "Yoru" },
 	{ "ayu_SettingsRoundVideoSize", "Размер видеосообщений" },
 	{ "ayu_SettingsRoundVideoSizeHint", "Масштаб кружочков в чате." },
+	{ "ayu_FullFilenames", "Полные названия файлов" },
 	{ "ayu_SettingsStickerSize", "Размер стикеров" },
 	{ "ayu_SettingsStickerSizeHint", "Масштаб стикеров в чате." },
 	{ "ayu_SettingsVoiceQuality", "Качество голосовых" },

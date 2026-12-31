@@ -23,6 +23,10 @@ namespace Ui::Text {
 class String;
 } // namespace Ui::Text
 
+namespace style {
+struct HistoryFileLayout;
+} // namespace style
+
 namespace HistoryView {
 
 using TtlPaintCallback = Fn<void(QPainter&, QRect, QColor)>;
@@ -140,6 +144,9 @@ private:
 	void refreshCaption(bool last);
 	void createComponents();
 	void fillNamedFromData(not_null<HistoryDocumentNamed*> named);
+	[[nodiscard]] int filenameExtraHeight(
+		int width,
+		const style::HistoryFileLayout &st) const;
 
 	[[nodiscard]] Ui::BubbleRounding thumbRounding(
 		LayoutMode mode,
@@ -207,6 +214,7 @@ private:
 	mutable float64 _voiceHoverProgress = -1;
 
 	bool _hideCornerDownload = false;
+	bool _fullFilename = false;
 	bool _transcribedRound = false;
 
 };

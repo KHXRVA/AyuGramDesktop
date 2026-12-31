@@ -301,6 +301,12 @@ void BuildMarks(
 		.setter = &AyuSettings::setHideFastShare,
 	});
 	ayu.addSettingToggle({
+		.id = u"ayu/fullFilenames"_q,
+		.title = tr::ayu_FullFilenames(),
+		.getter = &AyuSettings::fullFilenames,
+		.setter = &AyuSettings::setFullFilenames,
+	});
+	ayu.addSettingToggle({
 		.id = u"ayu/simpleQuotesAndReplies"_q,
 		.altIds = { u"ayu/disableColorfulReplies"_q, u"ayu/replyElements"_q },
 		.title = tr::ayu_SimpleQuotesAndReplies(),

@@ -10227,6 +10227,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SettingsCustomAppNamePlaceholder" = "Yoru";
 "ayu_SettingsRoundVideoSize" = "Video message size";
 "ayu_SettingsRoundVideoSizeHint" = "Scale of round video messages in chat.";
+"ayu_FullFilenames" = "Full file names";
 "ayu_SettingsStickerSize" = "Sticker size";
 "ayu_SettingsStickerSizeHint" = "Scale of stickers in chat.";
 "ayu_SettingsVoiceQuality" = "Voice message quality";

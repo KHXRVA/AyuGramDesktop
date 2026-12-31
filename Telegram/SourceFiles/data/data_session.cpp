@@ -455,6 +455,22 @@ Session::Session(not_null<Main::Session*> session)
 		}
 	}, _lifetime);
 
+	AyuSettings::getInstance().fullFilenamesChanges(
+	) | rpl::on_next([=] {
+		auto refresh = base::flat_set<not_null<const HistoryItem*>>();
+		for (const auto &[item, views] : _views) {
+			const auto media = item->media();
+			if (!media || !media->document()) {
+				continue;
+			}
+			const auto group = groups().find(item);
+			refresh.emplace(group ? group->items.front().get() : item.get());
+		}
+		for (const auto &item : refresh) {
+			requestItemViewRefresh(item);
+		}
+	}, _lifetime);
+
 	_reactions->myTagRenamed(
 	) | rpl::on_next([=](const ReactionId &id) {
 		const auto i = _viewsByTag.find(id);

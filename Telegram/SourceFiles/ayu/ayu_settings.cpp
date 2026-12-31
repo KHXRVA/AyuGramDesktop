@@ -764,6 +764,12 @@ void AyuSettings::setSimpleQuotesAndReplies(bool val) {
 	save();
 }
 
+void AyuSettings::setFullFilenames(bool val) {
+	if (_fullFilenames.current() == val) return;
+	_fullFilenames = val;
+	save();
+}
+
 void AyuSettings::setHideFastShare(bool val) {
 	if (_hideFastShare.current() == val) return;
 	_hideFastShare = val;
@@ -1461,6 +1467,7 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"appIcon", s._appIcon.current()},
 		{"simpleQuotesAndReplies", s._simpleQuotesAndReplies.current()},
 		{"hideFastShare", s._hideFastShare.current()},
+		{"fullFilenames", s._fullFilenames.current()},
 		{"replaceBottomInfoWithIcons", s._replaceBottomInfoWithIcons.current()},
 		{"deletedMark", s._deletedMark.current()},
 		{"editedMark", s._editedMark.current()},
@@ -1607,6 +1614,7 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	}
 	s._simpleQuotesAndReplies = j.value("simpleQuotesAndReplies", defaults._simpleQuotesAndReplies.current());
 	s._hideFastShare = j.value("hideFastShare", defaults._hideFastShare.current());
+	s._fullFilenames = j.value("fullFilenames", defaults._fullFilenames.current());
 	s._replaceBottomInfoWithIcons = j.value("replaceBottomInfoWithIcons", defaults._replaceBottomInfoWithIcons.current());
 	s._deletedMark = j.value("deletedMark", defaults._deletedMark.current());
 	s._editedMark = j.value("editedMark", defaults._editedMark.current());

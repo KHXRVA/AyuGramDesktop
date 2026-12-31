@@ -485,7 +485,8 @@ Document::Document(
 	not_null<HistoryItem*> realParent,
 	not_null<DocumentData*> document)
 : File(parent, realParent)
-, _data(document) {
+, _data(document)
+, _fullFilename(AyuSettings::getInstance().fullFilenames()) {
 	const auto isRound = _data->isVideoMessage();
 	if (isRound) {
 		const auto &entry = _data->session().api().transcribes().entry(
@@ -578,6 +579,25 @@ void Document::fillNamedFromData(not_null<HistoryDocumentNamed*> named) {
 	named->name.setText(
 		st::semiboldTextStyle,
 		CleanTagSymbols(Ui::Text::FormatSongNameFor(_data).string()));
+}
+
+int Document::filenameExtraHeight(
+		int width,
+		const style::HistoryFileLayout &st) const {
+	const auto named = _fullFilename
+		? Get<HistoryDocumentNamed>()
+		: nullptr;
+	const auto available = width
+		- st.padding.left()
+		- st.thumbSize
+		- st.thumbSkip
+		- st.padding.right();
+	if (!named || available <= 0 || named->name.maxWidth() <= available) {
+		return 0;
+	}
+	return std::max(
+		named->name.countHeight(available) - st::semiboldFont->height,
+		0);
 }
 
 QSize Document::countOptimalSize() {
@@ -730,6 +750,7 @@ QSize Document::countOptimalSize() {
 	if (!isBubbleTop()) {
 		minHeight -= st::msgFileTopMinus;
 	}
+	minHeight += filenameExtraHeight(maxWidth, st);
 
 	if (hasTranscribe) {
 		auto captionw = maxWidth
@@ -755,6 +776,9 @@ QSize Document::countCurrentSize(int newWidth) {
 		if (hostedInstantView) {
 			result.setWidth(std::max(newWidth, result.width()));
 		}
+		result.setHeight(result.height()
+			+ filenameExtraHeight(result.width(), st)
+			- filenameExtraHeight(maxWidth(), st));
 		if (isBubbleBottom()) {
 			const auto thumbedWidth = thumbedLinkMaxWidth();
 			const auto statusWidth = thumbedWidth
@@ -790,6 +814,7 @@ QSize Document::countCurrentSize(int newWidth) {
 	if (!isBubbleTop()) {
 		newHeight -= st::msgFileTopMinus;
 	}
+	newHeight += filenameExtraHeight(newWidth, st);
 	auto captionw = newWidth - st::msgPadding.left() - st::msgPadding.right();
 	if (hasTranscribe) {
 		newHeight += voice->transcribeText.countHeight(captionw);
@@ -853,9 +878,10 @@ void Document::draw(
 	const auto nameleft = st.padding.left() + st.thumbSize + st.thumbSkip;
 	const auto nametop = st.nameTop - topMinus;
 	const auto nameright = st.padding.right();
-	const auto statustop = st.statusTop - topMinus;
-	const auto linktop = st.linkTop - topMinus;
-	const auto bottom = st.padding.top() + st.thumbSize + st.padding.bottom() - topMinus;
+	const auto nameextra = filenameExtraHeight(width, st);
+	const auto statustop = st.statusTop - topMinus + nameextra;
+	const auto linktop = st.linkTop - topMinus + nameextra;
+	const auto bottom = st.padding.top() + st.thumbSize + st.padding.bottom() - topMinus + nameextra;
 	const auto rthumb = style::rtlrect(st.padding.left(), st.padding.top() - topMinus, st.thumbSize, st.thumbSize, width);
 	const auto innerSize = st::msgFileLayout.thumbSize;
 	const auto inner = QRect(rthumb.x() + (rthumb.width() - innerSize) / 2, rthumb.y() + (rthumb.height() - innerSize) / 2, innerSize, innerSize);
@@ -1179,10 +1205,11 @@ void Document::draw(
 			.position = QPoint(nameleft, nametop),
 			.outerWidth = width,
 			.availableWidth = namewidth,
-			.elisionLines = 1,
-			.elisionMiddle = true,
+			.elisionLines = nameextra ? 0 : 1,
+			.elisionMiddle = !nameextra,
 		});
-		_tooltipFilename.setElided(namewidth < named->name.maxWidth());
+		_tooltipFilename.setElided(
+			!nameextra && (namewidth < named->name.maxWidth()));
 	}
 
 	auto statusText = voiceStatusOverride.isEmpty() ? _statusText : voiceStatusOverride;
@@ -1458,13 +1485,14 @@ TextState Document::textState(
 	const auto nametop = st.nameTop - topMinus;
 	const auto nameright = st.padding.right();
 	auto namewidth = width - nameleft - nameright;
-	const auto linktop = st.linkTop - topMinus;
-	auto bottom = st.padding.top() + st.thumbSize + st.padding.bottom() - topMinus;
+	const auto nameextra = filenameExtraHeight(width, st);
+	const auto linktop = st.linkTop - topMinus + nameextra;
+	auto bottom = st.padding.top() + st.thumbSize + st.padding.bottom() - topMinus + nameextra;
 	const auto rthumb = style::rtlrect(st.padding.left(), st.padding.top() - topMinus, st.thumbSize, st.thumbSize, width);
 	const auto innerSize = st::msgFileLayout.thumbSize;
 	const auto inner = QRect(rthumb.x() + (rthumb.width() - innerSize) / 2, rthumb.y() + (rthumb.height() - innerSize) / 2, innerSize, innerSize);
 
-	const auto filenameMoused = QRect(nameleft, nametop, namewidth, st::semiboldFont->height).contains(point);
+	const auto filenameMoused = QRect(nameleft, nametop, namewidth, st::semiboldFont->height + nameextra).contains(point);
 	_tooltipFilename.setMoused(filenameMoused);
 	if (const auto thumbed = Get<HistoryDocumentThumbed>()) {
 		if ((_data->loading() || _data->uploading()) && rthumb.contains(point)) {
@@ -2100,6 +2128,7 @@ QSize Document::sizeForGroupingOptimal(int maxWidth, bool last) const {
 	const auto thumbed = Get<HistoryDocumentThumbed>();
 	const auto &st = (thumbed ? st::msgFileThumbLayoutGrouped : st::msgFileLayoutGrouped);
 	auto height = st.padding.top() + st.thumbSize + st.padding.bottom();
+	height += filenameExtraHeight(maxWidth, st);
 	if (const auto captioned = Get<HistoryDocumentCaptioned>()) {
 		auto captionw = maxWidth
 			- st::msgPadding.left()
@@ -2113,6 +2142,7 @@ QSize Document::sizeForGrouping(int width) const {
 	const auto thumbed = Get<HistoryDocumentThumbed>();
 	const auto &st = (thumbed ? st::msgFileThumbLayoutGrouped : st::msgFileLayoutGrouped);
 	auto height = st.padding.top() + st.thumbSize + st.padding.bottom();
+	height += filenameExtraHeight(width, st);
 	if (const auto captioned = Get<HistoryDocumentCaptioned>()) {
 		auto captionw = width
 			- st::msgPadding.left()
