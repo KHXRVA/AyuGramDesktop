@@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QWindow>
 
 // AyuGram includes
+#include "ayu/features/remote/remote_settings.h"
 #include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ayu_settings.h"
 #include "boxes/peers/edit_participants_box.h"
@@ -90,6 +91,11 @@ namespace HistoryView {
 namespace {
 
 constexpr auto kEmojiInteractionSeenDuration = 3 * crl::time(1000);
+
+[[nodiscard]] bool ShotAllowed(const AyuSettings &settings) {
+	return settings.showMessageShot()
+		&& !YoruRemote::Disabled(u"shots"_q);
+}
 
 [[nodiscard]] inline bool HasGroupCallMenu(not_null<PeerData*> peer) {
 	return !peer->isUser()
@@ -1476,7 +1482,7 @@ void TopBarWidget::updateControlsVisibility() {
 	const auto visible = showSelectedState() || _selectedShown.animating();
 	_clear->setVisible(visible);
 	_delete->setVisible(_canDelete && visible);
-	_messageShot->setVisible(settings.showMessageShot() && visible);
+	_messageShot->setVisible(ShotAllowed(settings) && visible);
 	_forward->setVisible(_canForward && visible);
 	_sendNow->setVisible(_canSendNow && visible);
 
@@ -1672,7 +1678,7 @@ bool TopBarWidget::showSelectedState() const {
 	const auto &settings = AyuSettings::getInstance();
 
 	return (_selectedCount > 0)
-		&& (_canDelete || _canForward || _canSendNow || settings.showMessageShot());
+		&& (_canDelete || _canForward || _canSendNow || ShotAllowed(settings));
 }
 
 void TopBarWidget::showSelected(SelectedState state) {
@@ -1681,7 +1687,7 @@ void TopBarWidget::showSelected(SelectedState state) {
 	auto canDelete = (state.count > 0 && state.count == state.canDeleteCount);
 	auto canForward = (state.count > 0 && state.count == state.canForwardCount);
 	auto canSendNow = (state.count > 0 && state.count == state.canSendNowCount);
-	auto count = (!canDelete && !canForward && !canSendNow && !settings.showMessageShot()) ? 0 : state.count;
+	auto count = (!canDelete && !canForward && !canSendNow && !ShotAllowed(settings)) ? 0 : state.count;
 	if (_selectedCount == count
 		&& _canDelete == canDelete
 		&& _canForward == canForward

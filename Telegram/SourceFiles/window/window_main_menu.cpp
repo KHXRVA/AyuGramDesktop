@@ -436,12 +436,7 @@ MainMenu::MainMenu(
 	});
 	{
 		const auto user = controller->session().user();
-		const auto isCustomBadge = isCustomBadgePeer(getBareID(user));
-		const auto isExtera = isExteraPeer(getBareID(user));
-		const auto isSupporter = isSupporterPeer(getBareID(user));
-		if (isExtera || isSupporter || isCustomBadge) {
-			_exteraBadge->setPremiumClickCallback(badgeClickHandler(user));
-		}
+		_exteraBadge->setPremiumClickCallback(badgeClickHandler(user));
 	}
 
 	_controller->session().downloaderTaskFinished(

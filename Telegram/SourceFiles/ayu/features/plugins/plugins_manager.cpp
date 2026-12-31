@@ -6,6 +6,7 @@
 // Copyright @Radolyn, 2026
 #include "ayu/features/plugins/plugins_manager.h"
 
+#include "ayu/features/remote/remote_settings.h"
 #include "api/api_common.h"
 #include "api/api_editing.h"
 #include "api/api_sending.h"
@@ -241,6 +242,7 @@ public:
 	void finish();
 
 	void setEnabled(bool enabled);
+	void setPaused(bool paused);
 	[[nodiscard]] bool enabled() const {
 		return _enabled;
 	}
@@ -391,6 +393,7 @@ private:
 	int _failedStarts = 0;
 	bool _starting = false;
 	bool _enabled = false;
+	bool _paused = false;
 	bool _accepted = false;
 	bool _started = false;
 	bool _finished = false;
@@ -432,7 +435,8 @@ void Manager::start() {
 	}) | rpl::on_next([=] {
 		subscribeToAccounts();
 		if (!std::exchange(_started, true)) {
-			if (_enabled) {
+			_paused = YoruRemote::Disabled(u"plugins"_q);
+			if (_enabled && !_paused) {
 				startAll();
 			}
 		} else {
@@ -443,6 +447,10 @@ void Manager::start() {
 				});
 			}
 		}
+	}, _lifetime);
+
+	YoruRemote::Changes() | rpl::on_next([=] {
+		setPaused(YoruRemote::Disabled(u"plugins"_q));
 	}, _lifetime);
 
 	Core::App().domain().accountsChanges(
@@ -597,7 +605,7 @@ void Manager::checkCrash() {
 }
 
 void Manager::writeMarker() {
-	if (_finished || !_enabled) {
+	if (_finished || !_enabled || _paused) {
 		return;
 	}
 	WriteObject(MarkerFile(), {
@@ -622,7 +630,7 @@ void Manager::setEnabled(bool enabled) {
 	}
 	_enabled = enabled;
 	if (enabled) {
-		if (_started) {
+		if (_started && !_paused) {
 			startAll();
 		}
 	} else {
@@ -630,6 +638,22 @@ void Manager::setEnabled(bool enabled) {
 		QFile::remove(MarkerFile());
 	}
 	saveState();
+	_changes.fire({});
+}
+
+void Manager::setPaused(bool paused) {
+	if (!_started || _paused == paused) {
+		return;
+	}
+	_paused = paused;
+	if (_enabled) {
+		if (paused) {
+			stopAll();
+			QFile::remove(MarkerFile());
+		} else {
+			startAll();
+		}
+	}
 	_changes.fire({});
 }
 
@@ -1228,6 +1252,7 @@ void Manager::setPluginEnabled(const QString &id, bool enabled) {
 		plugin->crashed = 0;
 		_recent = id;
 		if (_enabled
+			&& !_paused
 			&& plugin->group.isEmpty()
 			&& RuntimeReady()
 			&& UpdateSdk()) {

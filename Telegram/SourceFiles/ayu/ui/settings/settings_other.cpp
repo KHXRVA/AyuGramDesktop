@@ -8,6 +8,8 @@
 
 #include "lang_auto.h"
 #include "ayu/ayu_settings.h"
+#include "ayu/features/remote/remote_settings.h"
+#include "core/click_handler_types.h"
 #include "ayu/ui/boxes/donate_qr_box.h"
 #include "ayu/ui/settings/ayu_builder.h"
 #include "ayu/ui/settings/settings_ayu_utils.h"
@@ -145,19 +147,37 @@ void BuildDonations(SectionBuilder &builder) {
 			AddCryptoDonate("Tron", QString("TAMaimjaJ2zCqCwhcCjxF6vqQ71PrTjduu"), container);
 			AddCryptoDonate("Bitcoin", QString("1G7tk7sLLJGhbPt1LMVWduNKLieERKvJEZ"), container);
 			AddCryptoDonate("Litecoin", QString("LXHGtgx7NuVHmdGYcPuueFg3J7aPQTr2k5"), container);
+			const auto controller = wctx.controller;
+			const auto badge = YoruRemote::SupportLink(u"badge"_q);
+			const auto ask = YoruRemote::SupportLink(u"ask"_q);
+			const auto open = [=](const QString &link) {
+				UrlClickHandler::Open(
+					link,
+					QVariant::fromValue(ClickHandlerContext{
+						.sessionWindow = base::make_weak(controller),
+					}));
+			};
+			if (!badge.isEmpty()) {
+				AddButtonWithIcon(
+					container,
+					tr::ayu_YoruGetBadge(),
+					st::settingsButton,
+					{ &st::menuIconPremium }
+				)->setClickedCallback([=] { open(badge); });
+			}
 			AddButtonWithLabel(
 				container,
 				tr::ayu_YoruSupportContact(),
-				rpl::single(u"@shxdw"_q),
+				rpl::single(ask.isEmpty() ? u"@shxdw"_q : QString()),
 				st::settingsButton,
 				{ &st::menuIconChatBubble }
-			)->setClickedCallback([controller = wctx.controller] {
-				controller->showPeerByLink(Window::PeerByLinkInfo{
-					.usernameOrId = u"shxdw"_q,
-				});
+			)->setClickedCallback([=] {
+				open(ask.isEmpty() ? u"https://t.me/shxdw"_q : ask);
 			});
 			AddSkip(container);
-			AddDividerText(container, tr::ayu_YoruSupportNote());
+			AddDividerText(container, badge.isEmpty()
+				? tr::ayu_YoruSupportNote()
+				: tr::ayu_YoruSupportBotNote());
 		}, [&](const SearchContext &sctx) {
 			sctx.entries->push_back({
 				.id = u"ayu/donate"_q,

@@ -8,6 +8,7 @@
 
 #include "lang_auto.h"
 #include "ayu/features/sync/sync_engine.h"
+#include "ayu/features/remote/remote_settings.h"
 #include "ayu/ui/settings/settings_main.h"
 #include "base/unixtime.h"
 #include "boxes/abstract_box.h"
@@ -70,7 +71,9 @@ void Show(object_ptr<Ui::BoxContent> box) {
 }
 
 [[nodiscard]] QString StatusText(const AyuSync::Status &status) {
-	if (!status.enabled) {
+	if (status.paused) {
+		return YoruRemote::DisabledText(u"sync"_q);
+	} else if (!status.enabled) {
 		return tr::ayu_SyncStateOff(tr::now);
 	} else if (status.problem == AyuSync::Problem::Channel) {
 		return tr::ayu_SyncStateChannel(tr::now);
@@ -295,6 +298,10 @@ void FillConnected(
 		tr::ayu_SyncEnabled(),
 		st::settingsButtonNoIcon));
 	enabled->toggleOn(rpl::single(status.enabled));
+	if (status.paused) {
+		enabled->setAttribute(Qt::WA_TransparentForMouseEvents);
+		enabled->setColorOverride(st::windowSubTextFg->c);
+	}
 	enabled->toggledChanges() | rpl::on_next([=](bool value) {
 		crl::on_main(container, [=] {
 			if (const auto strong = weak.get()) {
@@ -425,7 +432,7 @@ void BuildSync(SectionBuilder &builder) {
 		if (!engine) {
 			return { .widget = std::move(result) };
 		}
-		using Shape = std::tuple<bool, bool, QStringList>;
+		using Shape = std::tuple<bool, bool, bool, QStringList>;
 		const auto shape = raw->lifetime().make_state<
 			std::optional<Shape>>();
 		const auto weak = base::make_weak(engine);
@@ -439,7 +446,11 @@ void BuildSync(SectionBuilder &builder) {
 			for (const auto &[dev, device] : status.devices) {
 				devices.push_back(dev);
 			}
-			const auto now = Shape(status.connected, status.enabled, devices);
+			const auto now = Shape(
+				status.connected,
+				status.enabled,
+				status.paused,
+				devices);
 			if (*shape == now) {
 				return;
 			}

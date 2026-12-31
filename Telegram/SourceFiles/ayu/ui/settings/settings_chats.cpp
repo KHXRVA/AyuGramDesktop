@@ -8,6 +8,7 @@
 
 #include "lang_auto.h"
 #include "ayu/ayu_settings.h"
+#include "ayu/features/remote/remote_settings.h"
 #include "ayu/ui/boxes/edit_mark_box.h"
 #include "ayu/ui/boxes/pinned_reactions_box.h"
 #include "ayu/ui/components/message_preview.h"
@@ -215,7 +216,10 @@ void BuildGroupsAndChannels(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 	});
 
 	builder.addSkip();
-	builder.addDividerText(tr::ayu_SettingsShowMessageShotDescription());
+	const auto shots = YoruRemote::DisabledText(u"shots"_q);
+	builder.addDividerText(shots.isEmpty()
+		? tr::ayu_SettingsShowMessageShotDescription()
+		: rpl::single(shots));
 	builder.addSkip();
 }
 

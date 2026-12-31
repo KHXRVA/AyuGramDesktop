@@ -13,7 +13,7 @@
 #include "lang_auto.h"
 #include "api/api_common.h"
 #include "ayu/features/sync/sync_engine.h"
-#include "ayu/utils/yoru_people.h"
+#include "ayu/features/remote/remote_settings.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_state.h"
 #include "ayu/ayu_worker.h"
@@ -181,12 +181,12 @@ ID getBareID(not_null<PeerData*> peer) {
 }
 
 bool isExteraPeer(ID peerId) {
-	return YoruPeople::IsDeveloper(peerId) || RCManager::getInstance().developers().contains(peerId) || RCManager::getInstance().channels().
+	return RCManager::getInstance().developers().contains(peerId) || RCManager::getInstance().channels().
 		contains(peerId);
 }
 
 bool isSupporterPeer(ID peerId) {
-	return YoruPeople::IsSupporter(peerId) || RCManager::getInstance().supporters().contains(peerId) || RCManager::getInstance().supporterChannels().
+	return RCManager::getInstance().supporters().contains(peerId) || RCManager::getInstance().supporterChannels().
 		contains(peerId);
 }
 
@@ -204,7 +204,13 @@ CustomBadge getCustomBadge(ID peerId) {
 
 [[nodiscard]] Info::Profile::Badge::Content ComputeExteraBadgeContent(
 		not_null<PeerData*> peer) {
-	if (isCustomBadgePeer(getBareID(peer))) {
+	if (const auto badge = YoruRemote::FindBadge(peer)) {
+		return Info::Profile::Badge::Content{
+			.badge = Info::Profile::BadgeType::ExteraSupporter,
+			.yoruIcon = badge->profile,
+			.yoruColor = badge->color.rgb(),
+		};
+	} else if (isCustomBadgePeer(getBareID(peer))) {
 		return Info::Profile::Badge::Content{
 			.badge = Info::Profile::BadgeType::ExteraCustom,
 			.emojiStatusId = getCustomBadge(getBareID(peer)).emojiStatusId,
@@ -222,7 +228,11 @@ CustomBadge getCustomBadge(ID peerId) {
 }
 
 rpl::producer<Info::Profile::Badge::Content> ExteraBadgeTypeFromPeer(not_null<PeerData*> peer) {
-	return rpl::single(ComputeExteraBadgeContent(peer));
+	return rpl::single(rpl::empty) | rpl::then(
+		YoruRemote::Changes()
+	) | rpl::map([=] {
+		return ComputeExteraBadgeContent(peer);
+	});
 }
 
 Fn<void()> badgeClickHandler(not_null<PeerData*> peer) {
@@ -234,19 +244,8 @@ Fn<void()> badgeClickHandler(not_null<PeerData*> peer) {
 		const auto isSupporter = isSupporterPeer(getBareID(peer));
 
 		TextWithEntities text;
-		if (peer->isUser() && YoruPeople::IsDeveloper(getBareID(peer))) {
-			text = tr::ayu_YoruDeveloperPopup(
-				tr::now,
-				lt_item,
-				TextWithEntities{ peer->name() },
-				tr::rich);
-		} else if (peer->isUser()
-			&& YoruPeople::IsSupporter(getBareID(peer))) {
-			text = tr::ayu_YoruSupporterPopup(
-				tr::now,
-				lt_item,
-				TextWithEntities{ peer->name() },
-				tr::rich);
+		if (const auto yoru = YoruRemote::FindBadge(peer)) {
+			text = YoruRemote::BadgeText(*yoru, peer->name());
 		} else if (isCustomBadge) {
 			const auto custom = getCustomBadge(getBareID(peer));
 			text = custom.text.isEmpty()

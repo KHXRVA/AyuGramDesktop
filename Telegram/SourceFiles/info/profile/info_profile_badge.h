@@ -54,6 +54,8 @@ public:
 	struct Content {
 		BadgeType badge = BadgeType::None;
 		EmojiStatusId emojiStatusId;
+		const style::icon *yoruIcon = nullptr;
+		QRgb yoruColor = 0;
 
 		friend inline bool operator==(Content, Content) = default;
 	};

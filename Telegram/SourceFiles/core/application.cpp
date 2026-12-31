@@ -9,7 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ayu/features/plugins/plugins_manager.h"
 #include "ayu/features/sync/sync_engine.h"
-#include "ayu/utils/yoru_people.h"
+#include "ayu/features/remote/remote_settings.h"
 #include "ayu/ayu_build.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ui/design/classic_style.h"
@@ -283,9 +283,9 @@ void Application::closeAdditionalWindows() {
 }
 
 Application::~Application() {
-	YoruPeople::Finish();
 	AyuPlugins::Finish();
 	AyuSync::Finish();
+	YoruRemote::Finish();
 	if (_savedWindows) {
 		_savedWindows->writeNow();
 	}

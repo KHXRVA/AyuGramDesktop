@@ -9,6 +9,7 @@
 #include "lang_auto.h"
 #include "ayu/features/plugins/plugin_runtime.h"
 #include "ayu/features/plugins/plugins_manager.h"
+#include "ayu/features/remote/remote_settings.h"
 #include "ayu/ui/plugins/plugins_ui.h"
 #include "ayu/ui/settings/settings_main.h"
 #include "core/file_utilities.h"
@@ -87,6 +88,14 @@ void BuildPlugins(SectionBuilder &builder) {
 		AyuPlugins::Changes() | rpl::on_next([=] {
 			toggles->fire(AyuPlugins::Enabled());
 		}, enabled->lifetime());
+	}
+	const auto paused = YoruRemote::DisabledText(u"plugins"_q);
+	if (!paused.isEmpty()) {
+		if (enabled) {
+			enabled->setAttribute(Qt::WA_TransparentForMouseEvents);
+			enabled->setColorOverride(st::windowSubTextFg->c);
+		}
+		builder.addDividerText(rpl::single(paused));
 	}
 	builder.addButton({
 		.id = u"ayu/pluginsInstall"_q,

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/dialogs_top_bar_suggestion.h"
 
+#include "ayu/features/remote/remote_settings.h"
 #include "api/api_authorizations.h"
 #include "apiwrap.h"
 #include "base/call_delayed.h"
@@ -251,7 +252,8 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
 			session->promoSuggestions().value(),
 			session->api().authorizations().unreviewedChanges(),
 			Data::AmPremiumValue(session) | rpl::skip(1) | rpl::to_empty,
-			session->giftAuctions().hasActiveChanges() | rpl::to_empty
+			session->giftAuctions().hasActiveChanges() | rpl::to_empty,
+			YoruRemote::Changes()
 		) | rpl::on_next([=] {
 			processCurrentSuggestion(processCurrentSuggestion);
 		}, lifetime);

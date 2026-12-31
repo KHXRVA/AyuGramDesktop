@@ -6,6 +6,7 @@
 // Copyright @Radolyn, 2026
 #include "ayu/features/sync/sync_engine.h"
 
+#include "ayu/features/remote/remote_settings.h"
 #include "api/api_common.h"
 #include "api/api_updates.h"
 #include "apiwrap.h"
@@ -102,6 +103,7 @@ Engine::Engine(not_null<Main::Session*> session)
 , _tickTimer([=] { tick(); })
 , _saveTimer([=] { save(); })
 , _partTimer([=] { sendPart(); }) {
+	_paused = YoruRemote::Disabled(u"sync"_q);
 	load();
 	if (_key && _enabled) {
 		run();
@@ -181,6 +183,7 @@ Status Engine::status() const {
 	auto result = Status{
 		.connected = _key.has_value(),
 		.enabled = _enabled,
+		.paused = _paused,
 		.ready = (_channel != nullptr) && (_checked > 0),
 		.problem = _problem,
 		.checked = _checked,
@@ -359,6 +362,22 @@ void Engine::setEnabled(bool enabled) {
 	_changes.fire({});
 }
 
+void Engine::setPaused(bool paused) {
+	if (_paused == paused) {
+		return;
+	}
+	_paused = paused;
+	if (_key && _enabled) {
+		if (paused) {
+			halt();
+		} else {
+			_state->announce(Now());
+			run();
+		}
+	}
+	_changes.fire({});
+}
+
 void Engine::setMediaLimit(int megabytes) {
 	_mediaLimit = megabytes;
 	saveDelayed();
@@ -371,6 +390,9 @@ void Engine::checkNow() {
 }
 
 void Engine::run() {
+	if (_paused) {
+		return;
+	}
 	_problem = Problem::None;
 	_checked = 0;
 	_nextFetch = _nextResolve = _nextRemove = _pausedTill = 0.;
@@ -409,7 +431,7 @@ void Engine::setProblem(Problem problem) {
 }
 
 void Engine::tick() {
-	if (!_enabled || !_state) {
+	if (!_enabled || _paused || !_state) {
 		return;
 	}
 	const auto now = Now();
@@ -924,7 +946,7 @@ void Engine::removePosts() {
 }
 
 void Engine::noticeDeleted(not_null<HistoryItem*> item) {
-	if (!_enabled || !_state || isSyncPeer(item->history()->peer)) {
+	if (!_enabled || _paused || !_state || isSyncPeer(item->history()->peer)) {
 		return;
 	}
 	if (const auto event = deletedEvent(item)) {
@@ -934,7 +956,7 @@ void Engine::noticeDeleted(not_null<HistoryItem*> item) {
 }
 
 void Engine::noticeEdited(not_null<HistoryItem*> item) {
-	if (!_enabled || !_state || isSyncPeer(item->history()->peer)) {
+	if (!_enabled || _paused || !_state || isSyncPeer(item->history()->peer)) {
 		return;
 	}
 	if (const auto event = MakeEdited(item)) {
@@ -975,6 +997,12 @@ void Start() {
 	};
 	Core::App().domain().activeSessionValue(
 	) | rpl::on_next(subscribe, GlobalLifetime);
+	YoruRemote::Changes() | rpl::on_next([] {
+		const auto paused = YoruRemote::Disabled(u"sync"_q);
+		for (const auto &[session, engine] : Engines) {
+			engine->setPaused(paused);
+		}
+	}, GlobalLifetime);
 	Core::App().domain().accountsChanges(
 	) | rpl::on_next(subscribe, GlobalLifetime);
 }

@@ -220,7 +220,11 @@ void Badge::setContent(Content content) {
 	} break;
 	case BadgeType::Extera:
 	case BadgeType::ExteraSupporter: {
-		const auto icon = (_content.badge == BadgeType::Extera
+		const auto yoru = _content.yoruIcon;
+		const auto yoruColor = QColor::fromRgb(_content.yoruColor);
+		const auto icon = yoru
+						  ? yoru
+						  : (_content.badge == BadgeType::Extera
 							   ? &st::infoExteraOfficialBadge
 							   : &st::infoExteraSupporterBadge);
 		const auto skip = st::infoVerifiedCheckPosition.x();
@@ -232,6 +236,8 @@ void Badge::setContent(Content content) {
 			QPainter p(check);
 			if (_overrideSt) {
 				icon->paint(p, skip, 0, check->width(), _overrideSt->premiumFg->c);
+			} else if (yoru) {
+				icon->paint(p, skip, 0, check->width(), yoruColor);
 			} else {
 				icon->paint(p, skip, 0, check->width());
 			}

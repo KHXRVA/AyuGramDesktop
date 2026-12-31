@@ -34,6 +34,7 @@ enum class Problem {
 struct Status {
 	bool connected = false;
 	bool enabled = false;
+	bool paused = false;
 	bool ready = false;
 	Problem problem = Problem::None;
 	TimeId checked = 0;
@@ -60,6 +61,7 @@ public:
 	[[nodiscard]] bool connect(const QString &keyText);
 	void disconnect();
 	void setEnabled(bool enabled);
+	void setPaused(bool paused);
 	void setMediaLimit(int megabytes);
 	void checkNow();
 
@@ -133,6 +135,7 @@ private:
 	std::unique_ptr<Codec> _codec;
 	std::optional<State> _state;
 	bool _enabled = false;
+	bool _paused = false;
 	int _mediaLimit = kMediaAll;
 	int _received = 0;
 

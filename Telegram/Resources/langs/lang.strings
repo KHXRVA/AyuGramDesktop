@@ -10405,5 +10405,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_YoruSupportHeader" = "Support Development";
 "ayu_YoruSupportNote" = "Supporters get a Yoru badge next to their name in the profile. Everyone who uses Yoru can see it. Send @shxdw a photo of the transfer showing the amount, date and time.";
 "ayu_YoruSupportContact" = "Contact";
-"ayu_YoruDeveloperPopup" = "**{item}** develops **Yoru**.";
-"ayu_YoruSupporterPopup" = "**{item}** supports the development of **Yoru**.";
+"ayu_YoruSupportBotNote" = "Supporters get a badge next to their name. Everyone who uses Yoru can see it. Press \"Get a badge\" and send the bot a photo of the transfer showing the amount, date and time.";
+"ayu_YoruGetBadge" = "Get a badge";
+"ayu_RemoteDisabled" = "Temporarily turned off while we fix a bug. Your choice is saved.";

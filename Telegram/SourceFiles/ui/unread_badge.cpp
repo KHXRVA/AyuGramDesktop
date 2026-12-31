@@ -23,7 +23,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
+#include "ayu/features/remote/remote_settings.h"
 #include "ayu/utils/telegram_helpers.h"
+#include "styles/style_ayu_icons.h"
 #include "styles/style_info.h"
 
 
@@ -316,13 +318,18 @@ int PeerBadge::drawGetWidth(QPainter &p, Descriptor &&descriptor) {
 	const auto paintStar = premiumStar && !paintVerify
 		&& !hidePremiumStatuses;
 
-	const auto paintExteraCustom =
-		isCustomBadgePeer(getBareID(peer)) && !hidePremiumStatuses;
-	const auto paintExteraDev = isExteraPeer(getBareID(peer))
+	const auto yoru = (hidePremiumStatuses || !descriptor.exteraSupporter)
+		? nullptr
+		: YoruRemote::FindBadge(peer);
+	const auto paintExteraCustom = !yoru
+		&& isCustomBadgePeer(getBareID(peer))
+		&& !hidePremiumStatuses;
+	const auto paintExteraDev = !yoru
+		&& isExteraPeer(getBareID(peer))
 		&& !paintExteraCustom
 		&& !hidePremiumStatuses;
 	const auto paintExteraSupporter = !paintExteraDev
-		&& isSupporterPeer(getBareID(peer))
+		&& (yoru || isSupporterPeer(getBareID(peer)))
 		&& !paintExteraCustom
 		&& !hidePremiumStatuses;
 	const auto paintExtera = paintExteraDev || paintExteraSupporter;
@@ -330,7 +337,9 @@ int PeerBadge::drawGetWidth(QPainter &p, Descriptor &&descriptor) {
 	if (paintExteraDev) {
 		exteraWidth = descriptor.exteraOfficial->width();
 	} else if (paintExteraSupporter) {
-		exteraWidth = descriptor.exteraSupporter->width();
+		exteraWidth = (yoru
+			? yoru->dialogs
+			: descriptor.exteraSupporter)->width();
 	}
 	const auto customEmojiSkip = (st::emojiSize
 		- Ui::Text::AdjustCustomEmojiSize(st::emojiSize)) / 2;
@@ -561,9 +570,23 @@ int PeerBadge::drawExteraOfficial(QPainter &p, const Descriptor &descriptor) {
 }
 
 int PeerBadge::drawExteraSupporter(QPainter &p, const Descriptor &descriptor) {
-	const auto iconw = descriptor.exteraSupporter->width();
+	const auto yoru = YoruRemote::FindBadge(descriptor.peer);
+	const auto iconw = (yoru
+		? yoru->dialogs
+		: descriptor.exteraSupporter)->width();
 	const auto rectForName = descriptor.rectForName;
 	const auto nameWidth = descriptor.nameWidth;
+	if (yoru) {
+		const auto active = (descriptor.exteraSupporter
+			== &st::dialogsExteraSupporterIcon.active);
+		yoru->dialogs->paint(
+			p,
+			rectForName.x() + qMin(nameWidth, rectForName.width() - iconw),
+			rectForName.y(),
+			descriptor.outerWidth,
+			active ? st::dialogsVerifiedIconBgActive->c : yoru->color);
+		return iconw;
+	}
 	descriptor.exteraSupporter->paint(
 		p,
 		rectForName.x() + qMin(nameWidth, rectForName.width() - iconw),

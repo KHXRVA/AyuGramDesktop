@@ -43,6 +43,19 @@ outChannelBadgeSelectedIcon: icon {{ "ayu/channel", msgOutDateFgSelected }};
 infoExteraOfficialBadge: icon {{ "ayu/extera_official", profileVerifiedCheckBg }};
 infoExteraSupporterBadge: icon {{ "ayu/extera_badge", profileVerifiedCheckBg }};
 
+yoruBadgeTorii: icon {{ "ayu/badges/torii-20x20", profileVerifiedCheckBg, point(2px, 2px) }};
+yoruBadgeHeart: icon {{ "ayu/badges/heart-20x20", profileVerifiedCheckBg, point(2px, 2px) }};
+yoruBadgeStar: icon {{ "ayu/badges/star-20x20", profileVerifiedCheckBg, point(2px, 2px) }};
+yoruBadgeMoon: icon {{ "ayu/badges/moon-20x20", profileVerifiedCheckBg, point(2px, 2px) }};
+yoruBadgeBug: icon {{ "ayu/badges/bug-20x20", profileVerifiedCheckBg, point(2px, 2px) }};
+yoruBadgeCrown: icon {{ "ayu/badges/crown-20x20", profileVerifiedCheckBg, point(2px, 2px) }};
+yoruDialogsBadgeTorii: icon {{ "ayu/badges/torii-16x16", dialogsVerifiedIconBg, point(2px, 0px) }};
+yoruDialogsBadgeHeart: icon {{ "ayu/badges/heart-16x16", dialogsVerifiedIconBg, point(2px, 0px) }};
+yoruDialogsBadgeStar: icon {{ "ayu/badges/star-16x16", dialogsVerifiedIconBg, point(2px, 0px) }};
+yoruDialogsBadgeMoon: icon {{ "ayu/badges/moon-16x16", dialogsVerifiedIconBg, point(2px, 0px) }};
+yoruDialogsBadgeBug: icon {{ "ayu/badges/bug-16x16", dialogsVerifiedIconBg, point(2px, 0px) }};
+yoruDialogsBadgeCrown: icon {{ "ayu/badges/crown-16x16", dialogsVerifiedIconBg, point(2px, 0px) }};
+
 winEnterWithGuestIcon: icon {{ "ayu/ghost_tray", windowFg }};
 
 editedIcon: IconEmoji{

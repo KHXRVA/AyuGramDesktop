@@ -164,8 +164,6 @@ set(ayugram_files
         ayu/utils/windows_utils.cpp
         ayu/utils/windows_utils.h
         ayu/utils/rc_manager.cpp
-        ayu/utils/yoru_people.cpp
-        ayu/utils/yoru_people.h
         ayu/utils/rc_manager.h
         ayu/ui/ayu_logo.cpp
         ayu/ui/design/classic_style.cpp
@@ -285,6 +283,11 @@ set(ayugram_files
         ayu/ui/plugins/plugins_ui.h
         ayu/ui/settings/settings_plugins.cpp
         ayu/ui/settings/settings_plugins.h
+        ayu/features/remote/remote_news.cpp
+        ayu/features/remote/remote_protocol.cpp
+        ayu/features/remote/remote_protocol.h
+        ayu/features/remote/remote_settings.cpp
+        ayu/features/remote/remote_settings.h
         ayu/features/sync/sync_engine.cpp
         ayu/features/sync/sync_engine.h
         ayu/features/sync/sync_messages.cpp
