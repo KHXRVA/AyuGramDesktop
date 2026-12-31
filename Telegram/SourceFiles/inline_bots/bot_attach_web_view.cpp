@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "inline_bots/bot_attach_web_view.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "api/api_blocked_peers.h"
 #include "api/api_common.h"
 #include "api/api_sending.h"
@@ -1647,6 +1648,24 @@ void WebViewInstance::started(uint64 queryId) {
 
 Webview::ThemeParams WebViewInstance::botThemeParams() {
 	auto result = Window::Theme::WebViewParams();
+	if (AyuGlass::Enabled()) {
+		auto object = QJsonDocument::fromJson(result.json).object();
+		for (const auto &key : {
+			u"bg_color"_q,
+			u"secondary_bg_color"_q,
+			u"header_bg_color"_q,
+			u"section_bg_color"_q,
+			u"bottom_bar_bg_color"_q,
+			u"section_separator_color"_q,
+		}) {
+			const auto color = QColor(object.value(key).toString());
+			if (color.isValid()) {
+				object.insert(key, AyuGlass::Toned(color).name());
+			}
+		}
+		result.json = QJsonDocument(object).toJson(QJsonDocument::Compact);
+		result.bodyBg = AyuGlass::Toned(result.bodyBg);
+	}
 	if (const auto info = _bot->botInfo.get()) {
 		const auto night = Window::Theme::IsNightMode();
 		const auto &title = night

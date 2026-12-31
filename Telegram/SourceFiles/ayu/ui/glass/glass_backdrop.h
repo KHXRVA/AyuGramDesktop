@@ -41,6 +41,7 @@ public:
 
 	[[nodiscard]] not_null<QWidget*> content() const;
 	[[nodiscard]] const QPixmap *blurred() const;
+	[[nodiscard]] QColor tone();
 	[[nodiscard]] QBrush brush(not_null<QWidget*> widget, bool floating);
 	void invalidate();
 	void captureLayer(not_null<QWidget*> layer);
@@ -86,6 +87,7 @@ private:
 	Ui::ChatTheme *_theme = nullptr;
 	QString _backgroundKey;
 	QPixmap _pixmap;
+	QColor _tone;
 	std::vector<std::unique_ptr<Live>> _live;
 	QPointer<QWidget> _above;
 	QPointer<QWidget> _layer;
@@ -150,6 +152,10 @@ void FillBase(
 	const QColor &color);
 void FillAround(QPainter &p, not_null<QWidget*> widget);
 [[nodiscard]] QColor OuterColor();
+[[nodiscard]] QColor Toned(QColor color);
+[[nodiscard]] bool TonedBackground(const QColor &color);
+[[nodiscard]] QPixmap ToneImage();
+[[nodiscard]] rpl::producer<> ToneChanges();
 void ReplaceBackground(not_null<QWidget*> widget);
 [[nodiscard]] QRect TitleGeometry(not_null<QWidget*> owner);
 void CoverTitle(not_null<QWidget*> owner, QPixmap image);

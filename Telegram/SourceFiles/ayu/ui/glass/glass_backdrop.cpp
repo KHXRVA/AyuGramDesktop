@@ -44,10 +44,12 @@ constexpr auto kLiveMinInterval = crl::time(80);
 constexpr auto kLiveIdleInterval = crl::time(240);
 constexpr auto kLiveSlowInterval = crl::time(1000);
 constexpr auto kLiveLoadFactor = 12;
+constexpr auto kToneTolerance = 3;
 
 std::vector<Backdrop*> Backdrops;
 std::vector<QPointer<QWidget>> Titles;
 int CapturingDepth = 0;
+rpl::event_stream<> ToneUpdates;
 
 [[nodiscard]] QWidget *FindTitle(not_null<QWidget*> owner) {
 	const auto window = owner->window();
@@ -94,6 +96,39 @@ int CapturingDepth = 0;
 		image = Images::Blur(std::move(image), true);
 	}
 	return image;
+}
+
+[[nodiscard]] QColor Average(const QImage &image) {
+	auto red = int64(0);
+	auto green = int64(0);
+	auto blue = int64(0);
+	const auto width = image.width();
+	const auto height = image.height();
+	const auto count = int64(width) * height;
+	if (!count) {
+		return QColor();
+	}
+	for (auto y = 0; y != height; ++y) {
+		const auto line = reinterpret_cast<const QRgb*>(
+			image.constScanLine(y));
+		for (auto x = 0; x != width; ++x) {
+			red += qRed(line[x]);
+			green += qGreen(line[x]);
+			blue += qBlue(line[x]);
+		}
+	}
+	return QColor(
+		int(red / count),
+		int(green / count),
+		int(blue / count));
+}
+
+[[nodiscard]] bool Near(const QColor &a, const QColor &b, int tolerance) {
+	return a.isValid()
+		&& b.isValid()
+		&& (std::abs(a.red() - b.red()) <= tolerance)
+		&& (std::abs(a.green() - b.green()) <= tolerance)
+		&& (std::abs(a.blue() - b.blue()) <= tolerance);
 }
 
 [[nodiscard]] QColor Tint(QColor color, int minimum) {
@@ -302,6 +337,7 @@ Backdrop::Backdrop(
 		AyuSettings::getInstance().glassOpacityChanges() | rpl::to_empty
 	) | rpl::on_next([=] {
 		invalidate();
+		ToneUpdates.fire({});
 	}, _lifetime);
 }
 
@@ -632,6 +668,11 @@ const QPixmap *Backdrop::blurred() const {
 	return _pixmap.isNull() ? nullptr : &_pixmap;
 }
 
+QColor Backdrop::tone() {
+	prepare();
+	return _tone;
+}
+
 void Backdrop::updateAbove() {
 	if (_above) {
 		_above->update();
@@ -794,7 +835,14 @@ void Backdrop::prepare() {
 	for (auto i = 0; i != kBlurPasses; ++i) {
 		image = Images::Blur(std::move(image), true);
 	}
-	_pixmap = QPixmap::fromImage(Readable(std::move(image), 0).scaled(
+	image = Readable(std::move(image), 0);
+	if (const auto tone = Average(image); !Near(tone, _tone, kToneTolerance)) {
+		_tone = tone;
+		crl::on_main(_content.get(), [] {
+			ToneUpdates.fire({});
+		});
+	}
+	_pixmap = QPixmap::fromImage(image.scaled(
 		size,
 		Qt::IgnoreAspectRatio,
 		Qt::SmoothTransformation));
@@ -981,6 +1029,49 @@ QColor OuterColor() {
 	bg.getHslF(&h, &s, &l);
 	l = (l < 0.5f) ? (l * 0.5f) : std::max(l - 0.1f, 0.f);
 	return QColor::fromHslF(std::max(h, 0.f), s, l);
+}
+
+QColor Toned(QColor color) {
+	if (!Enabled() || Backdrops.empty()) {
+		return color;
+	}
+	const auto tone = Backdrops.front()->tone();
+	if (!tone.isValid()) {
+		return color;
+	}
+	const auto bg = st::windowBg->c;
+	const auto part = 1. - Tint(bg, 0).alphaF();
+	const auto shift = [&](int value, int from, int to) {
+		const auto delta = int(base::SafeRound((to - from) * part));
+		return std::clamp(value + delta, 0, 255);
+	};
+	return QColor(
+		shift(color.red(), bg.red(), tone.red()),
+		shift(color.green(), bg.green(), tone.green()),
+		shift(color.blue(), bg.blue(), tone.blue()),
+		color.alpha());
+}
+
+bool TonedBackground(const QColor &color) {
+	return Near(color, Toned(st::windowBg->c), 1)
+		|| Near(color, Toned(st::boxDividerBg->c), 1)
+		|| Near(color, Toned(st::lightButtonBg->c), 1);
+}
+
+QPixmap ToneImage() {
+	if (!Enabled() || Backdrops.empty()) {
+		return QPixmap();
+	}
+	const auto backdrop = Backdrops.front();
+	if (!backdrop->tone().isValid()) {
+		return QPixmap();
+	}
+	const auto image = backdrop->blurred();
+	return image ? *image : QPixmap();
+}
+
+rpl::producer<> ToneChanges() {
+	return ToneUpdates.events();
 }
 
 namespace {

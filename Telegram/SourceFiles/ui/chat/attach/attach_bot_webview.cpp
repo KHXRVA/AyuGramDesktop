@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/attach/attach_bot_webview.h"
 
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "base/platform/base_platform_info.h"
 #include "base/debug_log.h"
 #include "base/invoke_queued.h"
@@ -41,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "webview/webview_embed.h"
 #include "webview/webview_interface.h"
 
+#include "styles/style_ayu_styles.h"
 #include "styles/style_chat.h"
 #include "styles/style_info.h"
 #include "styles/style_layers.h"
@@ -63,7 +65,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
-#include "styles/style_ayu_styles.h"
 
 
 namespace Ui::BotWebView {
@@ -417,7 +418,9 @@ void LogNativeMessageRejected(
 }
 
 [[nodiscard]] QColor ResolveExternalShellThemeColor(QColor color) {
-	return (color.alpha() == 255) ? color : st::windowBg->c;
+	return (color.alpha() == 255)
+		? color
+		: AyuGlass::Toned(st::windowBg->c);
 }
 
 [[nodiscard]] QJsonObject ThemeChangedPayload(
@@ -983,6 +986,10 @@ void CollectSharedPanelMenuIcons(
 	return nullptr;
 }
 
+[[nodiscard]] rpl::producer<> ThemeColorChanges() {
+	return rpl::merge(style::PaletteChanged(), AyuGlass::ToneChanges());
+}
+
 } // namespace
 
 class Panel::Button final : public RippleButton {
@@ -1339,7 +1346,7 @@ Panel::Panel(Args &&args)
 	}, _widget->lifetime());
 
 	rpl::merge(
-		style::PaletteChanged(),
+		ThemeColorChanges(),
 		_themeUpdateForced.events()
 	) | rpl::filter([=] {
 		return !_themeUpdateScheduled;
@@ -1579,7 +1586,7 @@ void Panel::toggleProgress(bool shown) {
 				_progress->shownAnimation.value(_progress->shown ? 1. : 0.));
 			const auto thickness = st::paymentsLoading.thickness;
 			if (progressWithBackground()) {
-				auto color = st::windowBg->c;
+				auto color = AyuGlass::Toned(st::windowBg->c);
 				color.setAlphaF(kProgressOpacity);
 				p.fillRect(clip, color);
 			}
@@ -3511,10 +3518,10 @@ void Panel::processHeaderColor(const QJsonObject &args) {
 		_headerColorLifetime.destroy();
 	} else if (const auto color = LookupNamedColor(
 			args["color_key"].toString())) {
-		apply((*color)->c);
-		_headerColorLifetime = style::PaletteChanged(
+		apply(AyuGlass::Toned((*color)->c));
+		_headerColorLifetime = ThemeColorChanges(
 		) | rpl::on_next([=] {
-			apply((*color)->c);
+			apply(AyuGlass::Toned((*color)->c));
 		});
 	} else {
 		apply(std::nullopt);
@@ -3546,13 +3553,15 @@ void Panel::processBackgroundColor(const QJsonObject &args) {
 		_bodyColorLifetime.destroy();
 	} else if (const auto color = LookupNamedColor(
 			args["color_key"].toString())) {
-		overrideBodyColor((*color)->c);
-		_bodyColorLifetime = style::PaletteChanged(
+		overrideBodyColor(AyuGlass::Toned((*color)->c));
+		_bodyColorLifetime = ThemeColorChanges(
 		) | rpl::on_next([=] {
-			overrideBodyColor((*color)->c);
+			overrideBodyColor(AyuGlass::Toned((*color)->c));
 		});
 	} else {
-		overrideBodyColor(std::nullopt);
+		overrideBodyColor(AyuGlass::Enabled()
+			? AyuGlass::Toned(st::windowBg->c)
+			: std::optional<QColor>());
 		_bodyColorLifetime.destroy();
 	}
 	if (const auto raw = _bottomButtonsBg.get()) {
@@ -3579,10 +3588,10 @@ void Panel::processBottomBarColor(const QJsonObject &args) {
 		_bottomBarColorLifetime.destroy();
 	} else if (const auto color = LookupNamedColor(
 			args["color_key"].toString())) {
-		apply((*color)->c);
-		_bottomBarColorLifetime = style::PaletteChanged(
+		apply(AyuGlass::Toned((*color)->c));
+		_bottomBarColorLifetime = ThemeColorChanges(
 		) | rpl::on_next([=] {
-			apply((*color)->c);
+			apply(AyuGlass::Toned((*color)->c));
 		});
 	} else {
 		apply(std::nullopt);
@@ -3630,6 +3639,9 @@ void Panel::createButton(std::unique_ptr<Button> &button) {
 
 		const auto raw = _bottomButtonsBg.get();
 		raw->paintRequest() | rpl::on_next([=] {
+			if (_widget->backdropShown()) {
+				return;
+			}
 			auto p = QPainter(raw);
 			auto hq = PainterHighQualityEnabler(p);
 			p.setPen(Qt::NoPen);
@@ -3909,6 +3921,11 @@ void Panel::updateColorOverrides(const Webview::ThemeParams &params) {
 	if (_externalShell) {
 		return;
 	}
+	_widget->setBackdrop({
+		.image = AyuGlass::ToneImage(),
+		.suits = AyuGlass::TonedBackground,
+		.radius = st::webLookRadius,
+	});
 	if (!_headerColorReceived && params.titleBg.alpha() == 255) {
 		_widget->overrideTitleColor(params.titleBg);
 	}
