@@ -47,7 +47,6 @@ using namespace Builder;
 
 namespace {
 
-constexpr auto kQrMax = 280;
 constexpr auto kQrMargin = 12;
 
 const auto kMediaLimits = std::vector<int>{
@@ -138,8 +137,12 @@ void PasteKeyBox(
 void KeyBox(not_null<Ui::GenericBox*> box, const QString &key) {
 	box->setTitle(tr::ayu_SyncKey());
 	const auto data = Qr::Encode(key.toUtf8(), Qr::Redundancy::Medium);
-	const auto pixel = std::max(style::ConvertScale(kQrMax) / data.size, 1);
 	const auto margin = style::ConvertScale(kQrMargin);
+	const auto available = st::boxWidth
+		- st::boxRowPadding.left()
+		- st::boxRowPadding.right()
+		- 2 * margin;
+	const auto pixel = std::max(available / data.size, 1);
 	const auto image = Qr::Generate(
 		data,
 		pixel * style::DevicePixelRatio(),
