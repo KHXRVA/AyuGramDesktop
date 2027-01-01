@@ -118,13 +118,16 @@ bool isAyuForwardNeeded(const std::vector<not_null<HistoryItem*>> &items) {
 }
 
 bool isAyuForwardNeeded(not_null<HistoryItem*> item) {
-	return item->isDeleted()
-		|| item->isAyuNoForwards()
-		|| (item->media() && item->media()->ttlSeconds());
+	return !item->history()->peer->isSecretChat()
+		&& (item->isDeleted()
+			|| item->isAyuNoForwards()
+			|| (item->media() && item->media()->ttlSeconds()));
 }
 
 bool isFullAyuForwardNeeded(not_null<HistoryItem*> item) {
-	return item->from()->isAyuNoForwards() || item->history()->peer->isAyuNoForwards();
+	const auto peer = item->history()->peer;
+	return !peer->isSecretChat()
+		&& (item->from()->isAyuNoForwards() || peer->isAyuNoForwards());
 }
 
 namespace {

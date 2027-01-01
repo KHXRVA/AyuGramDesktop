@@ -987,6 +987,7 @@ void DraftOptionsBox(
 	box->setWidth(st::boxWideWidth);
 
 	const auto &draft = args.draft;
+	const auto secret = args.history->peer->isSecretChat();
 	struct State {
 		rpl::variable<Section> shown = Section::Link;
 		rpl::lifetime shownLifetime;
@@ -1264,7 +1265,7 @@ void DraftOptionsBox(
 
 		AddFilledSkip(bottom);
 
-		if (premiumRequiredHide) {
+		if (!secret && premiumRequiredHide) {
 			Settings::AddButtonWithIcon(
 				bottom,
 				(sendersCount == 1
@@ -1283,7 +1284,7 @@ void DraftOptionsBox(
 						tr::marked),
 					u"rich_message"_q);
 			});
-		} else if (canDropNames) {
+		} else if (!secret && canDropNames) {
 			Settings::AddButtonWithIcon(
 				bottom,
 				(dropNames
@@ -1304,7 +1305,7 @@ void DraftOptionsBox(
 				state->shown.force_assign(Section::Forward);
 			});
 		}
-		if (captionsCount && canHideAuthor) {
+		if (captionsCount && (secret || canHideAuthor)) {
 			Settings::AddButtonWithIcon(
 				bottom,
 				(dropCaptions

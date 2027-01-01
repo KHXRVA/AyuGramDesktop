@@ -875,7 +875,8 @@ bool isMessageSavable(const not_null<HistoryItem*> item) {
 	}
 
 	const auto peer = item->history()->peer;
-	if (settings.isDeletedSavingExcluded(getDialogIdFromPeer(peer))
+	if (peer->isSecretChat()
+		|| settings.isDeletedSavingExcluded(getDialogIdFromPeer(peer))
 		|| AyuSync::IsSyncPeer(peer)) {
 		return false;
 	}
@@ -1681,7 +1682,7 @@ void applyGhostScheduling(
 		int delaySeconds,
 		PeerData *peer) {
 	if (options.welcomeTemplate
-		|| (peer && isGhostExcluded(peer))
+		|| (peer && (peer->isSecretChat() || isGhostExcluded(peer)))
 		|| isGhostExcludedChatOpen(session)) {
 		return;
 	}

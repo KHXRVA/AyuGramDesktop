@@ -75,7 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/boxes/confirm_box.h"
 #include "ui/chat/attach/attach_bot_webview.h"
 #include "ui/controls/location_picker.h"
-#include "ui/controls/userpic_button.h"
+#include "ui/controls/userpic.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/image/svg_safety.h"
 #include "ui/text/text_custom_emoji.h"
@@ -490,7 +490,7 @@ void FillBotUsepic(
 			return tr::link(std::move(text), u"internal:"_q);
 		}),
 		st::defaultFlatLabel);
-	const auto userpic = Ui::CreateChild<Ui::UserpicButton>(
+	const auto userpic = Ui::CreateChild<Ui::Userpic>(
 		box->verticalLayout(),
 		bot,
 		st::infoPersonalChannelUserpic);
@@ -3208,7 +3208,6 @@ std::unique_ptr<Ui::DropdownMenu> MakeAttachBotsMenu(
 	auto result = std::make_unique<Ui::DropdownMenu>(
 		parent,
 		st::dropdownMenuWithIcons);
-	const auto bots = &peer->session().attachWebView();
 	const auto raw = result.get();
 	if (Data::CanSend(peer, ChatRestriction::SendPhotos, false)) {
 		raw->addAction(tr::lng_attach_photo_or_video(tr::now), [=] {
@@ -3259,7 +3258,8 @@ std::unique_ptr<Ui::DropdownMenu> MakeAttachBotsMenu(
 				sendMenuDetails());
 		}, &st::menuIconCreateTodoList);
 	}
-	if (Iv::Editor::CanAuthorRichMessages(&controller->session())
+	if (!peer->isSecretChat()
+		&& Iv::Editor::CanAuthorRichMessages(&controller->session())
 		&& Data::CanSendAnyOf(peer, ChatRestriction::SendOther, false)) {
 		raw->addAction(tr::lng_article_menu_item(tr::now), [=] {
 			const auto action = actionFactory();
@@ -3294,6 +3294,10 @@ std::unique_ptr<Ui::DropdownMenu> MakeAttachBotsMenu(
 			}
 		}, &st::menuIconSoundOn);
 	}
+	if (peer->isSecretChat()) {
+		return raw->items().empty() ? nullptr : std::move(result);
+	}
+	const auto bots = &session->attachWebView();
 	const auto addBots = Data::CanSend(peer, ChatRestriction::SendInline, false)
 		&& !peer->starsPerMessageChecked();
 	for (const auto &bot : bots->attachBots()) {

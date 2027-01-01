@@ -407,7 +407,7 @@ void AddAyuGramActions(
 		Data::Thread *thread,
 		not_null<Window::SessionController*> sessionController,
 		const Window::PeerMenuCallback &addCallback) {
-	if (!peerData) {
+	if (!peerData || peerData->isSecretChat()) {
 		return;
 	}
 
@@ -566,7 +566,7 @@ void AddJumpToBeginningAction(
 		Data::Thread *thread,
 		not_null<Window::SessionController*> sessionController,
 		const Window::PeerMenuCallback &addCallback) {
-	if (!peerData) {
+	if (!peerData || peerData->isSecretChat()) {
 		return;
 	}
 	const auto user = peerData->asUser();

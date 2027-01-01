@@ -51,6 +51,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_basic.h"
 #include "styles/style_dialogs.h"
 
+#include <QtCore/QFile>
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 
@@ -182,6 +183,38 @@ constexpr auto kAskedKey = std::string_view("windows_state.asked");
 	return (position.w > 0) && (position.h > 0);
 }
 
+[[nodiscard]] QString SecretRestoreMarker() {
+	return cWorkingDir() + u"tdata/windows_restore_pending"_q;
+}
+
+[[nodiscard]] bool IsSecretChat(const SavedChat &chat) {
+	return peerIsSecretChat(chat.peer);
+}
+
+void RemoveSecretChats(std::vector<SavedWindow> &windows) {
+	std::erase_if(windows, [](const SavedWindow &window) {
+		return IsSecretChat(window.thread);
+	});
+	for (auto &window : windows) {
+		std::erase_if(window.chats, IsSecretChat);
+	}
+}
+
+[[nodiscard]] bool PrepareSecretRestore(std::vector<SavedWindow> &windows) {
+	const auto hasSecret = ranges::any_of(windows, [](const auto &window) {
+		return IsSecretChat(window.thread)
+			|| ranges::any_of(window.chats, IsSecretChat);
+	});
+	if (!hasSecret) {
+		return false;
+	}
+	auto marker = QFile(SecretRestoreMarker());
+	if (!marker.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+		RemoveSecretChats(windows);
+	}
+	return true;
+}
+
 struct StoredColumns {
 	qint32 flags = 0;
 	qint32 withChatRatio = 0;
@@ -291,7 +324,7 @@ struct StoredColumns {
 				<< qint32(window.position.moncrc)
 				<< qint32(window.position.maximized)
 				<< qint32(window.position.scale)
-				<< window.title
+				<< (IsSecretChat(window.thread) ? QString() : window.title)
 				<< qint32(window.chats.size());
 			for (const auto &chat : window.chats) {
 				stream << quint64(chat.peer.value)
@@ -406,7 +439,9 @@ struct StoredColumns {
 			.w = w,
 			.h = h,
 		};
-		window.title = title;
+		if (!IsSecretChat(window.thread)) {
+			window.title = title;
+		}
 		window.chats.reserve(chatsCount);
 		for (auto j = 0; j != chatsCount; ++j) {
 			auto peer = quint64();
@@ -598,6 +633,10 @@ void SavedWindows::writeNow() {
 
 void SavedWindows::save() {
 	_app->settings().writePref<QByteArray>(kPrefKey, collect());
+	if (_restoreFinished && _secretRestorePending) {
+		_secretRestorePending = false;
+		QFile::remove(SecretRestoreMarker());
+	}
 }
 
 QByteArray SavedWindows::collect() const {
@@ -661,6 +700,9 @@ QByteArray SavedWindows::collect() const {
 	}
 	for (const auto &window : _undecided) {
 		appendPending(window);
+	}
+	if (!restoreOnLaunch()) {
+		RemoveSecretChats(list);
 	}
 	if (list.size() > kMaxSavedWindows) {
 		list.resize(kMaxSavedWindows);
@@ -989,6 +1031,7 @@ void SavedWindows::beginRestore() {
 			std::make_move_iterator(end(_undecided)));
 		_undecided.clear();
 	}
+	_secretRestorePending = PrepareSecretRestore(_toRestore);
 	auto list = _toRestore;
 	for (auto &data : list) {
 		startStep(std::move(data));

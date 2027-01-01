@@ -1106,6 +1106,7 @@ void Manager::newItem(not_null<HistoryItem*> item) {
 	const auto peer = item->history()->peer;
 	if (!item->isRegular()
 		|| peer->isServiceUser()
+		|| peer->isSecretChat()
 		|| AyuSync::IsSyncPeer(peer)
 		|| ranges::none_of(_plugins, [](const auto &pair) {
 			return !pair.second->updateHooks.empty();
@@ -2294,7 +2295,9 @@ std::vector<MenuItem> MenuItems(MenuPlace place) {
 }
 
 void AddMessageMenu(not_null<Ui::PopupMenu*> menu, HistoryItem *item) {
-	if (!item || item->history()->peer->isServiceUser()) {
+	if (!item
+		|| item->history()->peer->isServiceUser()
+		|| item->history()->peer->isSecretChat()) {
 		return;
 	}
 	const auto session = &item->history()->session();
@@ -2336,7 +2339,9 @@ bool InterceptSend(
 		Api::MessageToSend &message,
 		std::optional<MsgId> localMessageId,
 		Fn<void(bool)> &finished) {
-	return Global && Global->interceptSend(
+	return Global
+		&& !message.action.history->peer->isSecretChat()
+		&& Global->interceptSend(
 		session,
 		message,
 		localMessageId,

@@ -237,6 +237,7 @@ Gif::Gif(
 , _videoTimestamp(::Media::View::ExtractVideoTimestamp(realParent))
 , _sensitiveSpoiler(realParent->isMediaSensitive())
 , _ttlCover(realParent->isTtlCoveredMedia())
+, _secretCover(realParent->isSecretCoveredMedia())
 , _hasVideoCover(realParent->media() && realParent->media()->videoCover()) {
 	const auto media = _parent->data()->media();
 	if (_data->isVideoMessage() && media && media->ttlSeconds()) {
@@ -669,10 +670,11 @@ float64 Gif::revealedProgress() const {
 	const auto isRound = _data->isVideoMessage();
 	const auto inTTLViewer = _parent->delegate()->elementContext()
 		== Context::TTLViewer;
-	return ((isRound || _ttlCover)
+	return (((isRound || _ttlCover)
 		&& item->media()
 		&& item->media()->ttlSeconds()
 		&& !inTTLViewer)
+		|| (isRound && _secretCover && !inTTLViewer))
 		? 0.
 		: (!isRound && _spoiler)
 		? _spoiler->revealAnimation.value(_spoiler->revealed ? 1. : 0.)
@@ -688,12 +690,7 @@ void Gif::draw(QPainter &p, const PaintContext &context) const {
 
 	_smallGroupPart = false;
 
-	ensureDataMediaCreated();
-	if (_data->isVideoMessage()
-		&& !_data->supportsStreaming()
-		&& _data->saveToCache()) {
-		_dataMedia->automaticLoad(_realParent->fullId(), _realParent);
-	}
+	ensureMediaForPaint();
 	const auto item = _parent->data();
 	const auto loaded = dataLoaded();
 	const auto displayLoading = (item->isSending() || _data->displayLoading());
@@ -1005,6 +1002,7 @@ void Gif::draw(QPainter &p, const PaintContext &context) const {
 		}
 
 		p.setOpacity(radialOpacity);
+		const auto secretCovered = _secretCover && (revealed < 1.);
 		const auto icon = [&]() -> const style::icon * {
 			switch (currentAction(true)) {
 			case Action::None:
@@ -1015,7 +1013,10 @@ void Gif::draw(QPainter &p, const PaintContext &context) const {
 			}
 			Unexpected("Action in Gif::draw.");
 		}();
-		if (ttlCovered && !radial && !_data->loading()) {
+		if ((ttlCovered
+			|| secretCovered)
+			&& !radial
+			&& !_data->loading()) {
 			paintTtlFire(p, inner);
 			paintTtlCountdown(
 				p,
@@ -1078,7 +1079,7 @@ void Gif::draw(QPainter &p, const PaintContext &context) const {
 		const auto sponsoredSkip = !_data->isVideoFile()
 			&& _realParent->isSponsored();
 		if ((!isRound || !inWebPage) && !sponsoredSkip && !mediaEditor) {
-			if (ttlCovered) {
+			if (ttlCovered || (_secretCover && (revealed < 1.))) {
 				PaintTtlLabel(p, QPoint(), width(), _realParent, context);
 			} else {
 				drawCornerStatus(p, context, QPoint());
@@ -1086,8 +1087,18 @@ void Gif::draw(QPainter &p, const PaintContext &context) const {
 		}
 	} else if (!skipDrawingSurrounding) {
 		if (isRound
+			&& _secretCover
+			&& (revealed < 1.)
 			&& !mediaEditor
 			&& !hideDate) {
+			PaintTtlLabel(
+				p,
+				rect.topLeft(),
+				width(),
+				_realParent,
+				context);
+			ensureTranscribeButton();
+		} else if (isRound && !mediaEditor && !hideDate) {
 			const auto mediaUnread = item->hasUnreadMediaFlag();
 			const auto statusText = _seeking
 				? Ui::FormatDurationText(1 + int64(base::SafeRound(
@@ -2047,7 +2058,7 @@ void Gif::drawGrouped(
 		float64 highlightOpacity,
 		not_null<uint64*> cacheKey,
 		not_null<QPixmap*> cache) const {
-	ensureDataMediaCreated();
+	ensureMediaForPaint();
 	const auto item = _parent->data();
 	const auto mediaEditor = (_parent->context() == Context::MediaEditor);
 	const auto loaded = dataLoaded();
@@ -2354,6 +2365,21 @@ bool Gif::ttlRoundDownload() const {
 		&& !_data->uploading()
 		&& !_data->canBeStreamed()
 		&& _data->saveToCache();
+}
+
+void Gif::ensureMediaForPaint() const {
+	ensureDataMediaCreated();
+	const auto round = _data->isVideoMessage();
+	const auto secretPlayback = !round
+		&& _data->isSecretFile()
+		&& (_data->isAnimation() || _data->isVideoFile())
+		&& !_secretCover
+		&& !_realParent->isSending()
+		&& !_realParent->hasFailed();
+	if ((secretPlayback || (round && !_data->supportsStreaming()))
+		&& _data->saveToCache()) {
+		_dataMedia->automaticLoad(_realParent->fullId(), _realParent);
+	}
 }
 
 void Gif::ensureDataMediaCreated() const {
@@ -3041,6 +3067,7 @@ void Gif::ensureTranscribeButton() const {
 
 	const auto media = _parent->data()->media();
 	if (_data->isVideoMessage()
+		&& Api::CanUseCloudTranscription(_realParent->history()->peer)
 		&& (!media || !media->ttlSeconds())
 		&& !_parent->data()->isScheduled()
 		&& !_parent->data()->isAdminLogEntry()

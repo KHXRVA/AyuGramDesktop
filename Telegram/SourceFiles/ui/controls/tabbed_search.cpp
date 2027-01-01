@@ -730,6 +730,10 @@ auto SearchWithGroups::debouncedQueryValue() const
 	return _debouncedQuery.value();
 }
 
+not_null<QTextEdit*> SearchWithGroups::rawTextEdit() const {
+	return _field->rawTextEdit();
+}
+
 void SearchWithGroups::cancel() {
 	_field->setText(QString());
 	_chosenGroup = QString();
@@ -871,6 +875,10 @@ int TabbedSearch::height() const {
 
 QImage TabbedSearch::grab() {
 	return Ui::GrabWidgetToImage(&_search);
+}
+
+not_null<QTextEdit*> TabbedSearch::rawTextEdit() const {
+	return _search.rawTextEdit();
 }
 
 void TabbedSearch::cancel() {
