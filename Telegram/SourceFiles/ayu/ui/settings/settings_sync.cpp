@@ -22,6 +22,7 @@
 #include "qr/qr_generate.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
+#include "styles/style_ayu_icons.h"
 #include "styles/style_boxes.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
@@ -48,6 +49,7 @@ using namespace Builder;
 namespace {
 
 constexpr auto kQrMargin = 12;
+constexpr auto kQrSealColor = QRgb(0xFFCC2139);
 
 const auto kMediaLimits = std::vector<int>{
 	AyuSync::kMediaNone,
@@ -162,6 +164,8 @@ void KeyBox(not_null<Ui::GenericBox*> box, const QString &key) {
 		p.setBrush(Qt::white);
 		p.drawRoundedRect(code->rect(), st::boxRadius, st::boxRadius);
 		p.drawImage(QRect(margin, margin, side, side), image);
+		st::yoruQrSeal.paintInCenter(p, code->rect(), QColor(kQrSealColor));
+		st::yoruQrTorii.paintInCenter(p, code->rect(), Qt::white);
 	}, code->lifetime());
 	box->addSkip(st::boxMediumSkip);
 	box->addRow(object_ptr<Ui::FlatLabel>(
