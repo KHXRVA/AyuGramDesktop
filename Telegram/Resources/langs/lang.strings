@@ -10345,7 +10345,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_MessageShotCopiedToast" = "Image copied to clipboard.";
 "ayu_MessageShotSave" = "Save";
 "ayu_MessageShotTheme" = "Theme";
-"ayu_MessageShotThemeDefault" = "Default";
+"ayu_MessageShotThemeDefault" = "Same as in chat";
 "ayu_MessageShotThemeSelectTitle" = "Select message theme";
 "ayu_MessageShotThemeApply" = "Apply";
 "ayu_MessageShotShowBackground" = "Show background";

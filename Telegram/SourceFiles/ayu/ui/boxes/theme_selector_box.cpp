@@ -139,6 +139,7 @@ void ThemeSelectorBox::setupContent() {
 			}
 
 			_selectedPalette = preview->instance.palette;
+			_selected = true;
 			AyuFeatures::MessageShot::setChosenBackground(
 				AyuFeatures::MessageShot::themeBackground(preview->instance));
 
@@ -165,9 +166,21 @@ void ThemeSelectorBox::setupContent() {
 			: tr::ayu_MessageShotThemeDefault(tr::now);
 		_themeNames.fire_copy(name);
 		_selectedPalette = palette;
+		_selected = true;
 	}, lifetime());
 
 	addButton(tr::ayu_MessageShotThemeApply(), [=] {
+		if (_selected) {
+			_palettes.fire(std::move(_selectedPalette));
+		}
+		closeBox();
+	});
+	addLeftButton(tr::ayu_MessageShotThemeDefault(), [=] {
+		AyuFeatures::MessageShot::resetDefaultSelected();
+		AyuFeatures::MessageShot::resetCustomSelected();
+		AyuFeatures::MessageShot::setChosenBackground(std::nullopt);
+		_themeNames.fire(tr::ayu_MessageShotThemeDefault(tr::now));
+		_selectedPalette.load(style::main_palette::save());
 		_palettes.fire(std::move(_selectedPalette));
 		closeBox();
 	});

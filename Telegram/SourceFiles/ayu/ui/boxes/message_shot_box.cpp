@@ -301,6 +301,7 @@ void MessageShotBox::setupContent() {
 			} else {
 				shot.clearTheme();
 				setPersistedBackground(std::nullopt);
+				_config.st = makeWindowChatStyle(_config.controller);
 			}
 
 			updatePreview();

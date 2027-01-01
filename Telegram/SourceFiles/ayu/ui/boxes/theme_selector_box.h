@@ -31,5 +31,6 @@ private:
 	rpl::event_stream<QString> _themeNames;
 
 	style::palette _selectedPalette;
+	bool _selected = false;
 
 };

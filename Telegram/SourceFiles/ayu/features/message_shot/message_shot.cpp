@@ -955,6 +955,8 @@ void Make(
 	const auto shotStyle = shotSettings.shotStyle();
 	const auto gradientPreset = shotSettings.gradientPreset();
 	const auto showBackground = shotSettings.showBackground();
+	const auto ownTheme = (shotSettings.embeddedThemeType() != -1)
+		|| (shotSettings.cloudThemeId() != 0);
 	const auto sidePadding = (shotStyle == 1)
 		? (kOuterPadding + kCardPadding)
 		: (shotStyle == 2)
@@ -1009,12 +1011,17 @@ void Make(
 			image.fill(Qt::transparent);
 
 			const auto rect = QRect(0, 0, width, height);
-			auto context = controller->defaultChatTheme()->preparePaintContext(
+			auto context = controller->currentChatTheme()->preparePaintContext(
 				st.get(),
 				rect,
 				rect,
 				rect,
 				true);
+			context.outbg = view->hasOutLayout();
+			if (ownTheme) {
+				context.bubblesPattern = nullptr;
+				context.bubblesPatternAverage = std::nullopt;
+			}
 
 			{
 				auto p = QPainter(&image);

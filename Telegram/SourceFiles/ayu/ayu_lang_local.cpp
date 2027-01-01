@@ -108,6 +108,7 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_MessageShotAvatarsHidden", "Скрыть" },
 	{ "ayu_MessageShotBlurAvatars", "Размыть аватарки" },
 	{ "ayu_MessageShotBlurNames", "Размыть имена" },
+	{ "ayu_MessageShotThemeDefault", "Как в чате" },
 	{ "ayu_MessageShotStyle", "Стиль" },
 	{ "ayu_MessageShotStyleClassic", "Классический" },
 	{ "ayu_MessageShotStyleCards", "Карточки" },
