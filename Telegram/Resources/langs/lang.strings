@@ -10561,7 +10561,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SyncWarning" = "This is an experimental feature. Telegram may limit the channel or the account, and some messages may not arrive. The Yoru developer is not responsible: use it at your own risk.";
 "ayu_SyncWarningAction" = "I Understand, Turn On";
 "ayu_SyncFirst" = "First Device";
-"ayu_SyncFirstNote" = "Yoru creates a private channel itself, archives and mutes it. You can also choose your own channel: it must be private, created by you and have no subscribers.";
+"ayu_SyncFirstNote" = "Yoru creates a private channel itself and hides it from your chat list. You can also choose your own channel: it must be private, created by you and have no subscribers.";
 "ayu_SyncCreate" = "Create a Channel";
 "ayu_SyncChoose" = "Choose My Channel";
 "ayu_SyncNext" = "Second Device";

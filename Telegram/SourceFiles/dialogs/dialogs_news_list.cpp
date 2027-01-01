@@ -68,6 +68,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "ayu/features/filters/filters_cache_controller.h"
 #include "ayu/features/filters/filters_controller.h"
+#include "ayu/features/sync/sync_engine.h"
 
 
 namespace Dialogs {
@@ -87,7 +88,8 @@ constexpr auto kDontTranslateToastDuration = 4 * crl::time(1000);
 [[nodiscard]] bool IsNewsPost(not_null<HistoryItem*> item) {
 	return item->isRegular()
 		&& !item->isService()
-		&& item->history()->peer->isBroadcast();
+		&& item->history()->peer->isBroadcast()
+		&& !AyuSync::IsSyncPeer(item->history()->peer);
 }
 
 [[nodiscard]] bool IsLivePost(not_null<HistoryItem*> item) {

@@ -31,7 +31,9 @@
 #include "storage/storage_media_prepare.h"
 #include "styles/style_boxes.h"
 #include "ui/chat/attach/attach_prepare.h"
+#include "ui/widgets/fields/input_field.h"
 
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -50,7 +52,10 @@ constexpr auto kResolvePeriod = 60.;
 constexpr auto kRemovePeriod = 5.;
 constexpr auto kTransferTimeout = 30 * 60.;
 constexpr auto kDownloadRetry = 60.;
-constexpr auto kPartPause = crl::time(1100);
+constexpr auto kUploadPart = 512 * 1024;
+constexpr auto kLoadPart = 1024 * 1024;
+constexpr auto kLoadsAtOnce = 4;
+constexpr auto kLoadTimeout = 60.;
 constexpr auto kSaveDelay = crl::time(1000);
 constexpr auto kTextGhostDelay = 12;
 constexpr auto kMediaGhostDelay = 30;
@@ -88,6 +93,70 @@ constexpr auto kMegabyte = int64(1024 * 1024);
 		: 0;
 }
 
+[[nodiscard]] int PartsCount(const PacketFile &file) {
+	return int((file.data.size() + kUploadPart - 1) / kUploadPart);
+}
+
+[[nodiscard]] MTPupload_SaveFilePart SavePacketPart(
+		const PacketFile &file,
+		uint64 fileId,
+		int part) {
+	return MTPupload_SaveFilePart(
+		MTP_long(fileId),
+		MTP_int(part),
+		MTP_bytes(file.data.mid(part * kUploadPart, kUploadPart)));
+}
+
+[[nodiscard]] MTPmessages_SendMedia SendPacketFile(
+		not_null<ChannelData*> channel,
+		const PacketFile &file,
+		uint64 fileId) {
+	auto options = Api::SendOptions();
+	applyGhostScheduling(
+		&channel->session(),
+		options,
+		kTextGhostDelay,
+		channel);
+	const auto checksum = QCryptographicHash::hash(
+		file.data,
+		QCryptographicHash::Md5).toHex();
+	using MediaFlag = MTPDinputMediaUploadedDocument::Flag;
+	using Flag = MTPmessages_SendMedia::Flag;
+	return MTPmessages_SendMedia(
+		MTP_flags(Flag::f_silent
+			| (options.scheduled ? Flag::f_schedule_date : Flag())),
+		channel->input(),
+		MTPInputReplyTo(),
+		MTP_inputMediaUploadedDocument(
+			MTP_flags(MediaFlag::f_force_file),
+			MTP_inputFile(
+				MTP_long(fileId),
+				MTP_int(PartsCount(file)),
+				MTP_string(file.name),
+				MTP_string(QString::fromLatin1(checksum))),
+			MTPInputFile(),
+			MTP_string(u"application/octet-stream"_q),
+			MTP_vector<MTPDocumentAttribute>(
+				1,
+				MTP_documentAttributeFilename(MTP_string(file.name))),
+			MTP_vector<MTPInputDocument>(),
+			MTPInputPhoto(),
+			MTP_int(0),
+			MTP_int(0)),
+		MTP_string(),
+		MTPVector<MTPTranscriptionTimestamp>(),
+		MTP_long(base::RandomValue<uint64>()),
+		MTPReplyMarkup(),
+		MTPVector<MTPMessageEntity>(),
+		MTP_int(options.scheduled),
+		MTPint(),
+		MTPInputPeer(),
+		MTPInputQuickReplyShortcut(),
+		MTPlong(),
+		MTPlong(),
+		MTPSuggestedPost());
+}
+
 base::flat_map<
 	not_null<Main::Session*>,
 	std::unique_ptr<Engine>> Engines;
@@ -96,13 +165,49 @@ rpl::lifetime GlobalLifetime;
 
 } // namespace
 
+struct Engine::IncomingFile {
+	MTPInputFileLocation location;
+	MTP::DcId dcId = 0;
+	int64 size = 0;
+	QByteArray data;
+	bool started = false;
+	bool loaded = false;
+};
+
+auto Engine::PacketFileFrom(const MTPDocument &document)
+-> std::shared_ptr<IncomingFile> {
+	return document.match([](const MTPDdocument &data) {
+		auto name = QString();
+		for (const auto &attribute : data.vattributes().v) {
+			attribute.match([&](const MTPDdocumentAttributeFilename &data) {
+				name = qs(data.vfile_name());
+			}, [](const auto &) {
+			});
+		}
+		const auto size = int64(data.vsize().v);
+		if (!Codec::IsPacketFile(name, size)) {
+			return std::shared_ptr<IncomingFile>();
+		}
+		return std::make_shared<IncomingFile>(IncomingFile{
+			.location = MTP_inputDocumentFileLocation(
+				data.vid(),
+				data.vaccess_hash(),
+				data.vfile_reference(),
+				MTP_string()),
+			.dcId = data.vdc_id().v,
+			.size = size,
+		});
+	}, [](const MTPDdocumentEmpty &) {
+		return std::shared_ptr<IncomingFile>();
+	});
+}
+
 Engine::Engine(not_null<Main::Session*> session)
 : _session(session)
 , _userId(qint64(session->userId().bare))
 , _api(&session->mtp())
 , _tickTimer([=] { tick(); })
-, _saveTimer([=] { save(); })
-, _partTimer([=] { sendPart(); }) {
+, _saveTimer([=] { save(); }) {
 	_paused = YoruRemote::Disabled(u"sync"_q);
 	load();
 	if (_key && _enabled) {
@@ -207,7 +312,19 @@ QString Engine::keyText() const {
 }
 
 ChannelData *Engine::channel() const {
-	return _channel;
+	return _channel
+		? _channel
+		: _key
+		? _session->data().channelLoaded(ChannelId(_key->channelId))
+		: nullptr;
+}
+
+void Engine::refreshChannelRow() {
+	if (const auto channel = this->channel()) {
+		if (const auto history = _session->data().historyLoaded(channel)) {
+			history->updateChatListExistence();
+		}
+	}
 }
 
 bool Engine::isSyncPeer(not_null<PeerData*> peer) const {
@@ -225,6 +342,7 @@ void Engine::begin(Key key, const QString &dev) {
 	_enabled = true;
 	_received = 0;
 	save();
+	refreshChannelRow();
 	run();
 }
 
@@ -301,12 +419,7 @@ void Engine::disconnect() {
 		return;
 	}
 	if (_channel && _enabled) {
-		const auto ghost = [&] {
-			auto options = Api::SendOptions();
-			applyGhostScheduling(_session, options, kTextGhostDelay, _channel);
-			return options.scheduled;
-		}();
-		const auto parts = _codec->encode(Packet{
+		const auto file = _codec->encode(Packet{
 			.dev = _state->dev(),
 			.name = DeviceName(),
 			.os = SystemName(),
@@ -314,29 +427,25 @@ void Engine::disconnect() {
 			.cur = _state->cursor(),
 			.events = { Event{ { u"t"_q, u"bye"_q } } },
 		});
-		using Flag = MTPmessages_SendMessage::Flag;
-		for (const auto &text : parts) {
-			_session->api().request(MTPmessages_SendMessage(
-				MTP_flags(Flag::f_no_webpage
-					| Flag::f_silent
-					| (ghost ? Flag::f_schedule_date : Flag())),
-				_channel->input(),
-				MTPInputReplyTo(),
-				MTP_string(text),
-				MTP_long(base::RandomValue<uint64>()),
-				MTPReplyMarkup(),
-				MTPVector<MTPMessageEntity>(),
-				MTP_int(ghost),
-				MTPint(),
-				MTPInputPeer(),
-				MTPInputQuickReplyShortcut(),
-				MTPlong(),
-				MTPlong(),
-				MTPSuggestedPost(),
-				MTPInputRichMessage()
-			)).send();
+		if (file) {
+			const auto fileId = base::RandomValue<uint64>();
+			const auto api = &_session->api();
+			const auto channel = not_null(_channel);
+			api->request(SavePacketPart(
+				*file,
+				fileId,
+				0
+			)).done([=, file = *file] {
+				api->request(SendPacketFile(channel, file, fileId)).send();
+			}).send();
 		}
 	}
+	const auto history = [&]() -> History* {
+		const auto channel = this->channel();
+		return channel
+			? _session->data().historyLoaded(channel)
+			: nullptr;
+	}();
 	halt();
 	_key = std::nullopt;
 	_codec = nullptr;
@@ -344,6 +453,9 @@ void Engine::disconnect() {
 	_enabled = false;
 	_received = 0;
 	save();
+	if (history) {
+		history->updateChatListExistence();
+	}
 	_changes.fire({});
 }
 
@@ -409,7 +521,7 @@ void Engine::run() {
 
 void Engine::halt() {
 	_tickTimer.cancel();
-	_partTimer.cancel();
+	stopPackets();
 	_runLifetime.destroy();
 	for (const auto id : { &_resolveId, &_fetchId, &_sendId, &_removeId }) {
 		_api.request(base::take(*id)).cancel();
@@ -445,6 +557,10 @@ void Engine::tick() {
 		return;
 	}
 	checkDownloads();
+	if (!_packetLoads.empty() && now > _packetsDeadline) {
+		stopPackets();
+		process();
+	}
 	if (now >= _nextFetch) {
 		fetch();
 	}
@@ -495,7 +611,7 @@ void Engine::resolveChannel() {
 }
 
 void Engine::fetch() {
-	if (_fetchId || !_channel) {
+	if (_fetchId || !_packetLoads.empty() || !_channel) {
 		return;
 	}
 	_nextFetch = Now() + kFetchPeriod;
@@ -521,7 +637,7 @@ void Engine::fetchSlice(int offsetId) {
 		if (got >= kSliceLimit && int(_slice.size()) < kMaxSlicePosts) {
 			fetchSlice(_slice.back().id);
 		} else {
-			process();
+			loadPackets();
 		}
 	}).fail([=](const MTP::Error &error) {
 		_fetchId = 0;
@@ -550,7 +666,12 @@ void Engine::parseSlice(const MTPmessages_Messages &result) {
 				post.text = qs(data.vmessage());
 				if (const auto media = data.vmedia()) {
 					media->match([&](const MTPDmessageMediaDocument &data) {
-						if (const auto document = data.vdocument()) {
+						const auto document = data.vdocument();
+						if (!document) {
+							return;
+						}
+						post.file = PacketFileFrom(*document);
+						if (!post.file) {
 							post.document = _session->data().processDocument(
 								*document);
 						}
@@ -565,6 +686,79 @@ void Engine::parseSlice(const MTPmessages_Messages &result) {
 	});
 }
 
+bool Engine::skipPost(const ChannelPost &post, double now) const {
+	const auto retry = _retryAfter.find(post.id);
+	return (post.id <= _state->cursor())
+		|| _state->processed(post.id)
+		|| _downloading.contains(post.id)
+		|| (retry != end(_retryAfter) && retry->second > now);
+}
+
+void Engine::loadPackets() {
+	const auto now = Now();
+	const auto count = int(_slice.size());
+	for (auto i = 0; i != count; ++i) {
+		if (int(_packetLoads.size()) >= kLoadsAtOnce) {
+			break;
+		}
+		const auto &post = _slice[i];
+		if (post.file && !post.file->started && !skipPost(post, now)) {
+			post.file->started = true;
+			loadPacketPart(i);
+		}
+	}
+	if (_packetLoads.empty()) {
+		process();
+	}
+}
+
+void Engine::loadPacketPart(int index) {
+	const auto file = _slice[index].file;
+	const auto home = (file->dcId == _session->mtp().mainDcId());
+	_packetsDeadline = Now() + kLoadTimeout;
+	_packetLoads[index] = _api.request(MTPupload_GetFile(
+		MTP_flags(0),
+		file->location,
+		MTP_long(file->data.size()),
+		MTP_int(kLoadPart)
+	)).done([=](const MTPupload_File &result) {
+		_packetLoads.remove(index);
+		const auto got = result.match([&](const MTPDupload_file &data) {
+			file->data.append(data.vbytes().v);
+			return int(data.vbytes().v.size());
+		}, [](const MTPDupload_fileCdnRedirect &) {
+			return 0;
+		});
+		if (got == kLoadPart && file->data.size() < file->size) {
+			loadPacketPart(index);
+			return;
+		}
+		file->loaded = (file->data.size() == file->size);
+		loadPackets();
+	}).fail([=](const MTP::Error &error) {
+		_packetLoads.remove(index);
+		LOG(("Sync Error: could not load a packet, %1.").arg(error.type()));
+		if (const auto wait = FloodWait(error)) {
+			_pausedTill = Now() + wait;
+			stopPackets();
+		}
+		loadPackets();
+	}).handleFloodErrors().toDC(home
+		? MTP::ShiftedDcId(0)
+		: MTP::downloadDcId(file->dcId, 0)).send();
+}
+
+void Engine::stopPackets() {
+	for (const auto &[index, requestId] : base::take(_packetLoads)) {
+		_api.request(requestId).cancel();
+	}
+	for (const auto &post : _slice) {
+		if (post.file) {
+			post.file->started = true;
+		}
+	}
+}
+
 void Engine::process() {
 	auto posts = base::take(_slice);
 	ranges::sort(posts, ranges::less(), &ChannelPost::id);
@@ -574,14 +768,16 @@ void Engine::process() {
 	auto needs = std::vector<std::pair<QString, QString>>();
 	auto unreadable = false;
 	for (const auto &post : posts) {
-		const auto retry = _retryAfter.find(post.id);
-		if (post.id <= _state->cursor()
-			|| _state->processed(post.id)
-			|| _downloading.contains(post.id)
-			|| (retry != end(_retryAfter) && retry->second > now)) {
+		if (skipPost(post, now)) {
+			continue;
+		} else if (post.file && !post.file->loaded) {
+			_retryAfter[post.id] = now + kDownloadRetry;
+			_state->waiting(post.id, post.date);
 			continue;
 		}
-		const auto decoded = _codec->decode(post.text, post.id);
+		const auto decoded = post.file
+			? _codec->decodeFile(post.file->data, post.id)
+			: _codec->decode(post.text, post.id);
 		switch (decoded.type) {
 		case PostType::Packet: {
 			const auto &packet = decoded.packet;
@@ -753,21 +949,22 @@ void Engine::finishDownload(int postId, bool success) {
 }
 
 void Engine::sendNext() {
-	if (_sending || _sendId || _partTimer.isActive()) {
+	if (_sending || _sendId) {
 		return;
 	}
 	auto packet = _state->nextPacket(DeviceName(), SystemName(), Now());
 	if (!packet) {
 		return;
 	}
-	auto parts = _codec->encode(*packet);
-	if (parts.empty()) {
+	auto file = _codec->encode(*packet);
+	if (!file) {
 		_state->failed(*packet, Now());
 		return;
 	}
 	_sending = Sending{
 		.packet = std::move(*packet),
-		.parts = std::move(parts),
+		.file = std::move(*file),
+		.fileId = base::RandomValue<uint64>(),
 	};
 	sendPart();
 }
@@ -775,35 +972,32 @@ void Engine::sendNext() {
 void Engine::sendPart() {
 	if (!_sending || !_channel) {
 		return;
+	} else if (_sending->part >= PartsCount(_sending->file)) {
+		sendPacket();
+		return;
 	}
-	auto options = Api::SendOptions();
-	applyGhostScheduling(_session, options, kTextGhostDelay, _channel);
-	using Flag = MTPmessages_SendMessage::Flag;
-	_sendId = _api.request(MTPmessages_SendMessage(
-		MTP_flags(Flag::f_no_webpage
-			| Flag::f_silent
-			| (options.scheduled ? Flag::f_schedule_date : Flag())),
-		_channel->input(),
-		MTPInputReplyTo(),
-		MTP_string(_sending->parts[_sending->index]),
-		MTP_long(base::RandomValue<uint64>()),
-		MTPReplyMarkup(),
-		MTPVector<MTPMessageEntity>(),
-		MTP_int(options.scheduled),
-		MTPint(),
-		MTPInputPeer(),
-		MTPInputQuickReplyShortcut(),
-		MTPlong(),
-		MTPlong(),
-		MTPSuggestedPost(),
-		MTPInputRichMessage()
+	_sendId = _api.request(SavePacketPart(
+		_sending->file,
+		_sending->fileId,
+		_sending->part
+	)).done([=] {
+		_sendId = 0;
+		++_sending->part;
+		sendPart();
+	}).fail([=](const MTP::Error &error) {
+		_sendId = 0;
+		sendFailed(error);
+	}).handleFloodErrors().send();
+}
+
+void Engine::sendPacket() {
+	_sendId = _api.request(SendPacketFile(
+		_channel,
+		_sending->file,
+		_sending->fileId
 	)).done([=](const MTPUpdates &result) {
 		_sendId = 0;
 		_session->api().applyUpdates(result);
-		if (++_sending->index < int(_sending->parts.size())) {
-			_partTimer.callOnce(kPartPause);
-			return;
-		}
 		_state->sent(_sending->packet, Now());
 		_sending = std::nullopt;
 		_nextFetch = std::min(_nextFetch, Now() + kFetchSoon);
@@ -888,12 +1082,14 @@ void Engine::upload(const QString &key, const QString &source) {
 				saveDelayed();
 				return;
 			}
+			const auto caption = _codec->encode(MediaHeader{
+				.dev = _state->dev(),
+				.key = key,
+				.size = size,
+			});
 			list.files.front().caption = TextWithTags{
-				_codec->encode(MediaHeader{
-					.dev = _state->dev(),
-					.key = key,
-					.size = size,
-				}),
+				caption,
+				{ { 0, int(caption.size()), Ui::InputField::kTagSpoiler } },
 			};
 			auto options = Api::SendOptions();
 			options.silent = true;
@@ -991,7 +1187,10 @@ void Start() {
 				return session != nullptr;
 			}) | rpl::on_next([](Main::Session *session) {
 				session->lifetime().add([=] { Engines.remove(session); });
-				Engines.emplace(session, std::make_unique<Engine>(session));
+				Engines.emplace(
+					session,
+					std::make_unique<Engine>(session)
+				).first->second->refreshChannelRow();
 			}, raw->lifetime());
 		}
 	};

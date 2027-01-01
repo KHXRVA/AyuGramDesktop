@@ -63,22 +63,26 @@ public:
 	void setEnabled(bool enabled);
 	void setPaused(bool paused);
 	void setMediaLimit(int megabytes);
+	void refreshChannelRow();
 	void checkNow();
 
 	void noticeDeleted(not_null<HistoryItem*> item);
 	void noticeEdited(not_null<HistoryItem*> item);
 
 private:
+	struct IncomingFile;
 	struct ChannelPost {
 		int id = 0;
 		TimeId date = 0;
 		QString text;
 		DocumentData *document = nullptr;
+		std::shared_ptr<IncomingFile> file;
 	};
 	struct Sending {
 		Packet packet;
-		std::vector<QString> parts;
-		int index = 0;
+		PacketFile file;
+		uint64 fileId = 0;
+		int part = 0;
 	};
 	struct Uploading {
 		QString path;
@@ -92,6 +96,8 @@ private:
 	};
 
 	[[nodiscard]] static double Now();
+	[[nodiscard]] static std::shared_ptr<IncomingFile> PacketFileFrom(
+		const MTPDocument &document);
 	[[nodiscard]] QString folder() const;
 	[[nodiscard]] QString settingsPath() const;
 	void load();
@@ -109,13 +115,18 @@ private:
 	void fetch();
 	void fetchSlice(int offsetId);
 	void parseSlice(const MTPmessages_Messages &result);
+	void loadPackets();
+	void loadPacketPart(int index);
+	void stopPackets();
 	void process();
+	[[nodiscard]] bool skipPost(const ChannelPost &post, double now) const;
 	void startDownload(const ChannelPost &post, const MediaHeader &header);
 	void checkDownloads();
 	void finishDownload(int postId, bool success);
 
 	void sendNext();
 	void sendPart();
+	void sendPacket();
 	void sendFailed(const MTP::Error &error);
 	void sendMedia();
 	void upload(const QString &key, const QString &source);
@@ -151,6 +162,8 @@ private:
 	mtpRequestId _sendId = 0;
 	mtpRequestId _removeId = 0;
 	std::vector<ChannelPost> _slice;
+	base::flat_map<int, mtpRequestId> _packetLoads;
+	double _packetsDeadline = 0.;
 	std::optional<Sending> _sending;
 	base::flat_map<QString, Uploading> _uploading;
 	base::flat_map<int, Downloading> _downloading;
@@ -158,7 +171,6 @@ private:
 
 	base::Timer _tickTimer;
 	base::Timer _saveTimer;
-	base::Timer _partTimer;
 	rpl::event_stream<> _changes;
 	rpl::lifetime _runLifetime;
 

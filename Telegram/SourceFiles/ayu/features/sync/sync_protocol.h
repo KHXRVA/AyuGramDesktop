@@ -50,6 +50,11 @@ struct Packet {
 	friend inline bool operator==(const Packet &, const Packet &) = default;
 };
 
+struct PacketFile {
+	QString name;
+	QByteArray data;
+};
+
 struct MediaHeader {
 	QString dev;
 	QString key;
@@ -79,8 +84,10 @@ class Codec final {
 public:
 	explicit Codec(Key key);
 
-	[[nodiscard]] std::vector<QString> encode(const Packet &packet) const;
-	[[nodiscard]] std::vector<QString> encode(
+	[[nodiscard]] static bool IsPacketFile(const QString &name, qint64 size);
+	[[nodiscard]] std::optional<PacketFile> encode(
+		const Packet &packet) const;
+	[[nodiscard]] std::optional<PacketFile> encode(
 		const Packet &packet,
 		const QString &id,
 		const QByteArray &nonce) const;
@@ -90,6 +97,7 @@ public:
 		const QString &id,
 		const QByteArray &nonce) const;
 	[[nodiscard]] Post decode(const QString &text, int postId);
+	[[nodiscard]] Post decodeFile(const QByteArray &file, int postId) const;
 
 private:
 	struct Parts {
@@ -104,6 +112,11 @@ private:
 		const QByteArray &data,
 		const QString &prefix,
 		const QString &id) const;
+
+	[[nodiscard]] Post openPacket(
+		const QByteArray &data,
+		const QString &id,
+		std::vector<int> ids) const;
 
 	const Key _key;
 	const QByteArray _packetKey;

@@ -25,13 +25,16 @@ constexpr auto kNonceSize = 12;
 constexpr auto kTagSize = 16;
 constexpr auto kSecretSize = 32;
 constexpr auto kSaltSize = 32;
-constexpr auto kPartSize = 2900;
+constexpr auto kPacketIdSize = 12;
+constexpr auto kMaxPacketFile = qint64(4 * 1024 * 1024);
 constexpr auto kMaxParts = 1000;
 constexpr auto kChunkSize = 1024 * 1024;
 
 const auto kKeyPrefix = QStringLiteral("yoru-sync");
 const auto kPacketPrefix = QStringLiteral("YORU1");
 const auto kMediaPrefix = QStringLiteral("YORU1M");
+const auto kPacketSuffix = QStringLiteral(".yorusync");
+const auto kPacketMagic = QByteArrayLiteral("YORUPKT1");
 const auto kMediaMagic = QByteArrayLiteral("YORUMED1");
 
 constexpr auto kBase64 = QByteArray::Base64UrlEncoding
@@ -304,11 +307,15 @@ QByteArray Codec::associated(
 		+ QString::number(_key.accountId)).toUtf8();
 }
 
-std::vector<QString> Codec::encode(const Packet &packet) const {
+bool Codec::IsPacketFile(const QString &name, qint64 size) {
+	return name.endsWith(kPacketSuffix) && (size <= kMaxPacketFile);
+}
+
+std::optional<PacketFile> Codec::encode(const Packet &packet) const {
 	return encode(packet, RandomId(), RandomBytes(kNonceSize));
 }
 
-std::vector<QString> Codec::encode(
+std::optional<PacketFile> Codec::encode(
 		const Packet &packet,
 		const QString &id,
 		const QByteArray &nonce) const {
@@ -325,22 +332,16 @@ std::vector<QString> Codec::encode(
 		{ QStringLiteral("cur"), packet.cur },
 		{ QStringLiteral("ev"), events },
 	}), associated(kPacketPrefix, id));
-	if (!sealed) {
-		return {};
+	const auto header = kPacketMagic + id.toLatin1();
+	if (!sealed
+		|| header.size() != kPacketMagic.size() + kPacketIdSize
+		|| (header.size() + nonce.size() + sealed->size() > kMaxPacketFile)) {
+		return std::nullopt;
 	}
-	const auto data = nonce + *sealed;
-	const auto count = int((data.size() + kPartSize - 1) / kPartSize);
-	auto result = std::vector<QString>();
-	for (auto i = 0; i != count; ++i) {
-		result.push_back(QStringList{
-			kPacketPrefix,
-			id,
-			QString::number(i + 1),
-			QString::number(count),
-			ToBase64(data.mid(i * kPartSize, kPartSize)),
-		}.join(':'));
-	}
-	return result;
+	return PacketFile{
+		.name = id + kPacketSuffix,
+		.data = header + nonce + *sealed,
+	};
 }
 
 QString Codec::encode(const MediaHeader &header) const {
@@ -438,9 +439,27 @@ Post Codec::decode(const QString &text, int postId) {
 		}
 		combined.append(j->second);
 	}
-	const auto object = open(combined, kPacketPrefix, id);
+	return openPacket(combined, id, ready.ids);
+}
+
+Post Codec::decodeFile(const QByteArray &file, int postId) const {
+	const auto headerSize = kPacketMagic.size() + kPacketIdSize;
+	if (file.size() <= headerSize || !file.startsWith(kPacketMagic)) {
+		return Post{ .type = PostType::Foreign };
+	}
+	return openPacket(
+		file.mid(headerSize),
+		QString::fromLatin1(file.mid(kPacketMagic.size(), kPacketIdSize)),
+		{ postId });
+}
+
+Post Codec::openPacket(
+		const QByteArray &data,
+		const QString &id,
+		std::vector<int> ids) const {
+	const auto object = open(data, kPacketPrefix, id);
 	if (!object) {
-		return unreadable;
+		return Post{ .type = PostType::Unreadable };
 	}
 	auto result = Post{
 		.type = PostType::Packet,
@@ -451,7 +470,7 @@ Post Codec::decode(const QString &text, int postId) {
 			.time = object->value(QStringLiteral("time")).toInt(),
 			.cur = object->value(QStringLiteral("cur")).toInt(),
 		},
-		.ids = ready.ids,
+		.ids = std::move(ids),
 	};
 	for (const auto &event : object->value(
 			QStringLiteral("ev")).toArray()) {

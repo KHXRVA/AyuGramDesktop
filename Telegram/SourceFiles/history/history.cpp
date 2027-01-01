@@ -90,6 +90,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_settings.h"
 #include "ayu/data/deleted_injector.h"
 #include "ayu/features/filters/filters_unread.h"
+#include "ayu/features/sync/sync_engine.h"
 #include "ayu/ayu_state.h"
 
 
@@ -3736,6 +3737,8 @@ bool History::shouldBeInChatList() const {
 			&& (community->flags() & ChannelDataFlag::CommunityCollapsed);
 	} else if (const auto broadcast = peer->asChannel()
 		; broadcast && broadcast->inNews()) {
+		return false;
+	} else if (AyuSync::IsSyncPeer(peer)) {
 		return false;
 	} else if (isPinnedDialog(FilterId())) {
 		return true;
