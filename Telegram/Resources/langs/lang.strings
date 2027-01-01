@@ -10574,7 +10574,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SyncNow" = "Check Now";
 "ayu_SyncOpenChannel" = "Open the Channel";
 "ayu_SyncKey" = "Show Key";
-"ayu_SyncKeyNote" = "To connect one more device, open this page there and scan the key. Without the key nobody can read the channel, not even you.";
+"ayu_SyncKeyNote" = "On the other phone open Yoru, Sync and scan the code from there: the regular camera does not understand it. On a computer, copy the key and paste it. Without the key nobody can read the channel, not even you.";
 "ayu_SyncKeyCopy" = "Copy Key";
 "ayu_SyncKeyCopied" = "Key copied";
 "ayu_SyncMedia" = "Media";

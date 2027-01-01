@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE: ghcr.io/telegramdesktop/tdesktop/centos_env@sha256:7580a4cdcc8196a6a1477298581a98e142ef88a9f4223e9fc8c8826864a9ae6e
+  IMAGE: ghcr.io/telegramdesktop/tdesktop/centos_env@sha256:d964d2e6a421e3b871f1cda6abd3a9a795bff1cdbc6833d3fd94d51892889ae3
 
 jobs:
   app:
