@@ -439,7 +439,7 @@ void from_json(const nlohmann::json &j, MessageShotSettings &s) {
 	s._blurAvatars = ValueOr(j, "blurAvatars", false);
 	s._blurNames = ValueOr(j, "blurNames", false);
 	s._shotStyle = std::clamp(ValueOr(j, "shotStyle", 0), 0, 2);
-	s._gradientPreset = std::clamp(ValueOr(j, "gradientPreset", 0), 0, 7);
+	s._gradientPreset = std::clamp(ValueOr(j, "gradientPreset", 0), 0, 8);
 	s._embeddedThemeType = ValueOr(j, "embeddedThemeType", ValueOr(j, "themeType", -1));
 	s._embeddedThemeAccentColor = ValueOr(j, "embeddedThemeAccentColor", ValueOr(j, "themeAccentColor", uint32(0)));
 	s._cloudThemeId = ValueOr(j, "cloudThemeId", uint64(0));

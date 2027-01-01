@@ -395,6 +395,7 @@ void MessageShotBox::setupContent() {
 			tr::ayu_MessageShotGradientNight(tr::now),
 			tr::ayu_MessageShotGradientPeach(tr::now),
 			tr::ayu_MessageShotGradientPlain(tr::now),
+			tr::ayu_MessageShotAvatarsHidden(tr::now),
 		},
 		shotSettings.gradientPreset(),
 		[](int index) {

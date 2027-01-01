@@ -10506,7 +10506,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_MessageShotStyleCards" = "Cards";
 "ayu_MessageShotStyleCode" = "Code window";
 "ayu_MessageShotGradient" = "Background";
-"ayu_MessageShotGradientNone" = "Theme";
+"ayu_MessageShotGradientNone" = "Chat wallpaper";
 "ayu_MessageShotGradientPurple" = "Purple";
 "ayu_MessageShotGradientOcean" = "Ocean";
 "ayu_MessageShotGradientSunset" = "Sunset";

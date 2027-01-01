@@ -113,7 +113,7 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_MessageShotStyleCards", "Карточки" },
 	{ "ayu_MessageShotStyleCode", "Окно кода" },
 	{ "ayu_MessageShotGradient", "Фон" },
-	{ "ayu_MessageShotGradientNone", "Тема" },
+	{ "ayu_MessageShotGradientNone", "Обои чата" },
 	{ "ayu_MessageShotGradientPurple", "Фиолетовый" },
 	{ "ayu_MessageShotGradientOcean", "Океан" },
 	{ "ayu_MessageShotGradientSunset", "Закат" },

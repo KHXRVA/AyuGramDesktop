@@ -7,6 +7,7 @@
 #include "ayu/features/message_shot/message_shot.h"
 
 #include "ayu/ui/boxes/message_shot_box.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "ayu/ui/message_history/history_inner.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "ayu/ayu_settings.h"
@@ -304,8 +305,14 @@ namespace {
 QImage renderBackground(
 		not_null<Window::SessionController*> controller,
 		QSize size) {
-	const auto background = getPersistedBackground().value_or(
-		controller->defaultChatTheme()->background());
+	const auto chosen = getPersistedBackground();
+	const auto background = chosen
+		? *chosen
+		: Window::Theme::IsNightMode()
+		? Ui::ChatThemeBackground{
+			.colorForFill = makeDefaultBackgroundColor(),
+		}
+		: defaultThemeBackground();
 	auto result = QImage(
 		size * style::DevicePixelRatio(),
 		QImage::Format_ARGB32_Premultiplied);
@@ -454,6 +461,7 @@ constexpr auto kCodePadding = 14;
 constexpr auto kGlassBlurRadius = 24;
 constexpr auto kGlassOpacity = 0.72;
 constexpr auto kWallpaperMinScale = 0.4;
+constexpr auto kHiddenPreset = 8;
 constexpr auto kPreloadTimeout = crl::time(3000);
 constexpr auto kRefreshDelays = { crl::time(500), crl::time(1500) };
 
@@ -461,6 +469,7 @@ struct Wallpaper {
 	Window::SessionController *controller = nullptr;
 	Ui::ChatTheme *theme = nullptr;
 	QSize size;
+	bool stock = false;
 	bool visible = true;
 };
 
@@ -533,15 +542,15 @@ void PaintBackground(
 		const QRect &rect,
 		int gradientPreset,
 		const Wallpaper &wallpaper) {
-	if (gradientPreset > 0
-		|| !wallpaper.theme
-		|| wallpaper.size.isEmpty()) {
-		p.fillRect(rect, GradientPreset(gradientPreset, rect));
-		return;
-	} else if (wallpaper.controller && getPersistedBackground()) {
+	if (wallpaper.stock) {
 		p.drawImage(
 			rect.topLeft(),
 			renderBackground(wallpaper.controller, rect.size()));
+		return;
+	} else if (gradientPreset > 0
+		|| !wallpaper.theme
+		|| wallpaper.size.isEmpty()) {
+		p.fillRect(rect, GradientPreset(gradientPreset, rect));
 		return;
 	}
 	const auto full = wallpaper.size;
@@ -1062,11 +1071,16 @@ void Make(
 			});
 		}
 
+		const auto content = controller->content();
 		const auto wallpaper = Wallpaper{
 			.controller = controller.get(),
 			.theme = controller->currentChatTheme().get(),
-			.size = controller->content()->size(),
-			.visible = showBackground,
+			.size = (AyuGlass::Enabled()
+				? AyuGlass::Canvas(content).size()
+				: content->size()),
+			.stock = !showBackground,
+			.visible = (gradientPreset != kHiddenPreset)
+				|| !showBackground,
 		};
 		auto result = (shotStyle == 1)
 			? ComposeCards(parts, wallpaper, gradientPreset)
