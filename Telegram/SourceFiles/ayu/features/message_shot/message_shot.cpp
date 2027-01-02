@@ -921,10 +921,15 @@ void Make(
 	struct MediaPreload {
 		std::vector<std::shared_ptr<Data::PhotoMedia>> photos;
 		std::vector<std::shared_ptr<Data::DocumentMedia>> documents;
+		base::flat_map<not_null<PeerData*>, Ui::PeerUserpicView> userpics;
 	};
 	auto preload = std::make_shared<MediaPreload>();
 
 	for (const auto &message : messages) {
+		const auto from = message->displayFrom();
+		if (from && !preload->userpics.contains(from)) {
+			preload->userpics.emplace(from, from->createUserpicView());
+		}
 		if (!message->media()) {
 			continue;
 		}
@@ -986,10 +991,6 @@ void Make(
 			}
 		}
 
-		auto userpics = base::flat_map<
-			not_null<PeerData*>,
-			Ui::PeerUserpicView>();
-
 		struct Drawn {
 			QImage image;
 			QRect bounds;
@@ -1031,7 +1032,7 @@ void Make(
 					PaintShotUserpic(
 						p,
 						message,
-						userpics,
+						preload->userpics,
 						st::msgMargin.left(),
 						height - st::msgPhotoSize,
 						width,
@@ -1115,7 +1116,14 @@ void Make(
 		}
 	}, state->lifetime);
 
-	if (preload->documents.empty() && preload->photos.empty()) {
+	const auto userpicsLoading = [=] {
+		return ranges::any_of(preload->userpics, [](const auto &entry) {
+			return Ui::PeerUserpicLoading(entry.second);
+		});
+	};
+	if (preload->documents.empty()
+		&& preload->photos.empty()
+		&& !userpicsLoading()) {
 		FinishPreload(state);
 		return;
 	}
@@ -1136,7 +1144,7 @@ void Make(
 				return false;
 			}
 		}
-		return true;
+		return !userpicsLoading();
 	}) | rpl::take(1) | rpl::on_next(crl::guard(box, [=] {
 		FinishPreload(weak.lock());
 	}), state->loading);
