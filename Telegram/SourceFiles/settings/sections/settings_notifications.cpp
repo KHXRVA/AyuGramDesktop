@@ -8,6 +8,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_notifications.h"
 
 #include "ayu/ayu_settings.h"
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 
 #include "api/api_authorizations.h"
 #include "api/api_reactions_notify_settings.h"
@@ -25,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_account.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
+#include "mainwidget.h"
 #include "mainwindow.h"
 #include "platform/platform_notifications_manager.h"
 #include "settings/sections/settings_main.h"
@@ -38,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/chat/chat_theme.h"
 #include "ui/controls/chat_service_checkbox.h"
 #include "ui/effects/animations.h"
+#include "ui/image/image_prepare.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/discrete_sliders.h"
@@ -52,6 +56,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/section_widget.h"
 #include "window/window_session_controller.h"
 
+#include "styles/style_ayu_styles.h"
 #include "styles/style_background_preview_box.h"
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
@@ -399,15 +404,44 @@ void NotificationsCount::paintEvent(QPaintEvent *e) {
 	auto contentLeft = getContentLeft();
 
 	auto screenRect = getScreenRect();
+	const auto classic = AyuUiSettings::isClassicDesign();
 	p.fillRect(
 		screenRect.x(),
 		screenRect.y(),
 		st::notificationsBoxScreenSize.width(),
 		st::notificationsBoxScreenSize.height(),
 		st::notificationsBoxScreenBg);
+	if (!classic) {
+		const auto full = _controller->content()->size();
+		const auto scale = std::max(
+			screenRect.width() / float64(std::max(full.width(), 1)),
+			screenRect.height() / float64(std::max(full.height(), 1)));
+		p.save();
+		p.setClipRect(screenRect);
+		p.setRenderHint(QPainter::SmoothPixmapTransform);
+		p.translate(QRectF(screenRect).center());
+		p.scale(scale, scale);
+		p.translate(-full.width() / 2., -full.height() / 2.);
+		Window::SectionWidget::PaintBackground(
+			p,
+			_controller->defaultChatTheme().get(),
+			full,
+			QRect(QPoint(), full),
+			true);
+		p.restore();
+	}
 
 	auto monitorTop = 0;
-	st::notificationsBoxMonitor.paint(p, contentLeft, monitorTop, width());
+	if (classic) {
+		st::notificationsBoxMonitor.paint(p, contentLeft, monitorTop, width());
+	} else {
+		st::notificationsBoxMonitor.paint(
+			p,
+			contentLeft,
+			monitorTop,
+			width(),
+			anim::color(st::boxBg, st::windowSubTextFg, 0.45));
+	}
 
 	for (int corner = 0; corner != 4; ++corner) {
 		auto screenCorner = static_cast<ScreenCorner>(corner);
@@ -516,12 +550,17 @@ void NotificationsCount::prepareNotificationSampleSmall() {
 		QSize(width, height) * style::DevicePixelRatio(),
 		QImage::Format_ARGB32_Premultiplied);
 	sampleImage.setDevicePixelRatio(style::DevicePixelRatio());
-	sampleImage.fill(st::notificationBg->c);
+	const auto classic = AyuUiSettings::isClassicDesign();
+	sampleImage.fill(classic ? st::notificationBg->c : QColor(0, 0, 0, 0));
 	{
 		auto p = QPainter(&sampleImage);
 		auto hq = PainterHighQualityEnabler(p);
 
 		p.setPen(Qt::NoPen);
+		if (!classic) {
+			p.setBrush(st::notificationBg);
+			p.drawRoundedRect(0, 0, width, height, height / 4., height / 4.);
+		}
 
 		auto padding = height / 8;
 		auto userpicSize = height - 2 * padding;
@@ -556,12 +595,15 @@ void NotificationsCount::prepareNotificationSampleSmall() {
 
 void NotificationsCount::prepareNotificationSampleUserpic() {
 	if (_notificationSampleUserpic.isNull()) {
+		auto userpic = Window::LogoNoMargin().scaled(
+			st::notifyPhotoSize * style::DevicePixelRatio(),
+			st::notifyPhotoSize * style::DevicePixelRatio(),
+			Qt::IgnoreAspectRatio,
+			Qt::SmoothTransformation);
 		_notificationSampleUserpic = Ui::PixmapFromImage(
-			Window::LogoNoMargin().scaled(
-				st::notifyPhotoSize * style::DevicePixelRatio(),
-				st::notifyPhotoSize * style::DevicePixelRatio(),
-				Qt::IgnoreAspectRatio,
-				Qt::SmoothTransformation));
+			AyuUiSettings::isClassicDesign()
+				? std::move(userpic)
+				: Images::Circle(std::move(userpic)));
 		_notificationSampleUserpic.setDevicePixelRatio(
 			style::DevicePixelRatio());
 	}
@@ -574,13 +616,16 @@ void NotificationsCount::prepareNotificationSampleLarge() {
 		h * style::DevicePixelRatio(),
 		QImage::Format_ARGB32_Premultiplied);
 	sampleImage.setDevicePixelRatio(style::DevicePixelRatio());
-	sampleImage.fill(st::notificationBg->c);
+	const auto classic = AyuUiSettings::isClassicDesign();
+	sampleImage.fill(classic ? st::notificationBg->c : QColor(0, 0, 0, 0));
 	{
 		auto p = QPainter(&sampleImage);
-		p.fillRect(0, 0, w - st::notifyBorderWidth, st::notifyBorderWidth, st::notifyBorder->b);
-		p.fillRect(w - st::notifyBorderWidth, 0, st::notifyBorderWidth, h - st::notifyBorderWidth, st::notifyBorder->b);
-		p.fillRect(st::notifyBorderWidth, h - st::notifyBorderWidth, w - st::notifyBorderWidth, st::notifyBorderWidth, st::notifyBorder->b);
-		p.fillRect(0, st::notifyBorderWidth, st::notifyBorderWidth, h - st::notifyBorderWidth, st::notifyBorder->b);
+		if (classic) {
+			p.fillRect(0, 0, w - st::notifyBorderWidth, st::notifyBorderWidth, st::notifyBorder->b);
+			p.fillRect(w - st::notifyBorderWidth, 0, st::notifyBorderWidth, h - st::notifyBorderWidth, st::notifyBorder->b);
+			p.fillRect(st::notifyBorderWidth, h - st::notifyBorderWidth, w - st::notifyBorderWidth, st::notifyBorderWidth, st::notifyBorder->b);
+			p.fillRect(0, st::notifyBorderWidth, st::notifyBorderWidth, h - st::notifyBorderWidth, st::notifyBorder->b);
+		}
 
 		prepareNotificationSampleUserpic();
 		p.drawPixmap(st::notifyPhotoPos.x(), st::notifyPhotoPos.y(), _notificationSampleUserpic);
@@ -760,7 +805,11 @@ NotificationsCount::SampleWidget::SampleWidget(
 		| Qt::Tool);
 	setAttribute(Qt::WA_MacAlwaysShowToolWindow);
 	setAttribute(Qt::WA_TransparentForMouseEvents);
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	if (AyuUiSettings::isClassicDesign()) {
+		setAttribute(Qt::WA_OpaquePaintEvent);
+	} else {
+		setAttribute(Qt::WA_TranslucentBackground);
+	}
 
 	setWindowOpacity(0.);
 	show();
@@ -783,6 +832,9 @@ void NotificationsCount::SampleWidget::hideFast() {
 
 void NotificationsCount::SampleWidget::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
+	if (!AyuUiSettings::isClassicDesign()) {
+		AyuGlass::FillNotification(p, rect(), st::webLookNotifyRadius);
+	}
 	p.drawPixmap(0, 0, _cache);
 }
 
