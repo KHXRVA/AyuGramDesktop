@@ -107,6 +107,26 @@ QRect Message::bubblelessRowRect() const {
 	return QRect(0, top, width(), bottom - top);
 }
 
+bool Message::softRowSelection() const {
+	return delegate()->elementBubblelessIncoming()
+		&& !AyuUiSettings::isClassicDesign();
+}
+
+int Message::softAttachedSkip() const {
+	return 3 * st::lineWidth;
+}
+
+QRect Message::softSelectionRect() const {
+	if (bubbleless()) {
+		return bubblelessRowRect();
+	}
+	const auto top = marginTop() - (isAttachedToPrevious()
+		? softAttachedSkip()
+		: st::msgMargin.bottom());
+	const auto bottom = height() - marginBottom() + st::msgMargin.bottom();
+	return QRect(0, top, width(), bottom - top);
+}
+
 QRect Message::bubblelessContentRect() const {
 	const auto media = this->media();
 	const auto column = bubblelessColumnWidth(width());

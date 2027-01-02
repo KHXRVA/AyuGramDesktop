@@ -1735,7 +1735,8 @@ void Element::paintCustomHighlight(
 	const auto o = p.opacity();
 	p.setOpacity(o * context.highlight.opacity);
 	const auto row = QRect(0, y, width(), height);
-	if (bubbleless() && !AyuUiSettings::isClassicDesign()) {
+	if (delegate()->elementBubblelessIncoming()
+		&& !AyuUiSettings::isClassicDesign()) {
 		FillPlainRowSelection(p, row, context.st->msgSelectOverlay());
 	} else {
 		p.fillRect(row, context.st->msgSelectOverlay());

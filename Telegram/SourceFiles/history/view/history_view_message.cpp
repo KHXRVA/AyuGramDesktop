@@ -1784,7 +1784,9 @@ int Message::marginTop() const {
 		if (bubbleless()) {
 			result += bubblelessSkipTop();
 		} else if (isAttachedToPrevious()) {
-			result += st::msgMarginTopAttached;
+			result += softRowSelection()
+				? softAttachedSkip()
+				: st::msgMarginTopAttached;
 		} else {
 			result += st::msgMargin.top();
 		}
@@ -1858,6 +1860,14 @@ void Message::draw(QPainter &p, PaintContext context) const {
 		item->history()->session().factchecks().requestFor(item);
 	}
 
+	const auto wholeSelected = context.selected();
+	const auto softSelected = wholeSelected && softRowSelection();
+	if (softSelected) {
+		context.selection = TextSelection();
+		context.fullMessageSelected = false;
+		context.messageSelection = nullptr;
+	}
+
 	const auto stm = context.messageStyle();
 	const auto bubble = drawBubble();
 
@@ -1916,7 +1926,7 @@ void Message::draw(QPainter &p, PaintContext context) const {
 		gForIntervals.setHeight(gForIntervals.height() - keyboardHeight);
 	}
 
-	auto mediaSelectionIntervals = (!context.selected() && mediaDisplayed)
+	auto mediaSelectionIntervals = (!wholeSelected && mediaDisplayed)
 		? media->getBubbleSelectionIntervals(context.selection)
 		: std::vector<Ui::BubbleSelectionInterval>();
 	auto localMediaTop = 0;
@@ -1964,8 +1974,8 @@ void Message::draw(QPainter &p, PaintContext context) const {
 				FillPlainRowSelection(p, rect, context.st->msgSelectOverlay());
 			}
 		};
-		if (bubbleless() && context.selected()) {
-			fillSelected(bubblelessRowRect(), stm->msgBg);
+		if (softSelected || (bubbleless() && wholeSelected)) {
+			fillSelected(softSelectionRect(), stm->msgBg);
 		} else if (bubbleless()) {
 			const auto &selected = context.st->messageStyle(
 				context.outbg,
@@ -2423,7 +2433,7 @@ void Message::draw(QPainter &p, PaintContext context) const {
 		if (!context.skipSelectionCheck) {
 			const auto progress = selectionModeResult.progress;
 			if (progress <= 1.) {
-				if (context.selected()) {
+				if (wholeSelected) {
 					const auto gray = context.st->grayOutgoing();
 					if (!_selectionRoundCheckbox
 						|| (_selectionCheckGray != 0) != gray) {
@@ -2438,7 +2448,7 @@ void Message::draw(QPainter &p, PaintContext context) const {
 				}
 				if (_selectionRoundCheckbox) {
 					_selectionRoundCheckbox->setChecked(
-						context.selected(),
+						wholeSelected,
 						anim::type::normal);
 				}
 				const auto o = ScopedPainterOpacity(p, progress);

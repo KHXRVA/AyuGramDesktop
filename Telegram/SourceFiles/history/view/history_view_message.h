@@ -480,6 +480,9 @@ private:
 	[[nodiscard]] int bubblelessSkipTop() const;
 	[[nodiscard]] int bubblelessSkipBottom() const;
 	[[nodiscard]] QRect bubblelessRowRect() const;
+	[[nodiscard]] bool softRowSelection() const;
+	[[nodiscard]] int softAttachedSkip() const;
+	[[nodiscard]] QRect softSelectionRect() const;
 	[[nodiscard]] QRect bubblelessContentRect() const;
 	[[nodiscard]] QRect servicePreMessageRect(QRect content) const;
 	[[nodiscard]] int plainHeaderHeight() const;
