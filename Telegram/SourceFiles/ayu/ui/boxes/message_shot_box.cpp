@@ -26,6 +26,7 @@
 #include "ui/layers/generic_box.h"
 #include "ui/toast/toast.h"
 #include "ui/widgets/buttons.h"
+#include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "ui/vertical_list.h"
 
@@ -226,6 +227,13 @@ void MessageShotBox::setupContent() {
 	const auto generation = content->lifetime().make_state<int>(0);
 	const auto weak = base::make_weak(this);
 
+	const auto boxWidth = content->lifetime().make_state<
+		rpl::variable<int>>(0);
+	const auto boxWidthFor = [](const QImage &image) {
+		return image.width() / style::DevicePixelRatio()
+			+ (st::boxPadding.left() + st::boxPadding.right()) * 4;
+	};
+
 	const auto updatePreview = [=] {
 		const auto currentGeneration = ++(*generation);
 		AyuFeatures::MessageShot::Make(this, _config, [=](
@@ -237,6 +245,10 @@ void MessageShotBox::setupContent() {
 
 			if (final || imageView->getImage().isNull()) {
 				imageView->setImage(image);
+				const auto needed = boxWidthFor(image);
+				if (boxWidth->current() && boxWidth->current() < needed) {
+					*boxWidth = needed;
+				}
 			}
 			firstPreviewLatch->countDown();
 		});
@@ -322,7 +334,22 @@ void MessageShotBox::setupContent() {
 			Ui::LayerOption::KeepOther);
 	});
 
+	const auto codeStyle = content->lifetime().make_state<
+		rpl::variable<bool>>(shotSettings.shotStyle() == 2);
+	const auto bubblesOnly = [&] {
+		const auto wrap = content->add(
+			object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+				content,
+				object_ptr<Ui::VerticalLayout>(content)));
+		wrap->toggleOn(codeStyle->value() | rpl::map([](bool code) {
+			return !code;
+		}));
+		wrap->finishAnimating();
+		return wrap->entity();
+	};
+
 	const auto addChoice = [&](
+			not_null<Ui::VerticalLayout*> container,
 			rpl::producer<QString> title,
 			std::vector<QString> options,
 			int initial,
@@ -333,7 +360,7 @@ void MessageShotBox::setupContent() {
 		const auto name = content->lifetime().make_state<
 			rpl::variable<QString>>(rpl::duplicate(title));
 		AddButtonWithLabel(
-			content,
+			container,
 			std::move(title),
 			selected->value() | rpl::map([=](int index) {
 				return options[index];
@@ -356,11 +383,12 @@ void MessageShotBox::setupContent() {
 	};
 
 	const auto addToggle = [&](
+			not_null<Ui::VerticalLayout*> container,
 			rpl::producer<QString> title,
 			bool initial,
 			Fn<void(bool)> apply) {
 		const auto toggle = AddButtonWithIcon(
-			content,
+			container,
 			std::move(title),
 			st::settingsButtonNoIcon);
 		toggle->toggleOn(
@@ -374,6 +402,7 @@ void MessageShotBox::setupContent() {
 	};
 
 	addChoice(
+		content,
 		tr::ayu_MessageShotStyle(),
 		{
 			tr::ayu_MessageShotStyleClassic(tr::now),
@@ -381,11 +410,13 @@ void MessageShotBox::setupContent() {
 			tr::ayu_MessageShotStyleCode(tr::now),
 		},
 		shotSettings.shotStyle(),
-		[](int index) {
+		[=](int index) {
 			auto &shot = AyuSettings::getInstance().messageShotSettings();
 			shot.setShotStyle(index);
+			*codeStyle = (index == 2);
 		});
 	addChoice(
+		content,
 		tr::ayu_MessageShotGradient(),
 		{
 			tr::ayu_MessageShotGradientNone(tr::now),
@@ -404,6 +435,7 @@ void MessageShotBox::setupContent() {
 			shot.setGradientPreset(index);
 		});
 	addChoice(
+		bubblesOnly(),
 		tr::ayu_MessageShotAvatars(),
 		{
 			tr::ayu_MessageShotAvatarsNormal(tr::now),
@@ -418,6 +450,7 @@ void MessageShotBox::setupContent() {
 		});
 
 	addToggle(
+		content,
 		tr::ayu_MessageShotShowBackground(),
 		shotSettings.showBackground(),
 		[](bool enabled) {
@@ -426,6 +459,7 @@ void MessageShotBox::setupContent() {
 		});
 
 	addToggle(
+		bubblesOnly(),
 		tr::ayu_MessageShotBlurAvatars(),
 		shotSettings.blurAvatars(),
 		[](bool enabled) {
@@ -434,6 +468,7 @@ void MessageShotBox::setupContent() {
 		});
 
 	addToggle(
+		content,
 		tr::ayu_MessageShotBlurNames(),
 		shotSettings.blurNames(),
 		[](bool enabled) {
@@ -442,6 +477,7 @@ void MessageShotBox::setupContent() {
 		});
 
 	addToggle(
+		content,
 		tr::ayu_MessageShotUseUsernames(),
 		shotSettings.useUsernames(),
 		[](bool enabled) {
@@ -450,6 +486,7 @@ void MessageShotBox::setupContent() {
 		});
 
 	auto latestToggle = addToggle(
+		content,
 		tr::ayu_MessageShotShowDate(),
 		shotSettings.showDate(),
 		[](bool enabled) {
@@ -459,6 +496,7 @@ void MessageShotBox::setupContent() {
 
 	if (hasReactions) {
 		latestToggle = addToggle(
+			bubblesOnly(),
 			tr::ayu_MessageShotShowReactions(),
 			shotSettings.showReactions(),
 			[](bool enabled) {
@@ -469,6 +507,7 @@ void MessageShotBox::setupContent() {
 
 	if (hasHeaderDecorations) {
 		latestToggle = addToggle(
+			bubblesOnly(),
 			tr::ayu_MessageShotShowHeaderDecorations(),
 			shotSettings.showHeaderDecorations(),
 			[](bool enabled) {
@@ -479,6 +518,7 @@ void MessageShotBox::setupContent() {
 
 	if (hasReplies) {
 		latestToggle = addToggle(
+			bubblesOnly(),
 			tr::ayu_MessageShotShowColorfulReplies(),
 			shotSettings.showColorfulReplies(),
 			[=](bool enabled) {
@@ -494,6 +534,7 @@ void MessageShotBox::setupContent() {
 
 	if (hasSpoilers) {
 		latestToggle = addToggle(
+			content,
 			tr::ayu_MessageShotRevealSpoilers(),
 			shotSettings.revealSpoilers(),
 			[](bool enabled) {
@@ -535,9 +576,7 @@ void MessageShotBox::setupContent() {
 	updatePreview();
 	firstPreviewLatch->await(std::chrono::seconds(1));
 
-	const auto boxWidth = imageView->getImage().width()
-			/ style::DevicePixelRatio()
-		+ (st::boxPadding.left() + st::boxPadding.right()) * 4;
+	*boxWidth = boxWidthFor(imageView->getImage());
 
 	boxClosing() | rpl::on_next([=] {
 		AyuFeatures::MessageShot::resetCustomSelected();
@@ -548,7 +587,15 @@ void MessageShotBox::setupContent() {
 			savedSimpleQuotesAndReplies);
 	}, content->lifetime());
 
-	setDimensionsToContent(boxWidth, content);
+	boxWidth->value() | rpl::on_next([=](int width) {
+		content->resizeToWidth(width);
+	}, content->lifetime());
+	rpl::combine(
+		boxWidth->value(),
+		content->heightValue()
+	) | rpl::on_next([=](int width, int height) {
+		setDimensions(width, height);
+	}, content->lifetime());
 
 	scrollToWidget(latestToggle);
 }

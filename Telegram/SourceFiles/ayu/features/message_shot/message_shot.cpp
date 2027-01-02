@@ -13,18 +13,23 @@
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_ui_settings.h"
 #include "base/call_delayed.h"
+#include "base/unixtime.h"
 #include "boxes/abstract_box.h"
+#include "core/ui_integration.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
+#include "data/data_emoji_statuses.h"
 #include "data/data_file_origin.h"
 #include "data/data_forum.h"
 #include "data/data_peer.h"
 #include "data/data_photo.h"
 #include "data/data_photo_media.h"
 #include "data/data_session.h"
+#include "data/stickers/data_custom_emoji.h"
 #include "dialogs/ui/dialogs_video_userpic.h"
 #include "history/view/media/history_view_media.h"
 #include "history/view/history_view_element.h"
+#include "history/view/history_view_item_preview.h"
 #include "history/history.h"
 #include "history/history_inner_widget.h"
 #include "history/history_item.h"
@@ -37,6 +42,7 @@
 #include "ui/effects/path_shift_gradient.h"
 #include "ui/image/image_prepare.h"
 #include "ui/layers/box_content.h"
+#include "ui/text/text_utilities.h"
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
 #include "window/section_widget.h"
@@ -453,11 +459,19 @@ constexpr auto kOuterPadding = 32;
 constexpr auto kShadowRadius = 18;
 constexpr auto kShadowShift = 6;
 constexpr auto kShadowStepAlpha = 5;
-constexpr auto kCodeHeaderHeight = 34;
-constexpr auto kCodeDotRadius = 5;
-constexpr auto kCodeDotSpacing = 17;
-constexpr auto kCodeDotLeft = 18;
-constexpr auto kCodePadding = 14;
+constexpr auto kCodeRadius = 14;
+constexpr auto kCodeHeaderHeight = 42;
+constexpr auto kCodeDotSize = 12;
+constexpr auto kCodeDotTop = 14;
+constexpr auto kCodeDotSpacing = 20;
+constexpr auto kCodePadding = 16;
+constexpr auto kCodeLineSkip = 8;
+constexpr auto kCodeMinWidth = 300;
+constexpr auto kCodeTextOpacity = 0.92;
+constexpr auto kCodeTimeOpacity = 0.4;
+constexpr auto kCodeColonOpacity = 0.6;
+constexpr auto kCodeNameMinLightness = 0.68;
+constexpr auto kCodeSpoilerChar = QChar(0x2588);
 constexpr auto kGlassBlurRadius = 24;
 constexpr auto kGlassOpacity = 0.72;
 constexpr auto kWallpaperMinScale = 0.4;
@@ -687,45 +701,251 @@ void PaintBackground(
 	return result;
 }
 
-[[nodiscard]] QImage ComposeCodeWindow(
-		const std::vector<RenderedPart> &parts,
-		const Wallpaper &wallpaper,
-		int gradientPreset) {
-	const auto ratio = style::DevicePixelRatio();
-	auto width = 0;
-	auto height = 0;
-	for (const auto &part : parts) {
-		width = std::max(width, int(part.image.width() / ratio));
-		height += part.image.height() / ratio;
+struct CodeLine {
+	Ui::Text::String text;
+	QColor name;
+};
+
+[[nodiscard]] QColor CodeWhite(float64 opacity) {
+	auto result = QColor(255, 255, 255);
+	result.setAlphaF(opacity);
+	return result;
+}
+
+[[nodiscard]] QColor CodeNameColor(QColor color) {
+	const auto hsl = color.toHsl();
+	return (hsl.lightnessF() < kCodeNameMinLightness)
+		? QColor::fromHslF(
+			std::max(hsl.hslHueF(), 0.f),
+			hsl.hslSaturationF(),
+			kCodeNameMinLightness)
+		: color;
+}
+
+[[nodiscard]] const style::TextStyle &CodeTextStyle() {
+	static const auto result = [] {
+		auto style = st::defaultTextStyle;
+		style.font = st::boxTextFont->monospace();
+		return style;
+	}();
+	return result;
+}
+
+[[nodiscard]] TextWithEntities CodeMessageText(
+		not_null<HistoryItem*> item,
+		bool revealSpoilers) {
+	if (item->isService()) {
+		return { item->notificationText().text };
 	}
-	const auto cardWidth = std::max(width, kCodeDotSpacing * 4) + kCodePadding * 2;
-	const auto cardHeight = height + kCodePadding + kCodeHeaderHeight;
-	const auto totalWidth = cardWidth + kOuterPadding * 2;
-	const auto totalHeight = cardHeight + kOuterPadding * 2;
-	auto result = MakeCanvas(
-		{ totalWidth, totalHeight },
-		gradientPreset,
-		wallpaper);
-	const auto blurred = wallpaper.visible ? MakeBlurred(result) : QImage();
-	auto q = QPainter(&result);
-	const auto card = QRect(kOuterPadding, kOuterPadding, cardWidth, cardHeight);
-	PaintCard(q, card, kCardRadius, blurred);
-	{
-		auto hq = PainterHighQualityEnabler(q);
-		q.setPen(Qt::NoPen);
-		const auto colors = { QColor(0xFF, 0x5F, 0x56), QColor(0xFF, 0xBD, 0x2E), QColor(0x27, 0xC9, 0x3F) };
-		auto x = card.x() + kCodeDotLeft;
-		const auto cy = card.y() + kCodeHeaderHeight / 2;
-		for (const auto &color : colors) {
-			q.setBrush(color);
-			q.drawEllipse(QPoint(x, cy), kCodeDotRadius, kCodeDotRadius);
-			x += kCodeDotSpacing;
+	auto result = item->translatedText();
+	auto hidden = std::vector<std::pair<int, int>>();
+	if (!revealSpoilers) {
+		for (const auto &entity : result.entities) {
+			if (entity.type() != EntityType::Spoiler) {
+				continue;
+			}
+			const auto from = entity.offset();
+			const auto till = std::min(
+				from + entity.length(),
+				int(result.text.size()));
+			for (auto i = from; i < till; ++i) {
+				if (!result.text[i].isSpace()) {
+					result.text[i] = kCodeSpoilerChar;
+				}
+			}
+			hidden.emplace_back(from, till);
 		}
 	}
-	auto y = card.y() + kCodeHeaderHeight;
-	for (const auto &part : parts) {
-		q.drawImage(card.x() + kCodePadding, y, part.image);
-		y += part.image.height() / ratio;
+	const auto drop = ranges::remove_if(result.entities, [&](
+			const EntityInText &entity) {
+		return (entity.type() != EntityType::CustomEmoji)
+			|| ranges::any_of(hidden, [&](const auto &range) {
+				return (entity.offset() < range.second)
+					&& (entity.offset() + entity.length() > range.first);
+			});
+	});
+	result.entities.erase(drop, result.entities.end());
+
+	const auto media = item->media();
+	if (!media || media->webpage()) {
+		return result.text.isEmpty()
+			? TextWithEntities{ item->notificationText().text }
+			: result;
+	}
+	const auto title = media->toPreview({
+		.hideCaption = true,
+		.generateImages = false,
+	}).text.text;
+	if (title.isEmpty() || title == result.text) {
+		return result;
+	}
+	auto full = TextWithEntities{ '[' + title + ']' };
+	if (!result.text.isEmpty()) {
+		full.append(' ').append(std::move(result));
+	}
+	return full;
+}
+
+[[nodiscard]] QString CodeSenderName(not_null<HistoryItem*> item) {
+	if (item->isService()) {
+		return QString();
+	} else if (ShouldBlurNames()) {
+		return u"user"_q;
+	} else if (const auto from = item->displayFrom()) {
+		const auto name = DisplayNameFor(from);
+		const auto &shot = AyuSettings::getInstance().messageShotSettings();
+		return (shot.useUsernames()
+			&& !from->username().isEmpty()
+			&& name == from->username())
+			? ('@' + name)
+			: name;
+	} else if (const auto info = item->displayHiddenSenderInfo()) {
+		return info->name;
+	}
+	return QString();
+}
+
+[[nodiscard]] CodeLine MakeCodeLine(
+		const QString &time,
+		const QString &name,
+		TextWithEntities status,
+		TextWithEntities text,
+		const QColor &color,
+		const Ui::Text::MarkedContext &context) {
+	constexpr auto options = TextParseOptions{
+		TextParseMultiline,
+		0,
+		0,
+		Qt::LeftToRight,
+	};
+	auto full = TextWithEntities();
+	if (!time.isEmpty()) {
+		full.append(Ui::Text::Colorized(time + ' ', 1));
+	}
+	if (!name.isEmpty()) {
+		full.append(Ui::Text::Colorized(Ui::Text::Semibold(name), 2));
+		if (!status.empty()) {
+			full.append(' ').append(
+				Ui::Text::Colorized(std::move(status), 2));
+		}
+		full.append(Ui::Text::Colorized(u": "_q, 3));
+	}
+	full.append(std::move(text));
+	auto result = CodeLine{
+		.text = Ui::Text::String(1),
+		.name = CodeNameColor(color),
+	};
+	result.text.setMarkedText(CodeTextStyle(), full, options, context);
+	return result;
+}
+
+[[nodiscard]] CodeLine MakeCodeLine(
+		not_null<HistoryItem*> item,
+		not_null<const Ui::ChatStyle*> st) {
+	const auto &settings = AyuSettings::getInstance();
+	const auto &shot = settings.messageShotSettings();
+	const auto from = item->displayFrom();
+	const auto statusId = (from
+		&& !item->isService()
+		&& !ShouldBlurNames()
+		&& !settings.hidePremiumStatuses())
+		? from->emojiStatusId()
+		: EmojiStatusId();
+	const auto statusDocumentId = statusId.collectible
+		? statusId.collectible->documentId
+		: statusId.documentId;
+	return MakeCodeLine(
+		(shot.showDate()
+			? formatMessageTime(
+				base::unixtime::parse(item->date()).time())
+			: QString()),
+		CodeSenderName(item),
+		(statusDocumentId
+			? Data::SingleCustomEmoji(statusDocumentId)
+			: TextWithEntities()),
+		CodeMessageText(item, shot.revealSpoilers()),
+		Ui::FromNameFg(
+			st,
+			false,
+			item->colorIndex(),
+			item->colorCollectible()),
+		Core::TextContext({
+			.session = &item->history()->session(),
+			.repaint = [] {},
+		}));
+}
+
+[[nodiscard]] QImage ComposeCodeWindow(
+		const std::vector<CodeLine> &lines,
+		int maxWidth,
+		const Wallpaper &wallpaper,
+		int gradientPreset) {
+	const auto padding = style::ConvertScale(kCodePadding);
+	const auto header = style::ConvertScale(kCodeHeaderHeight);
+	const auto radius = style::ConvertScale(kCodeRadius);
+	const auto skip = style::ConvertScale(kCodeLineSkip);
+	const auto dot = style::ConvertScale(kCodeDotSize);
+	auto width = std::min(style::ConvertScale(kCodeMinWidth), maxWidth);
+	for (const auto &line : lines) {
+		width = std::max(width, std::min(line.text.maxWidth(), maxWidth));
+	}
+	auto height = skip * std::max(int(lines.size()) - 1, 0);
+	for (const auto &line : lines) {
+		height += line.text.countHeight(width);
+	}
+	const auto card = QRect(
+		kOuterPadding,
+		kOuterPadding,
+		width + padding * 2,
+		header + height + padding);
+	auto result = MakeCanvas(
+		card.size().grownBy({
+			kOuterPadding,
+			kOuterPadding,
+			kOuterPadding,
+			kOuterPadding }),
+		gradientPreset,
+		wallpaper);
+	auto p = QPainter(&result);
+	PaintShadow(p, card, radius);
+	{
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(QColor(0x1E, 0x1E, 0x2E));
+		p.drawRoundedRect(card, radius, radius);
+		auto x = card.x() + padding;
+		for (const auto &color : {
+			QColor(0xFF, 0x5F, 0x56),
+			QColor(0xFF, 0xBD, 0x2E),
+			QColor(0x27, 0xC9, 0x3F) }) {
+			p.setBrush(color);
+			p.drawEllipse(
+				x,
+				card.y() + style::ConvertScale(kCodeDotTop),
+				dot,
+				dot);
+			x += style::ConvertScale(kCodeDotSpacing);
+		}
+	}
+	const auto time = QPen(CodeWhite(kCodeTimeOpacity));
+	const auto colon = QPen(CodeWhite(kCodeColonOpacity));
+	auto y = card.y() + header;
+	for (const auto &line : lines) {
+		const auto name = QPen(line.name);
+		auto colors = std::array{
+			Ui::Text::SpecialColor{ &time, &time },
+			Ui::Text::SpecialColor{ &name, &name },
+			Ui::Text::SpecialColor{ &colon, &colon },
+		};
+		p.setPen(CodeWhite(kCodeTextOpacity));
+		line.text.draw(p, {
+			.position = { card.x() + padding, y },
+			.availableWidth = width,
+			.colors = colors,
+			.now = crl::now(),
+			.paused = true,
+		});
+		y += line.text.countHeight(width) + skip;
 	}
 	return result;
 }
@@ -918,6 +1138,10 @@ void Make(
 		getView(messages[0])->setAttachToNext(false);
 	}
 
+	const auto &shotSettings = AyuSettings::getInstance().messageShotSettings();
+	const auto shotStyle = shotSettings.shotStyle();
+	const auto codeStyle = (shotStyle == 2);
+
 	struct MediaPreload {
 		std::vector<std::shared_ptr<Data::PhotoMedia>> photos;
 		std::vector<std::shared_ptr<Data::DocumentMedia>> documents;
@@ -926,6 +1150,9 @@ void Make(
 	auto preload = std::make_shared<MediaPreload>();
 
 	for (const auto &message : messages) {
+		if (codeStyle) {
+			break;
+		}
 		const auto from = message->displayFrom();
 		if (from && !preload->userpics.contains(from)) {
 			preload->userpics.emplace(from, from->createUserpicView());
@@ -956,8 +1183,6 @@ void Make(
 		}
 	}
 
-	const auto &shotSettings = AyuSettings::getInstance().messageShotSettings();
-	const auto shotStyle = shotSettings.shotStyle();
 	const auto gradientPreset = shotSettings.gradientPreset();
 	const auto showBackground = shotSettings.showBackground();
 	const auto ownTheme = (shotSettings.embeddedThemeType() != -1)
@@ -965,7 +1190,7 @@ void Make(
 	const auto sidePadding = (shotStyle == 1)
 		? (kOuterPadding + kCardPadding)
 		: (shotStyle == 2)
-		? (kOuterPadding + kCodePadding)
+		? (kOuterPadding + style::ConvertScale(kCodePadding))
 		: shotPadding();
 	const auto boxSkip = st::boxPadding.left() + st::boxPadding.right();
 	const auto shotWidth = std::clamp(
@@ -975,11 +1200,42 @@ void Make(
 		st::msgMinWidth,
 		st::msgMaxWidth + boxSkip);
 
+	const auto makeWallpaper = [=] {
+		const auto content = controller->content();
+		return Wallpaper{
+			.controller = controller.get(),
+			.theme = controller->currentChatTheme().get(),
+			.size = (AyuGlass::Enabled()
+				? AyuGlass::Canvas(content).size()
+				: content->size()),
+			.stock = !showBackground,
+			.visible = (gradientPreset != kHiddenPreset)
+				|| !showBackground,
+		};
+	};
+	const auto codeLines = std::make_shared<std::vector<CodeLine>>();
 	const auto render = [=, messages = std::move(messages)](bool final) {
 		takingShot = true;
 
 		const auto width = shotWidth;
 		const auto ratio = style::DevicePixelRatio();
+
+		if (codeStyle) {
+			if (codeLines->empty()) {
+				codeLines->reserve(messages.size());
+				for (const auto &message : messages) {
+					codeLines->push_back(MakeCodeLine(message, st.get()));
+				}
+			}
+			takingShot = false;
+			auto result = ComposeCodeWindow(
+				*codeLines,
+				width,
+				makeWallpaper(),
+				gradientPreset);
+			callback(result, final);
+			return;
+		}
 
 		for (const auto &message : messages) {
 			const auto view = getView(message);
@@ -1079,21 +1335,9 @@ void Make(
 			});
 		}
 
-		const auto content = controller->content();
-		const auto wallpaper = Wallpaper{
-			.controller = controller.get(),
-			.theme = controller->currentChatTheme().get(),
-			.size = (AyuGlass::Enabled()
-				? AyuGlass::Canvas(content).size()
-				: content->size()),
-			.stock = !showBackground,
-			.visible = (gradientPreset != kHiddenPreset)
-				|| !showBackground,
-		};
+		const auto wallpaper = makeWallpaper();
 		auto result = (shotStyle == 1)
 			? ComposeCards(parts, wallpaper, gradientPreset)
-			: (shotStyle == 2)
-			? ComposeCodeWindow(parts, wallpaper, gradientPreset)
 			: ComposeClassic(parts, wallpaper, gradientPreset);
 		callback(result, final);
 	};
