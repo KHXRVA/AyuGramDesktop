@@ -1783,10 +1783,10 @@ int Message::marginTop() const {
 	if (!isHidden()) {
 		if (bubbleless()) {
 			result += bubblelessSkipTop();
+		} else if (softRowSelection()) {
+			result += softSkipTop();
 		} else if (isAttachedToPrevious()) {
-			result += softRowSelection()
-				? softAttachedSkip()
-				: st::msgMarginTopAttached;
+			result += st::msgMarginTopAttached;
 		} else {
 			result += st::msgMargin.top();
 		}

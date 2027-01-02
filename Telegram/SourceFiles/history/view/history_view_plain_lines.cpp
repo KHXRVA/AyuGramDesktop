@@ -39,6 +39,7 @@ namespace HistoryView {
 namespace {
 
 constexpr auto kForwardColorIndex = uint8(5);
+constexpr auto kRowSelectionOpacity = 0.6;
 constexpr auto kCurveOpacity = 0.35;
 constexpr auto kCurveTurnShare = 0.75;
 constexpr auto kPressOpacityDark = 0.16;
@@ -525,10 +526,13 @@ void FillPlainRowSelection(
 	const auto radius = std::min(
 		float64(st::webLookRadius),
 		rect.height() / 2.);
+	const auto opacity = p.opacity();
 	auto hq = PainterHighQualityEnabler(p);
+	p.setOpacity(opacity * kRowSelectionOpacity);
 	p.setPen(Qt::NoPen);
 	p.setBrush(bg);
 	p.drawRoundedRect(rect, radius, radius);
+	p.setOpacity(opacity);
 }
 
 } // namespace HistoryView

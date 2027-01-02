@@ -112,17 +112,17 @@ bool Message::softRowSelection() const {
 		&& !AyuUiSettings::isClassicDesign();
 }
 
-int Message::softAttachedSkip() const {
-	return 3 * st::lineWidth;
+int Message::softSkipTop() const {
+	return isAttachedToPrevious()
+		? (3 * st::lineWidth)
+		: st::msgMargin.bottom();
 }
 
 QRect Message::softSelectionRect() const {
 	if (bubbleless()) {
 		return bubblelessRowRect();
 	}
-	const auto top = marginTop() - (isAttachedToPrevious()
-		? softAttachedSkip()
-		: st::msgMargin.bottom());
+	const auto top = marginTop() - softSkipTop();
 	const auto bottom = height() - marginBottom() + st::msgMargin.bottom();
 	return QRect(0, top, width(), bottom - top);
 }
