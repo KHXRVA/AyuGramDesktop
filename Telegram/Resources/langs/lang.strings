@@ -9948,7 +9948,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_secret_chat_about1" = "Use end-to-end encryption";
 "lng_secret_chat_about2" = "Leave no trace on our servers";
 "lng_secret_chat_about3" = "Have a self-destruct timer";
-"lng_secret_chat_about4" = "Do not allow forwarding";
+"lng_secret_chat_about4" = "Stay on this device only";
 "lng_secret_chat_ttl_title" = "Self-Destruct Timer";
 "lng_secret_chat_ttl_off" = "off";
 
@@ -10471,9 +10471,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_UpdateDownloading" = "Downloading update";
 "ayu_SettingsGlassPanels" = "Liquid glass";
 "ayu_SettingsGlassOpacity" = "Panel density";
-"ayu_SettingsCustomAppName" = "Custom app name";
-"ayu_SettingsCustomAppNameHint" = "Shown in the window title and on the login screen. Leave empty for Yoru.";
-"ayu_SettingsCustomAppNamePlaceholder" = "Yoru";
 "ayu_SettingsRoundVideoSize" = "Video message size";
 "ayu_SettingsRoundVideoSizeHint" = "Scale of round video messages in chat.";
 "ayu_FullFilenames" = "Full file names";
@@ -10596,8 +10593,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_PluginsStatusError" = "Stopped";
 "ayu_PluginsStatusBlocked" = "Blocked";
 "ayu_PluginsTrustVerified" = "Verified by Yoru";
-"ayu_PluginsTrustUnknown" = "Not verified by Yoru";
-"ayu_PluginsTrustUnknownAbout" = "the author name comes from the plugin itself";
 "ayu_PluginsTrustImpostor" = "Passes itself off as Yoru";
 "ayu_PluginsTrustImpostorAbout" = "only plugins approved by Yoru may use this name, and this file is not approved";
 "ayu_PluginsTrustBlocked" = "Blocked by Yoru";

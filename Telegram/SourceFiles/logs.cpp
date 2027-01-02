@@ -7,7 +7,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "logs.h"
 
-#include "ayu/ayu_build.h"
 
 #include "ayu/features/crash/crash_keeper.h"
 #include "core/crash_reports.h"
@@ -465,12 +464,11 @@ void start() {
 	const auto canary = Core::BuildIsCanary
 		? u", canary: #%1"_q.arg(Core::CanaryBuildCounter)
 		: QString();
-	LOG(("Launched version: %1%5, install beta: %2%3, debug mode: %4"
+	LOG(("Launched version: %1, install beta: %2%3, debug mode: %4"
 		).arg(AppVersion
 		).arg(Logs::b(cInstallBetaVersion())
 		).arg(canary
-		).arg(Logs::b(DebugEnabled())
-		).arg(AyuBuild::VersionSuffix()));
+		).arg(Logs::b(DebugEnabled())));
 	LOG(("Executable dir: %1, name: %2").arg(cExeDir(), cExeName()));
 	if (!launcher.customWorkingDir()) {
 		LOG(("Initial working dir: %1").arg(launcher.initialWorkingDir()));

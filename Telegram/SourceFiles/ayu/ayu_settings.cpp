@@ -6,7 +6,6 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ayu_settings.h"
 
-#include "ayu/ayu_build.h"
 #include "ayu/data/deleted_media.h"
 #include "ayu/features/filters/filters_cache_controller.h"
 #include "ayu/features/streamer_mode/streamer_mode.h"
@@ -1400,25 +1399,12 @@ void AyuSettings::setChatCentered(bool val) {
 	save();
 }
 
-void AyuSettings::setCustomAppName(const QString &val) {
-	const auto trimmed = val.trimmed().left(32);
-	if (_customAppName.current() == trimmed) return;
-	_customAppName = trimmed;
-	save();
-}
-
 QString AyuSettings::effectiveAppName() const {
-	const auto &custom = _customAppName.current();
-	return (custom.isEmpty() || AyuBuild::IsCommunity())
-		? QString::fromUtf8("Yoru")
-		: custom;
+	return u"Yoru"_q;
 }
 
 QString AyuSettings::effectiveAppNameFull() const {
-	const auto &custom = _customAppName.current();
-	return (custom.isEmpty() || AyuBuild::IsCommunity())
-		? QString::fromUtf8("Yoru Desktop")
-		: custom;
+	return u"Yoru Desktop"_q;
 }
 
 QString AyuSettings::brand(const QString &text) const {
@@ -1429,10 +1415,7 @@ QString AyuSettings::brand(const QString &text) const {
 }
 
 rpl::producer<QString> AyuSettings::branded(rpl::producer<QString> text) const {
-	return rpl::combine(
-		std::move(text),
-		_customAppName.value()
-	) | rpl::map([](const QString &value, const QString &) {
+	return std::move(text) | rpl::map([](const QString &value) {
 		return AyuSettings::getInstance().brand(value);
 	});
 }
@@ -1626,7 +1609,6 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"newDesign", s._newDesign.current()},
 		{"glassPanels", s._glassPanels.current()},
 		{"glassOpacity", s._glassOpacity.current()},
-		{"customAppName", s._customAppName.current()},
 		{"roundVideoSize", s._roundVideoSize.current()},
 		{"stickerSize", s._stickerSize.current()},
 		{"voiceBitrate", s._voiceBitrate.current()},
@@ -1784,7 +1766,6 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._newDesign = ValueOr(j, "newDesign", defaults._newDesign.current());
 	s._glassPanels = ValueOr(j, "glassPanels", defaults._glassPanels.current());
 	s._glassOpacity = std::clamp(ValueOr(j, "glassOpacity", defaults._glassOpacity.current()), 10, 100);
-	s._customAppName = ValueOr(j, "customAppName", defaults._customAppName.current());
 	s._roundVideoSize = std::clamp(ValueOr(j, "roundVideoSize", defaults._roundVideoSize.current()), 100, 300);
 	s._stickerSize = std::clamp(ValueOr(j, "stickerSize", defaults._stickerSize.current()), 40, 150);
 	s._voiceBitrate = std::clamp(ValueOr(j, "voiceBitrate", defaults._voiceBitrate.current()), 32, 128);

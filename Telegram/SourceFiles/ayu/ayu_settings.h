@@ -426,7 +426,6 @@ public:
 	[[nodiscard]] bool newDesign() const { return _newDesign.current(); }
 	[[nodiscard]] bool glassPanels() const { return _glassPanels.current(); }
 	[[nodiscard]] int glassOpacity() const { return _glassOpacity.current(); }
-	[[nodiscard]] const QString &customAppName() const { return _customAppName.current(); }
 	[[nodiscard]] QString effectiveAppName() const;
 	[[nodiscard]] QString effectiveAppNameFull() const;
 	[[nodiscard]] QString brand(const QString &text) const;
@@ -462,7 +461,6 @@ public:
 	void setNewDesign(bool val);
 	void setGlassPanels(bool val);
 	void setGlassOpacity(int val);
-	void setCustomAppName(const QString &val);
 	void setRoundVideoSize(int val);
 	void setStickerSize(int val);
 	void setVoiceBitrate(int val);
@@ -485,8 +483,6 @@ public:
 	[[nodiscard]] rpl::producer<bool> chatCenteredChanges() const { return _chatCentered.changes(); }
 	[[nodiscard]] rpl::producer<bool> glassPanelsChanges() const { return _glassPanels.changes(); }
 	[[nodiscard]] rpl::producer<int> glassOpacityChanges() const { return _glassOpacity.changes(); }
-	[[nodiscard]] rpl::producer<QString> customAppNameValue() const { return _customAppName.value(); }
-	[[nodiscard]] rpl::producer<QString> customAppNameChanges() const { return _customAppName.changes(); }
 	[[nodiscard]] rpl::producer<int> roundVideoSizeValue() const { return _roundVideoSize.value(); }
 	[[nodiscard]] rpl::producer<int> roundVideoSizeChanges() const { return _roundVideoSize.changes(); }
 	[[nodiscard]] rpl::producer<bool> pinnedReactionsInChatsValue() const { return _pinnedReactionsInChats.value(); }
@@ -906,7 +902,6 @@ private:
 	rpl::variable<bool> _newDesign = true;
 	rpl::variable<bool> _glassPanels = true;
 	rpl::variable<int> _glassOpacity = 60;
-	rpl::variable<QString> _customAppName;
 	rpl::variable<int> _roundVideoSize = 100;
 	rpl::variable<int> _stickerSize = 100;
 	rpl::variable<int> _voiceBitrate = 128;

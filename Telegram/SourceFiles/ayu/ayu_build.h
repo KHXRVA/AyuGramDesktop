@@ -8,8 +8,6 @@
 
 namespace AyuBuild {
 
-[[nodiscard]] bool IsCommunity();
-[[nodiscard]] QString VersionSuffix();
 [[nodiscard]] QString ProjectLink();
 [[nodiscard]] QString ChannelLink();
 [[nodiscard]] QString ReleasesLink();

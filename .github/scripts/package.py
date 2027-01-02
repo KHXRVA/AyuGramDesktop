@@ -104,13 +104,12 @@ def pack(root, source, folder, number, revision, destination, name):
 
 
 def main():
-    root, edition, destination = sys.argv[1:]
+    root, destination = sys.argv[1:]
     root = os.path.abspath(root)
     destination = os.path.abspath(destination)
     number, text, revision = version(root)
     source = os.path.join(root, "out", "Release")
-    suffix = ("-r%d" % revision if revision else "") + (
-        "" if edition == "community" else "-regular")
+    suffix = "-r%d" % revision if revision else ""
     system = "windows" if WINDOWS else "linux"
     os.makedirs(destination, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:

@@ -451,11 +451,6 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 		Core::App().tray().updateIconCounters();
 	}, lifetime());
 
-	AyuSettings::getInstance().customAppNameChanges(
-	) | rpl::on_next([=] {
-		updateTitle();
-	}, lifetime());
-
 	Core::App().settings().workModeChanges(
 	) | rpl::on_next([=](Core::Settings::WorkMode mode) {
 		workmodeUpdated(mode);

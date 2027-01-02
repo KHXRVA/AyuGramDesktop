@@ -7,11 +7,9 @@
 #include "ayu/ui/settings/settings_general.h"
 
 #include "lang_auto.h"
-#include "ayu/ui/boxes/edit_mark_box.h"
 #include "ayu/ui/settings/ayu_builder.h"
 #include "ayu/ui/settings/settings_ayu_utils.h"
 #include "ayu/ui/settings/settings_main.h"
-#include "ayu/ayu_build.h"
 #include "ayu/ayu_settings.h"
 #include "base/platform/base_platform_info.h"
 #include "core/application.h"
@@ -188,30 +186,7 @@ void BuildQoLToggles(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 		.setter = &AyuSettings::setDisableOpenLinkWarning,
 	});
 
-	if (!AyuBuild::IsCommunity()) {
-		builder.addButton({
-			.id = u"ayu/customAppName"_q,
-			.title = tr::ayu_SettingsCustomAppName(),
-			.st = &st::settingsButtonNoIcon,
-			.label = AyuSettings::getInstance().customAppNameValue(
-			) | rpl::map([](const QString &v) {
-				return v.isEmpty()
-					? tr::ayu_SettingsCustomAppNamePlaceholder(tr::now)
-					: v;
-			}),
-			.onClick = [=] {
-				controller->show(Box<EditMarkBox>(
-					tr::ayu_SettingsCustomAppName(),
-					settings->customAppName(),
-					QString(),
-					[=](const QString &value) {
-						AyuSettings::getInstance().setCustomAppName(value);
-					}));
-			},
-		});
-		builder.addDividerText(tr::ayu_SettingsCustomAppNameHint());
-		builder.addSkip();
-	}
+
 	ayu.addSettingToggle({
 		.id = u"ayu/hideReplyOnForward"_q,
 		.title = tr::ayu_SettingsHideReplyOnForward(),

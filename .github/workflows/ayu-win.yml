@@ -279,7 +279,7 @@ jobs:
           @(
             '@echo off',
             "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
-            'call configure.bat -G "Ninja Multi-Config" -D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH% -D CMAKE_CONFIGURATION_TYPES=Release -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF -D AYU_BUILD_PACKER=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF -D AYU_COMMUNITY_BUILD=OFF || exit /b 1'
+            'call configure.bat -G "Ninja Multi-Config" -D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH% -D CMAKE_CONFIGURATION_TYPES=Release -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF -D AYU_BUILD_PACKER=ON -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF || exit /b 1'
           ) | Set-Content "$env:RUNNER_TEMP\configure.bat" -Encoding ascii
           $env:API_ID = $env:API_ID.Trim()
           $env:API_HASH = $env:API_HASH.Trim()
@@ -289,7 +289,7 @@ jobs:
             exit 1
           }
 
-      - name: Build regular edition
+      - name: Build
         id: first
         env:
           API_ID: ${{ secrets.TDESKTOP_API_ID }}
@@ -300,8 +300,8 @@ jobs:
             '@echo off',
             "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
             'cmake --build ..\out --config Release --target Telegram -- -k 0 > %RUNNER_TEMP%\build.log 2>&1'
-          ) | Set-Content "$env:RUNNER_TEMP\regular.bat" -Encoding ascii
-          $process = Start-Process cmd -ArgumentList '/c', "$env:RUNNER_TEMP\regular.bat" -NoNewWindow -PassThru
+          ) | Set-Content "$env:RUNNER_TEMP\build.bat" -Encoding ascii
+          $process = Start-Process cmd -ArgumentList '/c', "$env:RUNNER_TEMP\build.bat" -NoNewWindow -PassThru
           $null = $process.Handle
           if (-not $process.WaitForExit(290 * 60 * 1000)) {
             taskkill /T /F /PID $process.Id
@@ -312,54 +312,19 @@ jobs:
             python "$env:TBUILD\tdesktop\.github\scripts\annotate.py" errors "$env:RUNNER_TEMP\build.log"
             exit 1
           }
-          python "$env:TBUILD\tdesktop\.github\scripts\package.py" "$env:TBUILD\tdesktop" regular "$env:RUNNER_TEMP\regular"
+          python "$env:TBUILD\tdesktop\.github\scripts\package.py" "$env:TBUILD\tdesktop" "$env:RUNNER_TEMP\dist"
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Yoru-windows-regular-symbols
+          name: Yoru-windows-symbols
           path: ${{ env.TBUILD }}\tdesktop\out\Release\Yoru.pdb
           retention-days: 90
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Yoru-windows-regular
-          path: ${{ runner.temp }}\regular
-          retention-days: 7
-
-      - name: Build community edition
-        env:
-          API_ID: ${{ secrets.TDESKTOP_API_ID }}
-          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
-          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
-        run: |
-          @(
-            '@echo off',
-            "call `"$env:RUNNER_TEMP\env.bat`" || exit /b 1",
-            'call configure.bat -G "Ninja Multi-Config" -D AYU_COMMUNITY_BUILD=ON || exit /b 1',
-            'cmake --build ..\out --config Release --target Telegram -- -k 0'
-          ) | Set-Content "$env:RUNNER_TEMP\community.bat" -Encoding ascii
-          cmd /c "$env:RUNNER_TEMP\community.bat > $env:RUNNER_TEMP\community.log 2>&1"
-          $failed = $LASTEXITCODE -ne 0
-          $steps = Select-String -Path "$env:RUNNER_TEMP\community.log" -Pattern '^\[\d+/\d+\]' | Select-Object -Last 1
-          Write-Host "::notice::Community edition progress: $(if ($steps) { ($steps.Line -split ' ')[0] } else { 'none' })"
-          if ($failed) {
-            python "$env:TBUILD\tdesktop\.github\scripts\annotate.py" errors "$env:RUNNER_TEMP\community.log"
-            exit 1
-          }
-          python "$env:TBUILD\tdesktop\.github\scripts\package.py" "$env:TBUILD\tdesktop" community "$env:RUNNER_TEMP\community"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Yoru-windows-community-symbols
-          path: ${{ env.TBUILD }}\tdesktop\out\Release\Yoru.pdb
-          retention-days: 90
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Yoru-windows-community
-          path: ${{ runner.temp }}\community
+          name: Yoru-windows
+          path: ${{ runner.temp }}\dist
           retention-days: 7
 
       - name: Save source timestamps

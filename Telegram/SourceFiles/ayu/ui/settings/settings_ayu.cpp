@@ -924,10 +924,7 @@ const auto kMeta = BuildHelper({
 } // namespace
 
 rpl::producer<QString> AyuGhost::title() {
-	return AyuSettings::getInstance().customAppNameValue(
-	) | rpl::map([](const QString &) {
-		return AyuSettings::getInstance().effectiveAppName();
-	});
+	return rpl::single(AyuSettings::getInstance().effectiveAppName());
 }
 
 AyuGhost::AyuGhost(

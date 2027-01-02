@@ -6,8 +6,6 @@
 // Copyright @Radolyn, 2026
 #include "ayu/ayu_build.h"
 
-#include "ayu_build_config.h"
-
 namespace AyuBuild {
 namespace {
 
@@ -15,14 +13,6 @@ constexpr auto kProjectLink = "https://github.com/KHXRVA/Yoru";
 constexpr auto kChannelLink = "https://t.me/YoruGram";
 
 } // namespace
-
-bool IsCommunity() {
-	return AYU_COMMUNITY_BUILD != 0;
-}
-
-QString VersionSuffix() {
-	return IsCommunity() ? u" community"_q : QString();
-}
 
 QString ProjectLink() {
 	return QString::fromLatin1(kProjectLink);
@@ -41,9 +31,7 @@ QString UpdateFeedBase() {
 }
 
 QString UpdateFeedName() {
-	return IsCommunity()
-		? QString::fromLatin1("update.json")
-		: QString::fromLatin1("update-regular.json");
+	return u"update.json"_q;
 }
 
 } // namespace AyuBuild

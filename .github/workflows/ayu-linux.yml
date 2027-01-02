@@ -65,13 +65,12 @@ jobs:
             -D TDESKTOP_API_HASH="$(echo "$API_HASH" | tr -d '[:space:]')" \
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
             -D AYU_BUILD_PACKER=ON \
-            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF \
-            -D AYU_COMMUNITY_BUILD="$COMMUNITY" > /work/build.log 2>&1 || code=$?
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF > /work/build.log 2>&1 || code=$?
           ccache -s | head -12
           if [ $code -ne 0 ]; then
             exit $code
           fi
-          python3 /usr/src/tdesktop/.github/scripts/package.py /usr/src/tdesktop "$NAME" "/work/$NAME"
+          python3 /usr/src/tdesktop/.github/scripts/package.py /usr/src/tdesktop /work/dist
           EOF
           cat > "$RUNNER_TEMP/work/run.sh" <<'EOF'
           #!/bin/bash
@@ -81,14 +80,14 @@ jobs:
             -v "$GITHUB_WORKSPACE:/usr/src/tdesktop" \
             -v "$RUNNER_TEMP/ccache:/var/cache/ccache" \
             -v "$RUNNER_TEMP/work:/work" \
-            -e API_ID -e API_HASH -e UPDATE_SIGN_KEY -e NAME -e COMMUNITY -e LIMIT \
+            -e API_ID -e API_HASH -e UPDATE_SIGN_KEY -e LIMIT \
             -e KEEP_GOING=1 \
             -e CMAKE_BUILD_PARALLEL_LEVEL="$(nproc)" \
             -e CCACHE_SLOPPINESS=pch_defines,time_macros \
             "$IMAGE" \
             env -u CCACHE_DISABLE bash /work/build.sh || code=$?
           progress=$(grep -oE '^\[[0-9]+/[0-9]+\]' "$RUNNER_TEMP/work/build.log" | tail -1)
-          echo "::notice::$NAME edition progress: ${progress:-none}"
+          echo "::notice::Progress: ${progress:-none}"
           if [ $code -eq 124 ]; then
             echo '::error::Build did not fit into the time limit, run the workflow again.'
           elif [ $code -ne 0 ]; then
@@ -97,41 +96,23 @@ jobs:
           exit $code
           EOF
 
-      - name: Build community edition
-        id: community
+      - name: Build
+        id: build
         env:
           API_ID: ${{ secrets.TDESKTOP_API_ID }}
           API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
           UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
-          NAME: community
-          COMMUNITY: 'ON'
           LIMIT: 285m
         run: bash "$RUNNER_TEMP/work/run.sh"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Yoru-linux-community
-          path: ${{ runner.temp }}/work/community
-          retention-days: 7
-
-      - name: Build regular edition
-        env:
-          API_ID: ${{ secrets.TDESKTOP_API_ID }}
-          API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
-          UPDATE_SIGN_KEY: ${{ secrets.UPDATE_SIGN_KEY }}
-          NAME: regular
-          COMMUNITY: 'OFF'
-          LIMIT: 40m
-        run: bash "$RUNNER_TEMP/work/run.sh"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Yoru-linux-regular
-          path: ${{ runner.temp }}/work/regular
+          name: Yoru-linux
+          path: ${{ runner.temp }}/work/dist
           retention-days: 7
 
       - name: Save compiler cache
-        if: always() && steps.community.outcome != 'skipped'
+        if: always() && steps.build.outcome != 'skipped'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/ccache

@@ -7,6 +7,7 @@
 #include "ayu/ui/settings/settings_main.h"
 
 #include "lang_auto.h"
+#include "ayu/features/remote/remote_settings.h"
 #include "ayu/ui/settings/settings_appearance.h"
 #include "ayu/ui/settings/settings_ayu.h"
 #include "ayu/ui/settings/settings_chats.h"
@@ -74,12 +75,9 @@ void BuildVersionInfo(SectionBuilder &builder) {
 	builder.add([](const WidgetContext &ctx) -> SectionBuilder::WidgetToAdd {
 		auto label = object_ptr<Ui::FlatLabel>(
 			ctx.container,
-			AyuSettings::getInstance().customAppNameValue(
-			) | rpl::map([](const QString &) {
-				return AyuSettings::getInstance().effectiveAppNameFull()
-					+ u" v"_q
-					+ QString::fromLatin1(AppVersionStr);
-			}),
+			rpl::single(AyuSettings::getInstance().effectiveAppNameFull()
+				+ u" v"_q
+				+ QString::fromLatin1(AppVersionStr)),
 			st::boxTitle);
 		return {
 			.widget = std::move(label),
@@ -111,10 +109,7 @@ void BuildCategories(SectionBuilder &builder) {
 	builder.addSubsectionTitle(tr::ayu_CategoriesHeader());
 
 	builder.addSectionButton({
-		.title = AyuSettings::getInstance().customAppNameValue(
-		) | rpl::map([](const QString &) {
-			return AyuSettings::getInstance().effectiveAppName();
-		}),
+		.title = rpl::single(AyuSettings::getInstance().effectiveAppName()),
 		.targetSection = AyuGhost::Id(),
 		.icon = { &st::menuIconGroupReactions },
 	});
@@ -215,6 +210,7 @@ AyuMain::AyuMain(
 }
 
 void AyuMain::setupContent() {
+	YoruRemote::AskNow();
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	build(content, kMeta.build);
 	Ui::ResizeFitChild(this, content);

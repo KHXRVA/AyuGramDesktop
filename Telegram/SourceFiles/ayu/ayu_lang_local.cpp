@@ -78,9 +78,6 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_UpdateDownloading", "Скачиваю обновление" },
 	{ "ayu_SettingsGlassPanels", "Жидкое стекло" },
 	{ "ayu_SettingsGlassOpacity", "Плотность панелей" },
-	{ "ayu_SettingsCustomAppName", "Своё имя клиента" },
-	{ "ayu_SettingsCustomAppNameHint", "Показывается в заголовке окна и на экране входа. Оставьте пустым для Yoru." },
-	{ "ayu_SettingsCustomAppNamePlaceholder", "Yoru" },
 	{ "ayu_SettingsRoundVideoSize", "Размер видеосообщений" },
 	{ "ayu_SettingsRoundVideoSizeHint", "Масштаб кружочков в чате." },
 	{ "ayu_FullFilenames", "Полные названия файлов" },
@@ -208,8 +205,6 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_PluginsStatusError", "Остановлен" },
 	{ "ayu_PluginsStatusBlocked", "Заблокирован" },
 	{ "ayu_PluginsTrustVerified", "Проверено Yoru" },
-	{ "ayu_PluginsTrustUnknown", "Не проверено Yoru" },
-	{ "ayu_PluginsTrustUnknownAbout", "имя автора указал сам плагин" },
 	{ "ayu_PluginsTrustImpostor", "Выдаёт себя за Yoru" },
 	{ "ayu_PluginsTrustImpostorAbout", "с именем Yoru можно ставить только одобренные плагины, а этот файл не одобрен" },
 	{ "ayu_PluginsTrustBlocked", "Заблокирован Yoru" },
@@ -291,6 +286,77 @@ const std::vector<std::pair<const char*, const char*>> kRussian = {
 	{ "ayu_MessageShotCopiedToast", "Изображение скопировано в буфер обмена." },
 };
 
+const std::vector<std::pair<const char*, const char*>> kRussianMissing = {
+	{ "lng_settings_accept_secret_chats", "Принимать секретные чаты на этом устройстве" },
+	{ "lng_settings_accept_secret_chats_failed", "Не удалось изменить настройку секретных чатов. Попробуйте ещё раз." },
+	{ "lng_settings_secret_chats", "Секретные чаты" },
+	{ "lng_settings_secret_map_previews", "Предпросмотр карт" },
+	{ "lng_settings_secret_link_previews", "Предпросмотр ссылок" },
+	{ "lng_secret_map_ask", "Показывать карты в секретных чатах? Telegram получит координаты мест из всех ваших секретных чатов на этом устройстве." },
+	{ "lng_secret_map_open", "Открыть на карте" },
+	{ "lng_secret_history_deletion_failed", "Не удалось удалить историю. Попробуйте ещё раз." },
+	{ "lng_secret_deletion_not_saved", "Удаление пока не сохранено. Не закрывайте приложение, оно попробует ещё раз." },
+	{ "lng_secret_forward_chat", "Секретный чат" },
+	{ "lng_secret_forward_unavailable", "Некоторые из этих сообщений нельзя переслать в секретный чат." },
+	{ "lng_secret_forward_started", "Пересылаем сообщения…" },
+	{ "lng_secret_forward_failed", "Не все сообщения отправлены в секретный чат. Проверьте чат, прежде чем повторять." },
+	{ "lng_secret_action_busy", "Приложение занято. Попробуйте через минуту." },
+	{ "lng_secret_message_not_saved", "Сообщение не удалось сохранить на этом устройстве. Отправьте его ещё раз." },
+	{ "lng_secret_send_retry", "Повторить" },
+	{ "lng_secret_chats_locked_title", "Секретные чаты недоступны" },
+	{ "lng_secret_article_send_text", "Отправить статью как текст с форматированием? Вложения и вёрстка не сохранятся." },
+	{ "lng_secret_article_empty", "Добавьте текст или подпись, чтобы отправить статью в секретный чат." },
+	{ "lng_secret_chats_locked_about", "Не удалось открыть секретные чаты, сохранённые на этом устройстве. Остальные чаты работают. Попробуйте открыть секретные ещё раз." },
+	{ "lng_secret_chats_locked_version", "Эта версия не может открыть секретные чаты, сохранённые на этом устройстве. Их данные на месте. Остальные чаты работают." },
+	{ "lng_secret_chats_reset", "Удалить секретные чаты" },
+	{ "lng_secret_chats_reset_title", "Удалить все секретные чаты на этом устройстве?" },
+	{ "lng_secret_chats_reset_about", "История и медиа секретных чатов этого аккаунта на этом устройстве удалятся навсегда. У собеседников их копии останутся. Вы не выйдете из аккаунта и сможете начать новые секретные чаты." },
+	{ "lng_secret_chats_reset_done", "Секретные чаты удалены. Можно начать новый." },
+	{ "lng_secret_chats_reset_failed", "Не удалось удалить секретные чаты. Попробуйте ещё раз." },
+	{ "lng_secret_chats_locked_retry", "Попробовать ещё раз" },
+	{ "lng_secret_chats_locked_still", "Секретные чаты всё ещё не открываются. Их данные на месте. Закройте это окно и попробуйте позже." },
+	{ "lng_secret_chats_locked_unlocked", "Секретные чаты открыты." },
+	{ "lng_logout_secret_chats_about", "При выходе все секретные чаты отключатся." },
+	{ "lng_sessions_setting_failed", "Не удалось изменить настройку сеанса. Попробуйте ещё раз." },
+	{ "lng_sessions_location_by_ip", "Место по IP-адресу" },
+	{ "lng_secret_chat_send_ttl", "Таймер самоуничтожения" },
+	{ "lng_secret_chat_send_ttl_set", "Самоуничтожение: {duration}" },
+	{ "lng_secret_chat_logout_warning", "Секретные чаты пропадут: ключи от них есть только на этом устройстве." },
+	{ "lng_keys_legend_emoji_panel", "Открыть эмодзи, стикеры и GIF" },
+	{ "lng_keys_legend_emoji_tabs", "Переключать вкладки панели эмодзи" },
+	{ "lng_secret_chat_start", "Начать секретный чат" },
+	{ "lng_secret_chat_start_sure", "Начать секретный чат с {user}?" },
+	{ "lng_secret_chat_start_button", "Начать" },
+	{ "lng_secret_chat_waiting", "Ждём, пока {user} появится в сети…" },
+	{ "lng_secret_chat_joined", "{user} теперь в секретном чате" },
+	{ "lng_secret_chat_created", "Вы вошли в секретный чат" },
+	{ "lng_secret_chat_closed", "Секретный чат завершён" },
+	{ "lng_secret_chat_key_title", "Ключ шифрования" },
+	{ "lng_secret_chat_key_not_ready", "Ключ шифрования ещё не готов." },
+	{ "lng_secret_chat_key_about", "Это изображение и текст получены из ключа шифрования секретного чата с {user}." },
+	{ "lng_secret_chat_key_about_verify", "Если на устройстве {user} они такие же, сквозное шифрование гарантировано." },
+	{ "lng_secret_chat_key_link", "Подробнее на telegram.org" },
+	{ "lng_secret_chat_delete_button", "Удалить чат" },
+	{ "lng_secret_chat_delete_sure", "Удалить этот секретный чат?" },
+	{ "lng_secret_chat_report_sure", "Пожаловаться на спам и удалить этот секретный чат из списка?" },
+	{ "lng_secret_chat_report_failed", "Не удалось отправить жалобу. Попробуйте позже." },
+	{ "lng_secret_chat_about_header", "Секретные чаты:" },
+	{ "lng_secret_chat_about1", "Используют сквозное шифрование" },
+	{ "lng_secret_chat_about2", "Не оставляют следов на серверах" },
+	{ "lng_secret_chat_about3", "Имеют таймер самоуничтожения" },
+	{ "lng_secret_chat_about4", "Есть только на этом устройстве" },
+	{ "lng_secret_chat_ttl_title", "Таймер самоуничтожения" },
+	{ "lng_secret_chat_ttl_off", "выкл." },
+	{ "lng_delete_for_both_hint#one", "Сообщение удалится у обоих." },
+	{ "lng_delete_for_both_hint#few", "Сообщения удалятся у обоих." },
+	{ "lng_delete_for_both_hint#many", "Сообщения удалятся у обоих." },
+	{ "lng_delete_for_both_hint#other", "Сообщения удалятся у обоих." },
+	{ "lng_fave_sticker_limit_final", "Самый старый стикер заменён этим." },
+	{ "lng_saved_gif_limit_final", "Самая старая GIF заменена этой." },
+	{ "lng_masks_packs_archived", "Часть неиспользуемых масок убрана в архив, чтобы освободить место для новых." },
+	{ "lng_emoji_packs_archived", "Часть неиспользуемых эмодзи убрана в архив, чтобы освободить место для новых." },
+};
+
 [[nodiscard]] bool IsRussian() {
 	const auto &lang = Lang::GetInstance();
 	const auto matches = [](const QString &id) {
@@ -311,6 +377,11 @@ void Apply() {
 	for (const auto &[key, value] : kRussian) {
 		lang.resetValue(QByteArray(key));
 		lang.applyValue(QByteArray(key), QByteArray(value));
+	}
+	for (const auto &[key, value] : kRussianMissing) {
+		if (lang.getNonDefaultValue(QByteArray(key)).isEmpty()) {
+			lang.applyValue(QByteArray(key), QByteArray(value));
+		}
 	}
 	lang.updatePluralRules();
 }
