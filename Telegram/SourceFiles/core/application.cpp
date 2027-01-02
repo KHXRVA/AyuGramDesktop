@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/gl/gl_detection.h"
 #include "ui/text/text.h"
 #include "ui/text/text_options.h"
+#include "ui/toast/toast.h"
 #include "ui/widgets/tooltip.h"
 #include "ui/cached_round_corners.h"
 #include "ui/power_saving.h"
@@ -1912,6 +1913,7 @@ void Application::setLastActiveWindow(Window::Controller *window) {
 	}
 	_lastActiveWindow = window;
 	if (window) {
+		Ui::Toast::SetDefaultParent(window->widget()->bodyWidget());
 		const auto i = ranges::find(_windowStack, not_null(window));
 		if (i == end(_windowStack)) {
 			_windowStack.push_back(window);
