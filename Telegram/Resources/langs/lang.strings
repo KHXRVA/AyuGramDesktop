@@ -10624,7 +10624,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_PluginsUndo" = "Undo";
 "ayu_CategorySync" = "Sync";
 "ayu_SyncAbout" = "Deleted messages, edits and media move between your computers and phones through your own private Telegram channel. Everything is encrypted and only your devices have the key. Once every device has the data, it is removed from the channel.";
-"ayu_SyncWarning" = "This is an experimental feature. Telegram may limit the channel or the account, and some messages may not arrive. The Yoru developer is not responsible: use it at your own risk.";
+"ayu_SyncWarning" = "This is an experimental feature. Telegram may limit the channel or the account, and some messages may not arrive. Yoru is not responsible: use it at your own risk.";
 "ayu_SyncWarningAction" = "I Understand, Turn On";
 "ayu_SyncFirst" = "First Device";
 "ayu_SyncFirstNote" = "Yoru creates a private channel itself and hides it from your chat list. You can also choose your own channel: it must be private, created by you and have no subscribers.";
@@ -10640,7 +10640,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SyncNow" = "Check Now";
 "ayu_SyncOpenChannel" = "Open the Channel";
 "ayu_SyncKey" = "Show Key";
-"ayu_SyncKeyNote" = "On the other phone open Yoru, Sync and scan the code from there: the regular camera does not understand it. On a computer, copy the key and paste it. Without the key nobody can read the channel, not even you.";
+"ayu_SyncKeyNote" = "On the phone open Yoru, Sync and scan this code. On another computer, copy the key and paste it. Without the key nobody can read the channel, not even you.";
 "ayu_SyncKeyCopy" = "Copy Key";
 "ayu_SyncKeyCopied" = "Key copied";
 "ayu_SyncMedia" = "Media";

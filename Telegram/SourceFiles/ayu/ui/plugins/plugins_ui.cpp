@@ -97,9 +97,6 @@ void AddTrust(
 			info.reason));
 		return;
 	} else if (info.trust == Trust::Unknown) {
-		AddText(container, withPoint(
-			tr::ayu_PluginsTrustUnknown(tr::now),
-			tr::ayu_PluginsTrustUnknownAbout(tr::now)));
 		return;
 	}
 	const auto &seal = st::yoruDialogsBadgeSeal;
