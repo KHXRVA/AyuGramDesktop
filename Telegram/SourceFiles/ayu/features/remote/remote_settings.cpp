@@ -39,6 +39,7 @@ namespace {
 
 constexpr auto kPeriod = 60 * 60;
 constexpr auto kRetryPeriod = 5 * 60;
+constexpr auto kRequestedPeriod = 60;
 constexpr auto kAnswerTimeout = 60;
 constexpr auto kMaxFuture = 24 * 60 * 60;
 constexpr auto kMaxHidden = 100;
@@ -134,6 +135,7 @@ public:
 	[[nodiscard]] PluginTrust trust(const QString &hash) const;
 	[[nodiscard]] QString blockedText(const QString &hash) const;
 	[[nodiscard]] QString support() const;
+	void askNow();
 
 private:
 	void load();
@@ -164,6 +166,7 @@ private:
 	int _attempt = 0;
 	TimeId _next = 0;
 	TimeId _busyTill = 0;
+	TimeId _asked = 0;
 	base::Timer _timer;
 	rpl::event_stream<> _changes;
 
@@ -377,8 +380,18 @@ void Loader::tick() {
 		_bots.push_back(DefaultBot());
 	}
 	_next = now + kRetryPeriod;
+	_asked = now;
 	++_attempt;
 	ask(base::make_weak(session), 0);
+}
+
+void Loader::askNow() {
+	const auto now = base::unixtime::now();
+	if (now >= _asked && now < _asked + kRequestedPeriod) {
+		return;
+	}
+	_next = 0;
+	tick();
 }
 
 void Loader::ask(base::weak_ptr<Main::Session> weak, int index) {
@@ -535,6 +548,12 @@ bool Disabled(const QString &feature) {
 
 QString DisabledText(const QString &feature) {
 	return Global ? Global->disabledText(feature) : QString();
+}
+
+void AskNow() {
+	if (Global) {
+		Global->askNow();
+	}
 }
 
 bool Known() {

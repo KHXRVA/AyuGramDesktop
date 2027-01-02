@@ -36,6 +36,7 @@ struct ShownNews {
 
 void Start();
 void Finish();
+void AskNow();
 
 [[nodiscard]] rpl::producer<> Changes();
 [[nodiscard]] const ShownBadge *FindBadge(not_null<PeerData*> peer);
