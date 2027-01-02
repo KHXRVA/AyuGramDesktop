@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_list_widget.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "history/view/history_view_about_view.h"
@@ -26,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_adaptive.h"
 #include "window/window_session_controller.h"
 
+#include "styles/style_ayu_styles.h"
 #include "styles/style_basic.h"
 #include "styles/style_chat.h"
 
@@ -85,7 +88,22 @@ void WindowListDelegate::paintChatBackground(
 		not_null<Ui::ChatTheme*> theme,
 		QRect clip) const {
 	const auto st = _window->chatStyle();
-	if (st->surface() == Ui::ChatSurface::Page) {
+	if (st->surface() == Ui::ChatSurface::Page
+		&& !AyuUiSettings::isClassicDesign()) {
+		Window::SectionWidget::PaintBackground(_window, theme, section, clip);
+		auto p = QPainter(section);
+		p.setClipRect(clip);
+		AyuGlass::FillRounded(
+			p,
+			section,
+			section->rect().marginsRemoved({
+				st::webLookPill,
+				2 * st::lineWidth,
+				st::webLookPill,
+				st::webLookPill }),
+			st::webLookComposeRadius,
+			Ui::PageSurfaceColor(*st));
+	} else if (st->surface() == Ui::ChatSurface::Page) {
 		QPainter(section).fillRect(clip, Ui::PageSurfaceColor(*st));
 	} else {
 		Window::SectionWidget::PaintBackground(_window, theme, section, clip);
@@ -96,7 +114,7 @@ void WindowListDelegate::updateBottomShadow(
 		base::unique_qptr<Ui::PlainShadow> &shadow,
 		not_null<Window::SectionWidget*> section,
 		QRect scroll) const {
-	if (!plain()) {
+	if (!plain() || !AyuUiSettings::isClassicDesign()) {
 		shadow = nullptr;
 		return;
 	} else if (!shadow) {
