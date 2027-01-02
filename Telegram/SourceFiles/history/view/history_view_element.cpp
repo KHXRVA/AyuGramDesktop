@@ -88,6 +88,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
+#include "ayu/ayu_ui_settings.h"
 #include "ayu/features/message_shot/message_shot.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "data/data_groups.h"
@@ -1733,7 +1734,12 @@ void Element::paintCustomHighlight(
 		not_null<const HistoryItem*> item) const {
 	const auto o = p.opacity();
 	p.setOpacity(o * context.highlight.opacity);
-	p.fillRect(0, y, width(), height, context.st->msgSelectOverlay());
+	const auto row = QRect(0, y, width(), height);
+	if (bubbleless() && !AyuUiSettings::isClassicDesign()) {
+		FillPlainRowSelection(p, row, context.st->msgSelectOverlay());
+	} else {
+		p.fillRect(row, context.st->msgSelectOverlay());
+	}
 	p.setOpacity(o);
 }
 

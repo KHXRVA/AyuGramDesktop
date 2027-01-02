@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/features/message_shot/message_shot.h"
+#include "styles/style_ayu_styles.h"
 
 
 namespace HistoryView {
@@ -509,6 +510,25 @@ bool Message::getStatePlainLines(
 		}
 	}
 	return true;
+}
+
+void FillPlainRowSelection(
+		QPainter &p,
+		QRect row,
+		const style::color &bg) {
+	const auto side = st::webLookPill + 2 * st::lineWidth;
+	const auto rect = row.marginsRemoved(
+		{ side, st::lineWidth, side, st::lineWidth });
+	if (rect.isEmpty()) {
+		return;
+	}
+	const auto radius = std::min(
+		float64(st::webLookRadius),
+		rect.height() / 2.);
+	auto hq = PainterHighQualityEnabler(p);
+	p.setPen(Qt::NoPen);
+	p.setBrush(bg);
+	p.drawRoundedRect(rect, radius, radius);
 }
 
 } // namespace HistoryView

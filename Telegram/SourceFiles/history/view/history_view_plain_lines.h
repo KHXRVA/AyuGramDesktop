@@ -30,4 +30,9 @@ struct PlainLines : RuntimeComponent<PlainLines, Element> {
 	mutable bool forwardHit = false;
 };
 
+void FillPlainRowSelection(
+	QPainter &p,
+	QRect row,
+	const style::color &bg);
+
 } // namespace HistoryView

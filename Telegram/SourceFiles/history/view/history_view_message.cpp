@@ -85,7 +85,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/features/filters/filters_controller.h"
 #include "ayu/features/message_shot/message_shot.h"
 #include "styles/style_ayu_icons.h"
-#include "styles/style_ayu_styles.h"
 
 
 namespace HistoryView {
@@ -101,7 +100,6 @@ base::options::toggle UnlimitedMessageWidth({
 
 constexpr auto kMaxWidth = (1 << 16) - 1;
 constexpr auto kMaxNiceToReadLines = 6;
-constexpr auto kSoftSelectionOpacity = 0.55;
 const auto kPsaTooltipPrefix = "cloud_lng_tooltip_psa_";
 constexpr auto kFullLineAppearDuration = crl::time(300);
 constexpr auto kFullLineAppearFinalDuration = crl::time(120);
@@ -1962,14 +1960,9 @@ void Message::draw(QPainter &p, PaintContext context) const {
 		const auto fillSelected = [&](QRect rect, const style::color &bg) {
 			if (AyuUiSettings::isClassicDesign()) {
 				p.fillRect(rect, bg);
-				return;
+			} else {
+				FillPlainRowSelection(p, rect, context.st->msgSelectOverlay());
 			}
-			const auto opacity = p.opacity();
-			p.setOpacity(opacity * kSoftSelectionOpacity);
-			p.fillRect(
-				rect.marginsRemoved({ st::webLookPill, 0, st::webLookPill, 0 }),
-				bg);
-			p.setOpacity(opacity);
 		};
 		if (bubbleless() && context.selected()) {
 			fillSelected(bubblelessRowRect(), stm->msgBg);

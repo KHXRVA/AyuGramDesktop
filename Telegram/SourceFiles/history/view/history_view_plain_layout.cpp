@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QPainter>
 
 // AyuGram includes
+#include "ayu/ayu_ui_settings.h"
 #include "ayu/features/filters/filters_controller.h"
 #include "ayu/features/message_shot/message_shot.h"
 #include "data/data_session.h"
@@ -181,6 +182,14 @@ int Message::bubblelessColumnWidth(int width) const {
 	right = std::max(
 		right,
 		check.size + check.width + st::historyScroll.deltax);
+	if (!AyuUiSettings::isClassicDesign()) {
+		right = std::max(
+			right,
+			((st::msgSelectionOffset + st::msgPadding.right()) / 2
+				+ st::historyScroll.deltax
+				+ (check.size + check.width) / 2
+				+ 2 * st::lineWidth));
+	}
 	return std::max(width - bubblelessColumnLeft() - right, 1);
 }
 
