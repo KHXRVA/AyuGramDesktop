@@ -4605,7 +4605,9 @@ void ListWidget::mouseDoubleClickEvent(QMouseEvent *e) {
 		&& _selected.empty()
 		&& _overElement
 		&& (_overElement->data()->isRegular()
-			|| CanReplyToEphemeral(_overElement->data()))) {
+			|| CanReplyToEphemeral(_overElement->data())
+			|| (_overElement->history()->peer->isSecretChat()
+				&& !_overElement->data()->isService()))) {
 		mouseActionCancel();
 		switch (CurrentQuickAction()) {
 		case DoubleClickQuickAction::Reply: {

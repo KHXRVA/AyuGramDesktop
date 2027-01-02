@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_secret_section.h"
 
+#include "ayu/features/message_shot/message_shot.h"
 #include "api/api_common.h"
 #include "api/api_send_progress.h"
 #include "api/api_sending.h"
@@ -59,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 
 #include "styles/style_boxes.h"
+#include "styles/style_ayu_styles.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_layers.h"
@@ -112,6 +114,7 @@ SecretWidget::SecretWidget(
 , _composeControls(std::make_unique<ComposeControls>(
 	this,
 	ComposeControlsDescriptor{
+		.stOverride = &st::webLookComposeControls,
 		.show = controller->uiShow(),
 		.mode = ComposeControls::Mode::Normal,
 		.sendMenuDetails = [] {
@@ -157,6 +160,14 @@ SecretWidget::SecretWidget(
 	_topBar->deleteSelectionRequest(
 	) | rpl::on_next([=] {
 		confirmDeleteSelected();
+	}, _topBar->lifetime());
+	_topBar->messageShotSelectionRequest(
+	) | rpl::on_next([=] {
+		AyuFeatures::MessageShot::Wrapper(_inner, [=] { clearSelected(); });
+	}, _topBar->lifetime());
+	_topBar->forwardSelectionRequest(
+	) | rpl::on_next([=] {
+		ConfirmForwardSelectedItems(_inner);
 	}, _topBar->lifetime());
 	_topBar->clearSelectionRequest(
 	) | rpl::on_next([=] { clearSelected(); }, _topBar->lifetime());
@@ -1187,6 +1198,9 @@ void SecretWidget::listSelectionChanged(SelectedItems &&items) {
 		if (item.canDelete) {
 			++state.canDeleteCount;
 		}
+		if (item.canForward) {
+			++state.canForwardCount;
+		}
 	}
 	_topBar->showSelected(state);
 	if ((state.count > 0) && _composeSearch) {
@@ -1404,7 +1418,7 @@ void SecretWidget::resizeEvent(QResizeEvent *e) {
 	if (!width() || !height()) {
 		return;
 	}
-	_composeControls->resizeToWidth(width());
+	_composeControls->resizeToWidth(width() - 2 * st::webLookPill);
 	recountChatWidth();
 	updateControlsGeometry();
 }
@@ -1425,14 +1439,14 @@ void SecretWidget::updateControlsGeometry() {
 		? base::make_optional(takeTopDelta())
 		: 0;
 	_topBar->resizeToWidth(contentWidth);
-	_topBarShadow->resize(contentWidth, st::lineWidth);
+	_topBarShadow->resize(contentWidth, st::webLookBarShadow);
 
 	const auto top = _topBar->height();
-	auto bottom = height();
+	auto bottom = height() - st::webLookPill;
 	if (_deleteChat) {
-		_deleteChat->resizeToWidth(contentWidth);
+		_deleteChat->resizeToWidth(contentWidth - 2 * st::webLookPill);
 		bottom -= _deleteChat->height();
-		_deleteChat->move(0, bottom);
+		_deleteChat->move(st::webLookPill, bottom);
 	} else {
 		bottom -= _composeControls->heightCurrent();
 	}
@@ -1457,7 +1471,7 @@ void SecretWidget::updateControlsGeometry() {
 		updateInnerVisibleArea();
 	}
 
-	_composeControls->move(0, bottom);
+	_composeControls->move(st::webLookPill, bottom);
 	_composeControls->setAutocompleteBoundingRect(_scroll->geometry());
 
 	_cornerButtons.updatePositions();

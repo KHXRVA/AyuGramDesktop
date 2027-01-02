@@ -3564,8 +3564,12 @@ bool HistoryItem::allowsReschedule() const {
 }
 
 bool HistoryItem::allowsForward() const {
+	const auto secret = history()->peer->isSecretChat()
+		&& !isSending()
+		&& !hasFailed()
+		&& !isSecretCoveredMedia();
 	return !isService()
-		&& (isRegular() || isEphemeral())
+		&& (isRegular() || isEphemeral() || secret)
 		&& !forbidsForward()
 		&& history()->peer->allowsForwarding()
 		&& (!_media || _media->allowsForward());

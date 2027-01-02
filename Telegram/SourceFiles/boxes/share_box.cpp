@@ -2231,6 +2231,7 @@ ShareBox::SubmitCallback ShareBox::DefaultForwardCallback(
 		});
 		if (hasSecret
 			&& (items.size() != msgIds.size()
+				|| items.front()->history()->peer->isSecretChat()
 				|| options.scheduled
 				|| options.sendAs
 				|| options.shortcutId)) {

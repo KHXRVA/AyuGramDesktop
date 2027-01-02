@@ -2125,6 +2125,7 @@ void Filler::fillHistoryActions() {
 	}
 	addCreateTopic();
 	addInfo();
+	addStartSecretChat();
 	AyuUi::AddJumpToBeginningAction(_peer, _thread, _controller, _addAction);
 	AyuUi::AddOpenChannelAction(_peer, _controller, _addAction);
 	addViewAsTopics();

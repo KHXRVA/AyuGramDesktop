@@ -250,7 +250,9 @@ void CompleteDocumentDownload(
 [[nodiscard]] QString NextDocumentPath(
 		not_null<Main::Session*> session,
 		not_null<DocumentData*> document) {
-	const auto directory = pathForSave(session);
+	const auto directory = document->isSecretFile()
+		? session->local().tempDirectory()
+		: pathForSave(session);
 	const auto filename = DocumentFileName(document);
 	if (directory.isEmpty() || filename.isEmpty()) {
 		return {};
@@ -276,7 +278,9 @@ QString documentFileName(not_null<DocumentData*> document) {
 }
 
 QString filePath(not_null<Main::Session*> session, not_null<PhotoData*> photo) {
-	const auto directory = pathForSave(session);
+	const auto directory = photo->isSecret()
+		? session->local().tempDirectory()
+		: pathForSave(session);
 	if (directory.isEmpty()) {
 		return {};
 	}
@@ -462,7 +466,9 @@ void loadPhotoSync(
 		not_null<PhotoData*> photo,
 		Data::FileOrigin origin,
 		const Fn<bool()> &cancelled) {
-	const auto path = pathForSave(session);
+	const auto path = photo->isSecret()
+		? session->local().tempDirectory()
+		: pathForSave(session);
 	if (path.isEmpty() || !QDir().mkpath(path)) {
 		return;
 	}

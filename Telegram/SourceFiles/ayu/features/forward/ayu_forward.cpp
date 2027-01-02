@@ -118,16 +118,17 @@ bool isAyuForwardNeeded(const std::vector<not_null<HistoryItem*>> &items) {
 }
 
 bool isAyuForwardNeeded(not_null<HistoryItem*> item) {
-	return !item->history()->peer->isSecretChat()
-		&& (item->isDeleted()
-			|| item->isAyuNoForwards()
-			|| (item->media() && item->media()->ttlSeconds()));
+	return item->history()->peer->isSecretChat()
+		|| item->isDeleted()
+		|| item->isAyuNoForwards()
+		|| (item->media() && item->media()->ttlSeconds());
 }
 
 bool isFullAyuForwardNeeded(not_null<HistoryItem*> item) {
 	const auto peer = item->history()->peer;
-	return !peer->isSecretChat()
-		&& (item->from()->isAyuNoForwards() || peer->isAyuNoForwards());
+	return peer->isSecretChat()
+		|| item->from()->isAyuNoForwards()
+		|| peer->isAyuNoForwards();
 }
 
 namespace {
@@ -415,8 +416,10 @@ void forwardMessagesInner(
 			const auto document = groupMedia[j]->document;
 			const auto incompletePhoto = photo
 				&& (!fileInfo.isFile()
-					|| fileInfo.size()
-						< photo->imageByteSize(Data::PhotoSize::Large));
+					|| !fileInfo.size()
+					|| (!photo->isSecret()
+						&& (fileInfo.size()
+							< photo->imageByteSize(Data::PhotoSize::Large))));
 			const auto incompleteDocument = document
 				&& (!fileInfo.isFile()
 					|| fileInfo.size() != document->size);
