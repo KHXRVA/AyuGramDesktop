@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/settings/info_settings_widget.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "info/info_memento.h"
 #include "info/info_wide_settings.h"
 #include "info/info_wrap_widget.h"
@@ -115,7 +116,9 @@ Widget::Widget(
 		const auto search = static_cast<::Settings::Search*>(_inner.get());
 		search->bindField(bar->controller(), bar->field());
 		setScrollTopSkip(0);
-		::Settings::RoundSidebarResults(scroll(), _inner);
+		if (AyuUiSettings::isClassicDesign()) {
+			::Settings::RoundSidebarResults(scroll(), _inner);
+		}
 	} else if (_pinnedToTop) {
 		_inner->widthValue(
 		) | rpl::on_next([=](int w) {
@@ -283,8 +286,11 @@ rpl::producer<QString> Widget::titleBadge() {
 }
 
 void Widget::paintEvent(QPaintEvent *e) {
-	if (WideSettings::SelectionFor(controller()->wrapWidget())
-		&& _type == ::Settings::MainId()) {
+	const auto sidebar = WideSettings::SelectionFor(
+		controller()->wrapWidget());
+	if (sidebar && !AyuUiSettings::isClassicDesign()) {
+		return;
+	} else if (sidebar && _type == ::Settings::MainId()) {
 		QPainter(this).fillRect(e->rect(), st::boxDividerBg);
 	} else if (!_inner->paintOuter(this, maxVisibleHeight(), e->rect())) {
 		ContentWidget::paintEvent(e);

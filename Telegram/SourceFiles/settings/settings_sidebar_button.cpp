@@ -7,7 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/settings_sidebar_button.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "lang/lang_keys.h"
+#include "settings/settings_sidebar.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/widgets/labels.h"
 #include "ui/painter.h"
@@ -91,7 +93,8 @@ void SidebarButton::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	const auto scale = (_role == Role::Scale);
 	const auto result = (_role == Role::Result);
-	if (result) {
+	const auto soft = !AyuUiSettings::isClassicDesign();
+	if (result && !soft) {
 		p.fillRect(rect(), st::boxBg);
 	}
 	const auto over = (isOver() || isDown()) && !isDisabled();
@@ -101,10 +104,13 @@ void SidebarButton::paintEvent(QPaintEvent *e) {
 		p.setPen(Qt::NoPen);
 		p.setBrush(_selected
 			? (over ? st::activeButtonBgOver : st::activeButtonBg)
+			: soft ? st::windowBgOver
 			: result ? st::lightButtonBgOver
 			: scale ? st::windowBgOver
 			: st::boxBg);
+		p.setOpacity((soft && !_selected) ? kSidebarSoftOpacity : 1.);
 		p.drawRoundedRect(background(), radius, radius);
+		p.setOpacity(1.);
 	}
 	paintRipple(p, 0, 0, _selected ? &st::activeButtonBgRipple->c : nullptr);
 	paintText(p, over, width());

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/info_wide_settings.h"
 
+#include "ayu/ayu_ui_settings.h"
+#include "ayu/ui/glass/glass_backdrop.h"
 #include "data/data_user.h"
 #include "info/settings/info_settings_widget.h"
 #include "info/info_content_widget.h"
@@ -38,6 +40,7 @@ namespace {
 
 using Way = Window::SectionShow::Way;
 constexpr auto kDividerTintOpacity = 0.6;
+constexpr auto kSheetBorderOpacity = 0.14;
 
 [[nodiscard]] bool IsMenu(const Section &section) {
 	return (section.type() == Section::Type::Settings)
@@ -187,6 +190,9 @@ float64 WideSettings::ProfileTintOpacity(QWidget *parent) {
 
 void WideSettings::refreshDividers() {
 	_dividerTints.clear();
+	if (!AyuUiSettings::isClassicDesign()) {
+		return;
+	}
 	const auto page = _content->content().get();
 	for (const auto child : page->findChildren<QWidget*>()) {
 		const auto divider = dynamic_cast<Ui::RpWidget*>(child);
@@ -368,14 +374,29 @@ QRect WideSettings::layout(
 	return { (parent.width() - width) / 2, top, width, height };
 }
 
-void WideSettings::paint(QPainter &p, QRect rect) const {
+void WideSettings::paint(
+		QPainter &p,
+		not_null<QWidget*> widget,
+		QRect rect) const {
 	const auto hq = PainterHighQualityEnabler(p);
 	const auto radius = st::boxRadius;
+	const auto sheet = _content->geometry().adjusted(0, 0, 0, radius);
+	const auto border = st::lineWidth;
+	if (AyuGlass::FillPanel(p, widget, rect, radius, st::boxBg->c, false)) {
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::windowSubTextFg);
+		p.setOpacity(kSheetBorderOpacity);
+		p.drawRoundedRect(
+			sheet.adjusted(-border, -border, border, border),
+			radius + border,
+			radius + border);
+		p.setOpacity(1.);
+		AyuGlass::FillPanel(p, widget, sheet, radius, st::boxBg->c, false);
+		return;
+	}
 	p.setPen(Qt::NoPen);
 	p.setBrush(st::boxDividerBg);
 	p.drawRoundedRect(rect, radius, radius);
-	const auto sheet = _content->geometry().adjusted(0, 0, 0, radius);
-	const auto border = st::lineWidth;
 	p.setBrush(st::shadowFg);
 	p.drawRoundedRect(
 		sheet.adjusted(-border, -border, border, border),

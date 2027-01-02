@@ -424,7 +424,7 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
 	}
 	auto p = QPainter(this);
 	if (_wide) {
-		_wide->paint(p, rect());
+		_wide->paint(p, this, rect());
 		return;
 	}
 

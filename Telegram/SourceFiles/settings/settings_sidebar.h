@@ -20,6 +20,8 @@ class ScrollArea;
 
 namespace Settings {
 
+inline constexpr auto kSidebarSoftOpacity = 0.55;
+
 void PaintSidebarCard(not_null<Ui::RpWidget*> wrap);
 void RoundSidebarResults(
 	not_null<Ui::ScrollArea*> scroll,

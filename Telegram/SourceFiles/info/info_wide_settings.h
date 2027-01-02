@@ -42,7 +42,7 @@ public:
 	[[nodiscard]] static bool MenuVisible(not_null<WrapWidget*> content);
 	[[nodiscard]] static int WidthFor(QSize parent);
 	QRect layout(QSize parent, int width, SettingsTransition *transition);
-	void paint(QPainter &p, QRect rect) const;
+	void paint(QPainter &p, not_null<QWidget*> widget, QRect rect) const;
 	void showFinished();
 	void collapse();
 

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/settings_sidebar.h"
 
+#include "ayu/ayu_ui_settings.h"
 #include "lang/lang_keys.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/buttons.h"
@@ -31,6 +32,13 @@ void PaintSidebarCard(not_null<Ui::RpWidget*> wrap) {
 		const auto rect = wrap->rect().adjusted(x, 0, -x, 0);
 		const auto border = st::lineWidth;
 		p.setPen(Qt::NoPen);
+		if (!AyuUiSettings::isClassicDesign()) {
+			p.setOpacity(kSidebarSoftOpacity);
+			p.setBrush(st::windowBgOver);
+			p.drawRoundedRect(rect, radius, radius);
+			p.setOpacity(1.);
+			return;
+		}
 		p.setBrush(st::shadowFg);
 		p.drawRoundedRect(rect, radius, radius);
 		p.setBrush(st::boxBg);
@@ -46,7 +54,11 @@ SidebarSearch::SidebarSearch(
 	Fn<void()> open,
 	Fn<void()> back)
 : RpWidget(parent)
-, _field(_controller.createField(this, st::settingsSidebarFilter).release())
+, _field(_controller.createField(
+	this,
+	(AyuUiSettings::isClassicDesign()
+		? st::settingsSidebarFilter
+		: st::dialogsFilter)).release())
 , _back(Ui::CreateChild<Ui::IconButton>(this, st::settingsSidebarBack))
 , _menu(Ui::CreateChild<Ui::IconButton>(this, st::settingsSidebarMenu))
 , _clear(Ui::CreateChild<Ui::CrossButton>(this, st::dialogsCancelSearch)) {
@@ -91,7 +103,12 @@ void SidebarSearch::saveList() {
 	if (area.isEmpty() || !isVisible() || anim::Disabled()) {
 		return;
 	}
-	const auto image = Ui::GrabWidget(parent, area, st::boxDividerBg->c);
+	const auto image = Ui::GrabWidget(
+		parent,
+		area,
+		(AyuUiSettings::isClassicDesign()
+			? st::boxDividerBg->c
+			: QColor(0, 0, 0, 0)));
 	_previous = base::make_unique_q<Ui::RpWidget>(parent);
 	_previous->setAttribute(Qt::WA_TransparentForMouseEvents);
 	_previous->setGeometry(area);
